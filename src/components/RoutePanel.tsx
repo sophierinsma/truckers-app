@@ -12,8 +12,9 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Dimensions,
-  LayoutAnimation,
+  GestureResponderHandlers,
   PanResponder,
   Pressable,
   ScrollView,
@@ -52,54 +53,119 @@ type Props = {
   onStartRoute: () => Promise<boolean>;
 };
 
-// Lets every mode of the panel fold the panel down (see Panel below).
-const CollapseContext = createContext<() => void>(() => {});
+// The touch handlers for the handle at the top of the panel (see Panel below).
+const DragContext = createContext<GestureResponderHandlers | null>(null);
+
+// The largest size of the sunset glow in the corner (in points).
+const MAX_SUNSET_SIZE = 240;
+
+// How far below its place the folded card starts when it slides in (in points).
+const CARD_SLIDE = 140;
 
 // The panel at the bottom of the screen where you build your route.
 // It has three modes: the route itself, choosing an end point, and choosing a break spot.
 // The last two show the same list of truck stops.
+//
+// You can pull it down with your finger: it follows your finger, and when you let go
+// far enough down it folds into a small floating card. Swipe the card up to unfold it.
 export default function RoutePanel(props: Props) {
   // Folded down: only a small floating card that says "Plan route".
   const [collapsed, setCollapsed] = useState(false);
 
-  // Fold or unfold with a smooth animation.
-  function setCollapsedAnimated(value: boolean) {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setCollapsed(value);
+  // How far the panel and the card are moved down from their normal place.
+  const panelY = useRef(new Animated.Value(0)).current;
+  const cardY = useRef(new Animated.Value(0)).current;
+  const panelHeight = useRef(400);
+
+  function slide(value: Animated.Value, toValue: number, done?: () => void) {
+    Animated.spring(value, { toValue, useNativeDriver: true, bounciness: 3, speed: 16 }).start(
+      done,
+    );
   }
+
+  // Slide the panel all the way down, then let the card slide up.
+  function collapse() {
+    Animated.timing(panelY, {
+      toValue: panelHeight.current,
+      duration: 200,
+      useNativeDriver: true,
+    }).start(() => {
+      cardY.setValue(CARD_SLIDE);
+      setCollapsed(true);
+      slide(cardY, 0);
+    });
+  }
+
+  // Slide the card down, then let the panel slide up from below.
+  function expand() {
+    Animated.timing(cardY, { toValue: CARD_SLIDE, duration: 150, useNativeDriver: true }).start(
+      () => {
+        panelY.setValue(panelHeight.current);
+        setCollapsed(false);
+        slide(panelY, 0);
+      },
+    );
+  }
+
+  // Dragging the handle of the panel. A tap on the handle folds it too.
+  const panelDrag = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      // Follow the finger, but only downwards.
+      onPanResponderMove: (_, gesture) => panelY.setValue(Math.max(0, gesture.dy)),
+      onPanResponderRelease: (_, gesture) => {
+        const isTap = Math.abs(gesture.dy) < 5 && Math.abs(gesture.dx) < 5;
+        // Fold when pulled far enough, or flicked down quickly. Otherwise spring back.
+        if (isTap || gesture.dy > 100 || gesture.vy > 0.5) collapse();
+        else slide(panelY, 0);
+      },
+      onPanResponderTerminate: () => slide(panelY, 0),
+    }),
+  ).current;
+
+  // Dragging the folded card up.
+  const cardDrag = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 8,
+      // Follow the finger upwards (a little slower than the finger, so it feels heavy).
+      onPanResponderMove: (_, gesture) => cardY.setValue(Math.min(0, gesture.dy * 0.5)),
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dy < -40 || gesture.vy < -0.5) expand();
+        else slide(cardY, 0);
+      },
+      onPanResponderTerminate: () => slide(cardY, 0),
+    }),
+  ).current;
 
   if (collapsed) {
     return (
-      <CollapsedPanel
-        stopCount={props.stops.length}
-        hasRoute={props.stops.length > 0 || props.destination !== null}
-        onExpand={() => setCollapsedAnimated(false)}
-      />
+      <Animated.View style={{ transform: [{ translateY: cardY }] }} {...cardDrag.panHandlers}>
+        <CollapsedPanel
+          stopCount={props.stops.length}
+          hasRoute={props.stops.length > 0 || props.destination !== null}
+          onExpand={expand}
+        />
+      </Animated.View>
     );
   }
 
   return (
-    <CollapseContext.Provider value={() => setCollapsedAnimated(true)}>
-      <PanelContent {...props} />
-    </CollapseContext.Provider>
+    <Animated.View
+      style={{ transform: [{ translateY: panelY }] }}
+      onLayout={(event) => (panelHeight.current = event.nativeEvent.layout.height)}
+    >
+      <DragContext.Provider value={panelDrag.panHandlers}>
+        <PanelContent {...props} />
+      </DragContext.Provider>
+    </Animated.View>
   );
 }
 
 // ----- Folded down: a small floating glass card -----
 
 function CollapsedPanel(props: { stopCount: number; hasRoute: boolean; onExpand: () => void }) {
-  // Swiping up on the card unfolds it too.
-  const swipeUp = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy < -8,
-      onPanResponderRelease: (_, gesture) => {
-        if (gesture.dy < -30) props.onExpand();
-      },
-    }),
-  ).current;
-
   return (
-    <View style={styles.collapsed} {...swipeUp.panHandlers}>
+    <View style={styles.collapsed}>
       <GlassBackground rounded />
       <Pressable style={styles.collapsedText} onPress={props.onExpand}>
         <View style={styles.titleRow}>
@@ -181,23 +247,13 @@ function PanelContent(props: Props) {
 // The dark card the panel is made of, with the little handle at the top.
 // Top right there's a retro sunset glow, where later a sunset image can go.
 function Panel({ children }: { children: ReactNode }) {
-  const collapse = useContext(CollapseContext);
-
-  // Pulling the handle down folds the panel. A tap on the handle does the same.
-  const pullDown = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderRelease: (_, gesture) => {
-        const isTap = Math.abs(gesture.dy) < 5 && Math.abs(gesture.dx) < 5;
-        if (gesture.dy > 30 || isTap) collapse();
-      },
-    }),
-  ).current;
+  // The touch handlers that let you pull the panel down by its handle.
+  const dragHandlers = useContext(DragContext);
 
   return (
     <View style={styles.panel}>
       <GlassBackground />
-      <View style={styles.handleArea} {...pullDown.panHandlers}>
+      <View style={styles.handleArea} {...dragHandlers}>
         <View style={styles.handle} />
       </View>
       {children}
@@ -208,22 +264,31 @@ function Panel({ children }: { children: ReactNode }) {
 // Frosted glass: the map behind shows through, blurred and darkened,
 // with the retro sunset glow in the top right corner.
 function GlassBackground({ rounded }: { rounded?: boolean }) {
+  // The sunset is drawn in a square in the top right corner. A square, so the
+  // diagonal fades out exactly at its edges. It's never taller than the glass
+  // itself (the folded card is small), otherwise the glass would cut it off.
+  const [height, setHeight] = useState(0);
+  const side = Math.min(height, MAX_SUNSET_SIZE);
+
   return (
     <View
       style={[styles.panelBackground, rounded && styles.panelBackgroundRounded]}
       pointerEvents="none"
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
     >
       <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.panelGlass }]} />
       {/* The diagonal gradient fades the sunset out towards the bottom left,
           and is invisible along every edge, so it never looks cut off. */}
-      <LinearGradient
-        colors={sunset.colors}
-        locations={sunset.locations}
-        start={{ x: 0, y: 1 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.sunset}
-      />
+      {side > 0 && (
+        <LinearGradient
+          colors={sunset.colors}
+          locations={sunset.locations}
+          start={{ x: 0, y: 1 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.sunset, { width: side, height: side }]}
+        />
+      )}
     </View>
   );
 }
@@ -605,8 +670,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     right: 0,
-    width: '75%',
-    height: 220,
   },
   // A bigger invisible area around the handle, so it's easy to grab.
   handleArea: {
