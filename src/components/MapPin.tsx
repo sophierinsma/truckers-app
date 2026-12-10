@@ -1,0 +1,54 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { colors, glow } from '../theme';
+
+type Props = {
+  color: string;
+  label: string;
+};
+
+const SIZE = 34;
+const POINT = 10; // height of the little point under the circle
+
+// A neon pin for the map: a circle with a number or icon, and a point underneath
+// that shows exactly where the place is.
+export default function MapPin({ color, label }: Props) {
+  return (
+    <View style={[styles.wrapper, glow(color)]}>
+      <View style={[styles.circle, { backgroundColor: color }]}>
+        <Text style={styles.label}>{label}</Text>
+      </View>
+      {/* A triangle, made with the CSS border trick: only the top border has a color. */}
+      <View style={[styles.point, { borderTopColor: color }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrapper: {
+    alignItems: 'center',
+  },
+  circle: {
+    width: SIZE,
+    height: SIZE,
+    borderRadius: SIZE / 2,
+    borderWidth: 2,
+    borderColor: colors.text,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  point: {
+    width: 0,
+    height: 0,
+    marginTop: -1,
+    borderLeftWidth: POINT * 0.7,
+    borderRightWidth: POINT * 0.7,
+    borderTopWidth: POINT,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
+  label: {
+    color: colors.textOnNeon,
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+});

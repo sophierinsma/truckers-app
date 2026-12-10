@@ -9,9 +9,11 @@ import {
   View,
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
+import MapPin from '../components/MapPin';
 import RoutePanel from '../components/RoutePanel';
 import { t } from '../i18n';
 import { Coordinate, Place } from '../route/types';
+import { colors, glow } from '../theme';
 
 // Where the map starts before we know your location: the Netherlands.
 const START_REGION = {
@@ -104,28 +106,25 @@ export default function MapScreen() {
         style={StyleSheet.absoluteFill}
         initialRegion={START_REGION}
         showsUserLocation
+        userInterfaceStyle="dark"
       >
-        {/* Each stop gets an orange circle with its number, like in the route panel. */}
+        {/* Each stop gets a pink pin with its number, like in the route panel. */}
         {stops.map((stop, index) => (
-          <Marker key={stop.id} coordinate={stop} title={stop.name} anchor={{ x: 0.5, y: 0.5 }}>
-            <View style={[styles.marker, styles.stopMarker]}>
-              <Text style={styles.markerText}>{index + 1}</Text>
-            </View>
+          <Marker key={stop.id} coordinate={stop} title={stop.name} anchor={{ x: 0.5, y: 1 }}>
+            <MapPin color={colors.pink} label={`${index + 1}`} />
           </Marker>
         ))}
-        {/* The end point gets a green circle with a coffee cup. */}
+        {/* The end point gets a yellow pin with a coffee cup. */}
         {destination && (
-          <Marker coordinate={destination} title={destination.name} anchor={{ x: 0.5, y: 0.5 }}>
-            <View style={[styles.marker, styles.endMarker]}>
-              <Text style={styles.markerText}>☕</Text>
-            </View>
+          <Marker coordinate={destination} title={destination.name} anchor={{ x: 0.5, y: 1 }}>
+            <MapPin color={colors.yellow} label="☕" />
           </Marker>
         )}
       </MapView>
 
       {status === 'loading' && (
         <View style={styles.banner}>
-          <ActivityIndicator />
+          <ActivityIndicator color={colors.cyan} />
           <Text style={styles.bannerText}>{t('locationLoading')}</Text>
         </View>
       )}
@@ -160,27 +159,7 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  // The round markers on the map.
-  marker: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: 'white',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-  },
-  stopMarker: { backgroundColor: '#f39c12' },
-  endMarker: { backgroundColor: '#27ae60' },
-  markerText: {
-    color: 'white',
-    fontWeight: 'bold',
-    fontSize: 15,
+    backgroundColor: colors.background,
   },
   panelContainer: {
     position: 'absolute',
@@ -188,7 +167,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
-  // A white card at the bottom of the screen for messages.
+  // A card at the bottom of the screen for messages.
   banner: {
     position: 'absolute',
     left: 16,
@@ -196,20 +175,21 @@ const styles = StyleSheet.create({
     bottom: 48,
     padding: 16,
     borderRadius: 16,
-    backgroundColor: 'white',
+    backgroundColor: colors.panel,
+    borderWidth: 1,
+    borderColor: colors.purple,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    ...glow(colors.purple),
   },
   bannerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
+    color: colors.text,
     marginBottom: 4,
   },
   bannerText: {
     fontSize: 16,
+    color: colors.text,
     textAlign: 'center',
     marginTop: 4,
   },

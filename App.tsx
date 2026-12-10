@@ -6,7 +6,7 @@ export default function App() {
   return (
     <>
       <MapScreen />
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
     </>
   );
 }

@@ -13,6 +13,7 @@ import { t } from '../i18n';
 import { distanceKm } from '../route/geo';
 import { findTruckStops } from '../route/truckStops';
 import { Coordinate, Place } from '../route/types';
+import { colors, glow } from '../theme';
 
 type Props = {
   stops: Place[];
@@ -104,12 +105,14 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
               setNotFound(false);
             }}
             placeholder={t('addStopPlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            keyboardAppearance="dark"
             returnKeyType="done"
             onSubmitEditing={addStop}
           />
           <Pressable style={styles.button} onPress={addStop}>
             {searching ? (
-              <ActivityIndicator color="white" />
+              <ActivityIndicator color={colors.textOnNeon} />
             ) : (
               <Text style={styles.buttonText}>{t('add')}</Text>
             )}
@@ -169,7 +172,7 @@ function TruckStopList(props: {
       {failed && <Text style={styles.error}>{t('truckStopsError')}</Text>}
       {!failed && places === null && (
         <View style={styles.row}>
-          <ActivityIndicator />
+          <ActivityIndicator color={colors.cyan} />
           <Text style={styles.rowText}>{t('searchingTruckStops')}</Text>
         </View>
       )}
@@ -197,27 +200,28 @@ const styles = StyleSheet.create({
   panel: {
     // The panel may use at most a bit more than half of the screen.
     maxHeight: Dimensions.get('window').height * 0.55,
-    backgroundColor: 'white',
+    backgroundColor: colors.panel,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
+    borderTopWidth: 2,
+    borderColor: colors.purple,
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 32,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: -2 },
+    ...glow(colors.purple),
   },
   title: {
     fontSize: 20,
     fontWeight: 'bold',
+    color: colors.text,
     marginVertical: 8,
   },
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#888',
+    color: colors.textMuted,
     textTransform: 'uppercase',
+    letterSpacing: 1,
     marginTop: 12,
     marginBottom: 4,
   },
@@ -230,26 +234,27 @@ const styles = StyleSheet.create({
   rowText: {
     flex: 1,
     fontSize: 17,
+    color: colors.text,
   },
   hint: {
     fontSize: 15,
-    color: '#888',
+    color: colors.textMuted,
     paddingVertical: 6,
   },
   error: {
     fontSize: 15,
-    color: '#c0392b',
+    color: colors.error,
     marginTop: 6,
   },
   link: {
     fontSize: 16,
-    color: '#1a73e8',
+    color: colors.cyan,
   },
   distance: {
     fontSize: 15,
-    color: '#888',
+    color: colors.textMuted,
   },
-  // Colored circles in front of each point of the route.
+  // Neon circles in front of each point of the route.
   dot: {
     width: 24,
     height: 24,
@@ -257,11 +262,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  startDot: { backgroundColor: '#1a73e8' },
-  stopDot: { backgroundColor: '#f39c12' },
-  endDot: { backgroundColor: '#27ae60' },
+  startDot: { backgroundColor: colors.cyan, ...glow(colors.cyan) },
+  stopDot: { backgroundColor: colors.pink, ...glow(colors.pink) },
+  endDot: { backgroundColor: colors.yellow, ...glow(colors.yellow) },
   dotNumber: {
-    color: 'white',
+    color: colors.textOnNeon,
     fontWeight: 'bold',
     fontSize: 13,
   },
@@ -273,36 +278,40 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
+    color: colors.text,
+    backgroundColor: colors.input,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 12,
   },
   button: {
-    backgroundColor: '#1a73e8',
+    backgroundColor: colors.cyan,
     borderRadius: 12,
     paddingHorizontal: 16,
     justifyContent: 'center',
     minWidth: 80,
     alignItems: 'center',
+    ...glow(colors.cyan),
   },
   buttonText: {
-    color: 'white',
+    color: colors.textOnNeon,
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: 'bold',
   },
   secondaryButton: {
-    borderWidth: 1,
-    borderColor: '#27ae60',
+    borderWidth: 2,
+    borderColor: colors.yellow,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
+    ...glow(colors.yellow),
   },
   secondaryButtonText: {
-    color: '#27ae60',
+    color: colors.yellow,
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: 'bold',
   },
 });
