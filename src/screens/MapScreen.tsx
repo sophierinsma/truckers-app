@@ -209,9 +209,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: colors.purple,
+    borderColor: colors.panelEdge,
     alignItems: 'center',
-    ...glow(colors.purple),
+    ...glow(colors.panelEdge, 0.5),
   },
   bannerTitle: {
     fontSize: 18,

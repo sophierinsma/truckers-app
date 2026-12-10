@@ -239,11 +239,11 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderTopWidth: 2,
-    borderColor: colors.purple,
+    borderColor: colors.panelEdge,
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 32,
-    ...glow(colors.purple),
+    ...glow(colors.panelEdge, 0.5),
   },
   title: {
     fontSize: 20,
