@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Keyboard,
   KeyboardAvoidingView,
   Pressable,
@@ -40,6 +41,16 @@ export default function MapScreen() {
   const [destination, setDestination] = useState<Place | null>(null);
   const [typing, setTyping] = useState(false);
   const mapRef = useRef<MapView>(null);
+
+  // How visible the blur is: 0 = invisible, 1 = fully visible. Animated, so it fades.
+  const blurOpacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(blurOpacity, {
+      toValue: typing ? 1 : 0,
+      duration: 250,
+      useNativeDriver: true,
+    }).start();
+  }, [typing, blurOpacity]);
 
   // Keep track of whether the keyboard is open, to blur the map while you type.
   useEffect(() => {
@@ -183,11 +194,15 @@ export default function MapScreen() {
       )}
 
       {/* While you type: a blurred layer over the map. Tap it to close the keyboard. */}
-      {typing && (
+      <Animated.View
+        style={[StyleSheet.absoluteFill, { opacity: blurOpacity }]}
+        // Only catch taps while the keyboard is open; otherwise you can use the map.
+        pointerEvents={typing ? 'auto' : 'none'}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss}>
           <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
         </Pressable>
-      )}
+      </Animated.View>
 
       {status === 'ready' && (
         // Moves the panel up when the keyboard opens, so you can see what you type.

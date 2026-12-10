@@ -12,6 +12,13 @@ const language = detectLanguage();
 
 // Look up a text in the current language.
 // Example: t('locationLoading') → "Finding your location…"
-export function t(key: TranslationKey): string {
-  return translations[language][key];
+//
+// Texts can have blanks in curly braces, filled in with `values`:
+// t('daysLeft', { days: 6 }) → "6 days left"
+export function t(key: TranslationKey, values?: Record<string, string | number>): string {
+  let text: string = translations[language][key];
+  for (const [name, value] of Object.entries(values ?? {})) {
+    text = text.replace(`{${name}}`, String(value));
+  }
+  return text;
 }
