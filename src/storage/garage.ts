@@ -1,12 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Accessory, Livery } from '../three/truckExtras';
+import { Livery } from '../three/livery';
+import { Accessory } from '../three/truckExtras';
 
 // What you chose in the garage. Numbers point into the lists in src/mock/previewData.ts.
 export type GarageChoices = {
   cabPaint: number;
   trailerPaint: number;
   livery: Livery;
+  // The color of the livery pattern (called stripeColor from when there were only stripes).
   stripeColor: number;
   accessories: Accessory[];
   light: number | null; // null = lights off
@@ -53,7 +55,12 @@ export function useSavedGarageChoices(): GarageChoices {
 export async function loadGarageChoices(): Promise<GarageChoices> {
   try {
     const saved = await AsyncStorage.getItem(KEY);
-    return saved ? { ...defaultGarageChoices, ...JSON.parse(saved) } : defaultGarageChoices;
+    if (!saved) return defaultGarageChoices;
+    const choices: GarageChoices = { ...defaultGarageChoices, ...JSON.parse(saved) };
+    // Older versions had a side stripe or a double stripe; those are stripes now.
+    const old = choices.livery as string;
+    if (old === 'side' || old === 'double') choices.livery = 'stripes';
+    return choices;
   } catch {
     return defaultGarageChoices;
   }

@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { garageReflections } from './garageReflections';
 
-// Extra parts we add to the truck model ourselves: stripes (livery), accessories
+// Extra parts we add to the truck model ourselves: accessories
 // (on the roof, behind the cab and in front of it), and headlights with light beams.
 //
 // The positions are measured from the model (assets/models/trucky-tractor.glb): the
 // front of the truck points to -z, the cab's sides are at x = +-1.31, its roof at
 // about y = 3.5, and the headlights low in the bumper at z = -3.7.
 
-export type Livery = 'none' | 'side' | 'double';
 export type Accessory =
   | 'horns'
   | 'beacon'
@@ -19,17 +18,12 @@ export type Accessory =
   | 'spoiler';
 
 export type TruckExtras = {
-  setLivery: (livery: Livery, color: string) => void;
   setAccessories: (accessories: Accessory[]) => void;
   // null = lights off
   setLights: (color: string | null) => void;
   // Called every frame, for things that move (the beacon light pulses).
   animate: (time: number) => void;
 };
-
-// Where the stripes go on both sides of the cab: how far out (x), how high (y),
-// and from front to back (z1 to z2).
-const STRIPES = { x: 1.33, y: 1.95, z1: -2.85, z2: -1.15 };
 
 // Accessories stand on the roof.
 const ROOF = 3.5;
@@ -80,25 +74,6 @@ export function addExtras(
   model: THREE.Object3D,
   paint: THREE.Material | null,
 ): TruckExtras {
-  // ----- Livery: stripes on both sides of the cab -----
-  const stripeMaterial = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.2 });
-  const stripes = { side: new THREE.Group(), double: new THREE.Group() };
-  const length = STRIPES.z2 - STRIPES.z1;
-  const z = (STRIPES.z1 + STRIPES.z2) / 2;
-  for (const side of [1, -1]) {
-    // One wide stripe...
-    const wide = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.32, length), stripeMaterial);
-    wide.position.set(side * STRIPES.x, STRIPES.y, z);
-    stripes.side.add(wide);
-    // ...or two thin ones.
-    for (const y of [STRIPES.y - 0.15, STRIPES.y + 0.15]) {
-      const thin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.13, length), stripeMaterial);
-      thin.position.set(side * STRIPES.x, y, z);
-      stripes.double.add(thin);
-    }
-  }
-  root.add(stripes.side, stripes.double);
-
   // ----- Accessories -----
   // Chrome mirrors the garage around it (the same reflections as the metallic paint).
   const chrome = new THREE.MeshPhongMaterial({
@@ -245,11 +220,6 @@ export function addExtras(
   root.add(beams);
 
   return {
-    setLivery: (livery, color) => {
-      stripeMaterial.color.set(color);
-      stripes.side.visible = livery === 'side';
-      stripes.double.visible = livery === 'double';
-    },
     setAccessories: (chosen) => {
       for (const [name, group] of Object.entries(accessories)) {
         group.visible = chosen.includes(name as Accessory);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { garageReflections } from './garageReflections';
-import { Accessory, addExtras, Livery, TruckExtras } from './truckExtras';
+import { addLivery, Livery, liveryUniforms, LiveryUniforms, patternNumber } from './livery';
+import { Accessory, addExtras, TruckExtras } from './truckExtras';
 import { truckModelBase64 } from './truckModel';
 
 // The truck with everything you can change in the garage.
@@ -10,6 +11,8 @@ export type PaintableTruck = TruckExtras & {
   // `metallic`: shiny metallic paint (for rare colors) instead of normal paint.
   setCabPaint: (color: string, metallic: boolean) => void;
   setTrailerPaint: (color: string, metallic: boolean) => void;
+  // A pattern (stripes, flames...) painted on the cab in a second color.
+  setLivery: (livery: Livery, color: string) => void;
 };
 
 // One paintable part of the truck (for example the cab), with two kinds of paint:
@@ -21,6 +24,12 @@ type PaintSlot = {
   metal: THREE.MeshPhongMaterial;
   tint: { value: THREE.Color };
   meshes: THREE.Mesh[];
+  // The livery pattern, for each kind of paint (the colors differ a bit, see setPaint).
+  normalLivery: LiveryUniforms;
+  metalLivery: LiveryUniforms & { liveryTint: { value: THREE.Color } };
+  // What was chosen last, to work out the livery colors again when the paint changes.
+  metallic: boolean;
+  liveryColor: THREE.Color;
 };
 
 function paintSlot(root: THREE.Object3D, normal: THREE.MeshStandardMaterial | null): PaintSlot | null {
@@ -40,21 +49,52 @@ function paintSlot(root: THREE.Object3D, normal: THREE.MeshStandardMaterial | nu
     // The model is made of flat blocks; same as its own material.
     flatShading: normal.flatShading,
   });
+  // The livery pattern goes into both kinds of paint.
+  const normalLivery = liveryUniforms();
+  addLivery(normal, normalLivery);
+  const metalLivery = { ...liveryUniforms(), liveryTint: { value: new THREE.Color(1, 1, 1) } };
   // Real metallic paint colors its reflections: a gold truck reflects gold light.
-  // We change one line of three.js's shader code to multiply them by `paintTint`.
-  metal.onBeforeCompile = (shader) => {
+  // We change one line of three.js's shader code to multiply them by `paintTint`
+  // (or by `liveryTint` where the livery is).
+  addLivery(metal, metalLivery, (shader) => {
     shader.uniforms.paintTint = tint;
+    shader.uniforms.liveryTint = metalLivery.liveryTint;
     shader.fragmentShader =
-      'uniform vec3 paintTint;\n' +
+      'uniform vec3 paintTint;\nuniform vec3 liveryTint;\n' +
       shader.fragmentShader.replace(
         '#include <envmap_fragment>',
         THREE.ShaderChunk.envmap_fragment.replace(
           'outgoingLight += envColor.xyz',
-          'outgoingLight += envColor.xyz * paintTint',
+          'outgoingLight += envColor.xyz * mix(paintTint, liveryTint, liveryAmount)',
         ),
       );
+  });
+  return {
+    normal,
+    metal,
+    tint,
+    meshes,
+    normalLivery,
+    metalLivery,
+    metallic: false,
+    liveryColor: new THREE.Color(1, 1, 1),
   };
-  return { normal, metal, tint, meshes };
+}
+
+// The livery color, made metallic or not in the same way as the paint itself.
+function updateLiveryColors(slot: PaintSlot) {
+  slot.normalLivery.liveryColor.value.copy(slot.liveryColor);
+  slot.metalLivery.liveryColor.value.copy(slot.liveryColor).multiplyScalar(0.45);
+  slot.metalLivery.liveryTint.value.copy(slot.liveryColor).lerp(new THREE.Color(1, 1, 1), 0.15);
+}
+
+function setLivery(slot: PaintSlot | null, livery: Livery, color: string) {
+  if (!slot) return;
+  const pattern = patternNumber(livery);
+  slot.normalLivery.liveryPattern.value = pattern;
+  slot.metalLivery.liveryPattern.value = pattern;
+  slot.liveryColor.set(color);
+  updateLiveryColors(slot);
 }
 
 function setPaint(slot: PaintSlot | null, color: string, metallic: boolean) {
@@ -70,6 +110,8 @@ function setPaint(slot: PaintSlot | null, color: string, metallic: boolean) {
     slot.normal.metalness = 0.1;
     slot.normal.roughness = 0.6;
   }
+  slot.metallic = metallic;
+  updateLiveryColors(slot);
   for (const mesh of slot.meshes) mesh.material = metallic ? slot.metal : slot.normal;
 }
 
@@ -172,6 +214,9 @@ export function loadTruck(): Promise<PaintableTruck> {
           },
           // Nothing to paint until we add a trailer.
           setTrailerPaint: () => {},
+          setLivery: (livery, color) => {
+            setLivery(cab, livery, color);
+          },
         });
       },
       reject,

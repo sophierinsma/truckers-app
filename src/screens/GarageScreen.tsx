@@ -15,7 +15,8 @@ import {
   saveGarageChoices,
 } from '../storage/garage';
 import { TruckLook } from '../three/loadTruck';
-import { Accessory, Livery } from '../three/truckExtras';
+import { Livery } from '../three/livery';
+import { Accessory } from '../three/truckExtras';
 import { colors, gradients, type } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -33,8 +34,9 @@ const CATEGORIES: [Category, IconName][] = [
 
 const LIVERIES: [Livery, TranslationKey][] = [
   ['none', 'liveryNone'],
-  ['side', 'sideStripe'],
-  ['double', 'doubleStripe'],
+  ['stripes', 'liveryStripes'],
+  ['flames', 'liveryFlames'],
+  ['blotches', 'liveryBlotches'],
 ];
 
 const ACCESSORIES: [Accessory, IconName, TranslationKey][] = [
@@ -73,7 +75,7 @@ export default function GarageScreen() {
     });
   }, []);
 
-  // Change one choice, e.g. change({ livery: 'side' }).
+  // Change one choice, e.g. change({ livery: 'flames' }).
   function change(update: Partial<GarageChoices>) {
     setChoices((current) => ({ ...current, ...update }));
     setJustSaved(false);
@@ -211,7 +213,7 @@ export default function GarageScreen() {
         </>
       )}
 
-      {/* ----- Livery: no stripes, one side stripe or a double stripe, in a color ----- */}
+      {/* ----- Livery: a pattern painted on the cab (stripes, flames, blotches), in a color ----- */}
       {category === 'livery' && (
         <>
           <View style={styles.options}>
@@ -222,13 +224,17 @@ export default function GarageScreen() {
                 label={t(label)}
                 onPress={() => setLivery(key)}
               >
-                <StripePreview livery={key} color={previewStripeColors[stripeColor]} />
+                <LiveryPreview
+                  livery={key}
+                  paint={previewPaints[cabPaint].color}
+                  color={previewStripeColors[stripeColor]}
+                />
               </OptionTile>
             ))}
           </View>
           {livery !== 'none' && (
             <>
-              <Text style={styles.label}>{t('stripeColor')}</Text>
+              <Text style={styles.label}>{t('patternColor')}</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -383,20 +389,40 @@ function OptionTile(props: {
   );
 }
 
-// A small picture of a truck side with the stripes, for the livery tiles.
-function StripePreview({ livery, color }: { livery: Livery; color: string }) {
+// A small swatch of the cab paint with the pattern on it, for the livery tiles.
+function LiveryPreview({ livery, paint, color }: { livery: Livery; paint: string; color: string }) {
   return (
-    <View style={styles.stripeBox}>
-      {livery === 'side' && <View style={[styles.stripeWide, { backgroundColor: color }]} />}
-      {livery === 'double' && (
+    <View style={[styles.liveryBox, { backgroundColor: paint }]}>
+      {livery === 'stripes' && (
         <>
-          <View style={[styles.stripeThin, { backgroundColor: color, top: 14 }]} />
-          <View style={[styles.stripeThin, { backgroundColor: color, top: 22 }]} />
+          <View style={[styles.liveryStripe, { backgroundColor: color, top: 14, height: 7 }]} />
+          <View style={[styles.liveryStripe, { backgroundColor: color, top: 24, height: 2 }]} />
         </>
       )}
+      {livery === 'flames' && (
+        <MaterialCommunityIcons name="fire" size={30} color={color} style={styles.liveryFlame} />
+      )}
+      {livery === 'blotches' &&
+        BLOTCHES.map(([left, top, size], index) => (
+          <View
+            key={index}
+            style={[
+              styles.liveryBlotch,
+              { left, top, width: size, height: size, borderRadius: size / 2, backgroundColor: color },
+            ]}
+          />
+        ))}
     </View>
   );
 }
+
+// Where the round patches go in the blotches preview: [left, top, size].
+const BLOTCHES = [
+  [4, 3, 14],
+  [24, 8, 18],
+  [8, 21, 11],
+  [36, 26, 10],
+];
 
 // Make a color lighter (amount > 0, towards white) or darker (amount < 0, towards black).
 // Example: shade('#2f6bff', 0.5) is halfway between that blue and white.
@@ -543,25 +569,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stripeBox: {
+  liveryBox: {
     width: 48,
     height: 36,
     borderRadius: 4,
-    backgroundColor: '#dfe5ee',
     overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.25)',
   },
-  stripeWide: {
+  // A stripe that rises a bit towards the back, like on the truck.
+  liveryStripe: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 15,
-    height: 8,
+    left: -6,
+    right: -6,
+    transform: [{ rotate: '-12deg' }],
   },
-  stripeThin: {
+  liveryFlame: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 4,
+    left: -2,
+    top: 3,
+    transform: [{ rotate: '90deg' }],
+  },
+  liveryBlotch: {
+    position: 'absolute',
   },
   lightDot: {
     width: 26,
