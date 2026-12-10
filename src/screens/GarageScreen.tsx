@@ -1,15 +1,22 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ComponentProps, ReactNode, useMemo, useState } from 'react';
+import { ComponentProps, ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import GradientButton from '../components/GradientButton';
 import Truck3D from '../components/Truck3D';
 import { Glass, Screen, Segmented, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { TranslationKey } from '../i18n/translations';
 import { previewLightColors, previewPaints, previewStripeColors } from '../mock/previewData';
+import {
+  defaultGarageChoices,
+  GarageChoices,
+  loadGarageChoices,
+  saveGarageChoices,
+} from '../storage/garage';
 import { TruckLook } from '../three/loadTruck';
 import { Accessory, Livery } from '../three/truckExtras';
-import { colors } from '../theme';
+import { colors, gradients } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -49,12 +56,39 @@ export default function GarageScreen() {
   const [category, setCategory] = useState<Category>('paint');
 
   // Everything you can choose (numbers point into the lists in previewData).
-  const [cabPaint, setCabPaint] = useState(0);
-  const [trailerPaint, setTrailerPaint] = useState(1);
-  const [livery, setLivery] = useState<Livery>('none');
-  const [stripeColor, setStripeColor] = useState(0);
-  const [accessories, setAccessories] = useState<Accessory[]>([]);
-  const [light, setLight] = useState<number | null>(0); // null = lights off
+  const [choices, setChoices] = useState<GarageChoices>(defaultGarageChoices);
+  // What was saved last, to know whether there are unsaved changes.
+  const [saved, setSaved] = useState<GarageChoices>(defaultGarageChoices);
+  const [justSaved, setJustSaved] = useState(false);
+  const { cabPaint, trailerPaint, livery, stripeColor, accessories, light } = choices;
+
+  // When the garage opens, load what you saved before.
+  useEffect(() => {
+    loadGarageChoices().then((loaded) => {
+      setChoices(loaded);
+      setSaved(loaded);
+    });
+  }, []);
+
+  // Change one choice, e.g. change({ livery: 'side' }).
+  function change(update: Partial<GarageChoices>) {
+    setChoices((current) => ({ ...current, ...update }));
+    setJustSaved(false);
+  }
+
+  const setCabPaint = (index: number) => change({ cabPaint: index });
+  const setTrailerPaint = (index: number) => change({ trailerPaint: index });
+  const setLivery = (value: Livery) => change({ livery: value });
+  const setStripeColor = (index: number) => change({ stripeColor: index });
+  const setLight = (value: number | null) => change({ light: value });
+
+  const hasChanges = JSON.stringify(choices) !== JSON.stringify(saved);
+
+  async function save() {
+    await saveGarageChoices(choices);
+    setSaved(choices);
+    setJustSaved(true);
+  }
 
   const paint = part === 0 ? cabPaint : trailerPaint;
   const setPaint = part === 0 ? setCabPaint : setTrailerPaint;
@@ -78,11 +112,11 @@ export default function GarageScreen() {
 
   // Accessories: tap to add, tap again to remove. You can have several at once.
   function toggleAccessory(accessory: Accessory) {
-    setAccessories((current) =>
-      current.includes(accessory)
-        ? current.filter((a) => a !== accessory)
-        : [...current, accessory],
-    );
+    change({
+      accessories: accessories.includes(accessory)
+        ? accessories.filter((a) => a !== accessory)
+        : [...accessories, accessory],
+    });
   }
 
   return (
@@ -234,6 +268,20 @@ export default function GarageScreen() {
 
       {/* ----- Wheels: later ----- */}
       {category === 'wheels' && <Text style={styles.hint}>{t('wheelsSoon')}</Text>}
+
+      {/* Save: bright when there are changes, a check mark right after saving. */}
+      <View style={[styles.saveArea, !hasChanges && !justSaved && styles.saveIdle]}>
+        <GradientButton gradient={gradients.cyan} onPress={save}>
+          <View style={styles.saveContent}>
+            <MaterialCommunityIcons
+              name={justSaved ? 'check-bold' : 'content-save-outline'}
+              size={22}
+              color={colors.textOnAccent}
+            />
+            <Text style={styles.saveText}>{justSaved ? t('saved') : t('save')}</Text>
+          </View>
+        </GradientButton>
+      </View>
     </Screen>
   );
 }
@@ -492,6 +540,24 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 4,
+  },
+  saveArea: {
+    marginTop: 8,
+  },
+  // Faded while there is nothing new to save.
+  saveIdle: {
+    opacity: 0.45,
+  },
+  saveContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  saveText: {
+    color: colors.textOnAccent,
+    fontSize: 18,
+    fontWeight: 'bold',
   },
   lightDot: {
     width: 26,
