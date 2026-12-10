@@ -1,10 +1,20 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ComponentProps, ReactNode, useEffect, useState } from 'react';
+import {
+  ComponentProps,
+  createContext,
+  ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   Dimensions,
+  LayoutAnimation,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,10 +52,81 @@ type Props = {
   onStartRoute: () => Promise<boolean>;
 };
 
+// Lets every mode of the panel fold the panel down (see Panel below).
+const CollapseContext = createContext<() => void>(() => {});
+
 // The panel at the bottom of the screen where you build your route.
 // It has three modes: the route itself, choosing an end point, and choosing a break spot.
 // The last two show the same list of truck stops.
 export default function RoutePanel(props: Props) {
+  // Folded down: only a small floating card that says "Plan route".
+  const [collapsed, setCollapsed] = useState(false);
+
+  // Fold or unfold with a smooth animation.
+  function setCollapsedAnimated(value: boolean) {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCollapsed(value);
+  }
+
+  if (collapsed) {
+    return (
+      <CollapsedPanel
+        stopCount={props.stops.length}
+        hasRoute={props.stops.length > 0 || props.destination !== null}
+        onExpand={() => setCollapsedAnimated(false)}
+      />
+    );
+  }
+
+  return (
+    <CollapseContext.Provider value={() => setCollapsedAnimated(true)}>
+      <PanelContent {...props} />
+    </CollapseContext.Provider>
+  );
+}
+
+// ----- Folded down: a small floating glass card -----
+
+function CollapsedPanel(props: { stopCount: number; hasRoute: boolean; onExpand: () => void }) {
+  // Swiping up on the card unfolds it too.
+  const swipeUp = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy < -8,
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dy < -30) props.onExpand();
+      },
+    }),
+  ).current;
+
+  return (
+    <View style={styles.collapsed} {...swipeUp.panHandlers}>
+      <GlassBackground rounded />
+      <Pressable style={styles.collapsedText} onPress={props.onExpand}>
+        <View style={styles.titleRow}>
+          <View style={styles.titleBarSmall} />
+          <Text style={styles.collapsedTitle}>{t('routeTitle')}</Text>
+        </View>
+        {props.stopCount > 0 && (
+          <Text style={styles.hint}>{t('stopsCount', { count: props.stopCount })}</Text>
+        )}
+      </Pressable>
+      <GradientButton gradient={gradients.cyan} onPress={props.onExpand}>
+        <View style={styles.buttonContent}>
+          <MaterialCommunityIcons
+            name={props.hasRoute ? 'pencil-outline' : 'plus'}
+            size={20}
+            color={colors.textOnAccent}
+          />
+          <Text style={styles.buttonText}>{props.hasRoute ? t('editRoute') : t('addStops')}</Text>
+        </View>
+      </GradientButton>
+    </View>
+  );
+}
+
+// ----- Unfolded: the full panel, in one of its three modes -----
+
+function PanelContent(props: Props) {
   const [mode, setMode] = useState<'route' | 'endPoint' | 'break'>('route');
 
   if (mode === 'endPoint') {
@@ -100,23 +181,47 @@ export default function RoutePanel(props: Props) {
 // The dark card the panel is made of, with the little handle at the top.
 // Top right there's a retro sunset glow, where later a sunset image can go.
 function Panel({ children }: { children: ReactNode }) {
+  const collapse = useContext(CollapseContext);
+
+  // Pulling the handle down folds the panel. A tap on the handle does the same.
+  const pullDown = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderRelease: (_, gesture) => {
+        const isTap = Math.abs(gesture.dy) < 5 && Math.abs(gesture.dx) < 5;
+        if (gesture.dy > 30 || isTap) collapse();
+      },
+    }),
+  ).current;
+
   return (
     <View style={styles.panel}>
-      {/* Frosted glass: the map behind the panel shows through, blurred and darkened. */}
-      <View style={styles.panelBackground} pointerEvents="none">
-        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.panelGlass }]} />
-        {/* The retro sunset, top right. The diagonal gradient fades it out
-            towards the bottom left. */}
-        <LinearGradient
-          colors={sunset}
-          start={{ x: 0.35, y: 0.75 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.sunset}
-        />
+      <GlassBackground />
+      <View style={styles.handleArea} {...pullDown.panHandlers}>
+        <View style={styles.handle} />
       </View>
-      <View style={styles.handle} />
       {children}
+    </View>
+  );
+}
+
+// Frosted glass: the map behind shows through, blurred and darkened,
+// with the retro sunset glow in the top right corner.
+function GlassBackground({ rounded }: { rounded?: boolean }) {
+  return (
+    <View
+      style={[styles.panelBackground, rounded && styles.panelBackgroundRounded]}
+      pointerEvents="none"
+    >
+      <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.panelGlass }]} />
+      {/* The diagonal gradient fades the sunset out towards the bottom left. */}
+      <LinearGradient
+        colors={sunset}
+        start={{ x: 0.35, y: 0.75 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.sunset}
+      />
     </View>
   );
 }
@@ -485,7 +590,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 6,
     paddingBottom: 20,
   },
   panelBackground: {
@@ -501,13 +606,48 @@ const styles = StyleSheet.create({
     width: '70%',
     height: 140,
   },
+  // A bigger invisible area around the handle, so it's easy to grab.
+  handleArea: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 14,
+  },
   handle: {
-    alignSelf: 'center',
-    width: 40,
+    width: 44,
     height: 5,
     borderRadius: 3,
-    backgroundColor: colors.border,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  panelBackgroundRounded: {
+    borderRadius: 24,
+  },
+  collapsed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 12,
     marginBottom: 12,
+    padding: 14,
+    paddingLeft: 18,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+  },
+  collapsedText: {
+    flex: 1,
+  },
+  collapsedTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    fontStyle: 'italic',
+    color: colors.text,
+  },
+  titleBarSmall: {
+    width: 4,
+    height: 22,
+    borderRadius: 2,
+    backgroundColor: colors.cyan,
   },
   titleRow: {
     flexDirection: 'row',
