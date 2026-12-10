@@ -20,11 +20,13 @@ const en = {
   endPoint: 'End point',
   chooseTruckStop: 'Choose a truck stop',
   change: 'Change',
-  truckStopsNearby: 'Truck stops near your last stop',
+  truckStopsNearby: 'Choose your end point',
   searchingTruckStops: 'Looking for truck stops…',
   noTruckStops: 'No truck stops found within 25 km.',
   truckStopsError: "Couldn't load truck stops. Check your internet connection.",
   back: 'Back',
+  endPointPlaceholder: 'Or type a name or address',
+  choose: 'Choose',
 };
 
 export type TranslationKey = keyof typeof en;
@@ -48,11 +50,13 @@ const nl: Translations = {
   endPoint: 'Eindpunt',
   chooseTruckStop: 'Kies een chauffeurscafé',
   change: 'Wijzigen',
-  truckStopsNearby: 'Chauffeurscafés bij je laatste stop',
+  truckStopsNearby: 'Kies je eindpunt',
   searchingTruckStops: 'Chauffeurscafés zoeken…',
   noTruckStops: 'Geen chauffeurscafés gevonden binnen 25 km.',
   truckStopsError: 'Chauffeurscafés laden lukt niet. Controleer je internetverbinding.',
   back: 'Terug',
+  endPointPlaceholder: 'Of typ een naam of adres',
+  choose: 'Kiezen',
 };
 
 const de: Translations = {
@@ -73,11 +77,13 @@ const de: Translations = {
   endPoint: 'Ziel',
   chooseTruckStop: 'Autohof wählen',
   change: 'Ändern',
-  truckStopsNearby: 'Autohöfe in der Nähe deines letzten Stopps',
+  truckStopsNearby: 'Wähle dein Ziel',
   searchingTruckStops: 'Autohöfe werden gesucht…',
   noTruckStops: 'Keine Autohöfe im Umkreis von 25 km gefunden.',
   truckStopsError: 'Autohöfe konnten nicht geladen werden. Prüfe deine Internetverbindung.',
   back: 'Zurück',
+  endPointPlaceholder: 'Oder Name oder Adresse eingeben',
+  choose: 'Wählen',
 };
 
 const fr: Translations = {
@@ -98,11 +104,13 @@ const fr: Translations = {
   endPoint: 'Arrivée',
   chooseTruckStop: 'Choisir un relais routier',
   change: 'Modifier',
-  truckStopsNearby: 'Relais routiers près de ton dernier arrêt',
+  truckStopsNearby: 'Choisis ton arrivée',
   searchingTruckStops: 'Recherche de relais routiers…',
   noTruckStops: 'Aucun relais routier trouvé à moins de 25 km.',
   truckStopsError: 'Impossible de charger les relais routiers. Vérifie ta connexion internet.',
   back: 'Retour',
+  endPointPlaceholder: 'Ou tape un nom ou une adresse',
+  choose: 'Choisir',
 };
 
 export const translations = { en, nl, de, fr };

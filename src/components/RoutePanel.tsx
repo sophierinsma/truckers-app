@@ -24,6 +24,8 @@ type Props = {
   onAddStop: (address: string) => Promise<boolean>;
   onRemoveStop: (id: string) => void;
   onChooseDestination: (place: Place) => void;
+  // Looks up a name or address and uses it as the end point. Returns false if not found.
+  onChooseDestinationByAddress: (address: string) => Promise<boolean>;
 };
 
 // The panel at the bottom of the screen where you build your route.
@@ -39,6 +41,11 @@ export default function RoutePanel(props: Props) {
           props.onChooseDestination(place);
           setMode('route');
         }}
+        onChooseByAddress={async (address) => {
+          const found = await props.onChooseDestinationByAddress(address);
+          if (found) setMode('route');
+          return found;
+        }}
         onBack={() => setMode('route')}
       />
     );
@@ -50,23 +57,6 @@ export default function RoutePanel(props: Props) {
 // ----- Mode 1: the route (start, stops, end point) -----
 
 function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
-  const [address, setAddress] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [notFound, setNotFound] = useState(false);
-
-  async function addStop() {
-    if (!address.trim() || searching) return;
-    setSearching(true);
-    setNotFound(false);
-    const found = await props.onAddStop(address.trim());
-    setSearching(false);
-    if (found) {
-      setAddress('');
-    } else {
-      setNotFound(true);
-    }
-  }
-
   return (
     <View style={styles.panel}>
       <Text style={styles.title}>{t('routeTitle')}</Text>
@@ -96,29 +86,11 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
           </View>
         ))}
 
-        <View style={styles.inputRow}>
-          <TextInput
-            style={styles.input}
-            value={address}
-            onChangeText={(text) => {
-              setAddress(text);
-              setNotFound(false);
-            }}
-            placeholder={t('addStopPlaceholder')}
-            placeholderTextColor={colors.textMuted}
-            keyboardAppearance="dark"
-            returnKeyType="done"
-            onSubmitEditing={addStop}
-          />
-          <Pressable style={styles.button} onPress={addStop}>
-            {searching ? (
-              <ActivityIndicator color={colors.textOnNeon} />
-            ) : (
-              <Text style={styles.buttonText}>{t('add')}</Text>
-            )}
-          </Pressable>
-        </View>
-        {notFound && <Text style={styles.error}>{t('addressNotFound')}</Text>}
+        <AddressInput
+          placeholder={t('addStopPlaceholder')}
+          buttonText={t('add')}
+          onSubmit={props.onAddStop}
+        />
 
         {/* End point */}
         <Text style={styles.label}>{t('endPoint')}</Text>
@@ -147,6 +119,7 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
 function TruckStopList(props: {
   searchCenter: Coordinate | null;
   onChoose: (place: Place) => void;
+  onChooseByAddress: (address: string) => Promise<boolean>;
   onBack: () => void;
 }) {
   const [places, setPlaces] = useState<Place[] | null>(null);
@@ -168,6 +141,14 @@ function TruckStopList(props: {
         <Text style={styles.link}>‹ {t('back')}</Text>
       </Pressable>
       <Text style={styles.title}>{t('truckStopsNearby')}</Text>
+
+      {/* For places that aren't in the list: type the name or address yourself. */}
+      <AddressInput
+        placeholder={t('endPointPlaceholder')}
+        buttonText={t('choose')}
+        onSubmit={props.onChooseByAddress}
+      />
+      <View style={styles.spacer} />
 
       {failed && <Text style={styles.error}>{t('truckStopsError')}</Text>}
       {!failed && places === null && (
@@ -193,6 +174,60 @@ function TruckStopList(props: {
         ))}
       </ScrollView>
     </View>
+  );
+}
+
+// ----- A text field with a button, for typing an address -----
+
+function AddressInput(props: {
+  placeholder: string;
+  buttonText: string;
+  // Returns false if the address wasn't found.
+  onSubmit: (address: string) => Promise<boolean>;
+}) {
+  const [address, setAddress] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+
+  async function submit() {
+    if (!address.trim() || searching) return;
+    setSearching(true);
+    setNotFound(false);
+    const found = await props.onSubmit(address.trim());
+    setSearching(false);
+    if (found) {
+      setAddress('');
+    } else {
+      setNotFound(true);
+    }
+  }
+
+  return (
+    <>
+      <View style={styles.inputRow}>
+        <TextInput
+          style={styles.input}
+          value={address}
+          onChangeText={(text) => {
+            setAddress(text);
+            setNotFound(false);
+          }}
+          placeholder={props.placeholder}
+          placeholderTextColor={colors.textMuted}
+          keyboardAppearance="dark"
+          returnKeyType="done"
+          onSubmitEditing={submit}
+        />
+        <Pressable style={styles.button} onPress={submit}>
+          {searching ? (
+            <ActivityIndicator color={colors.textOnNeon} />
+          ) : (
+            <Text style={styles.buttonText}>{props.buttonText}</Text>
+          )}
+        </Pressable>
+      </View>
+      {notFound && <Text style={styles.error}>{t('addressNotFound')}</Text>}
+    </>
   );
 }
 
@@ -269,6 +304,9 @@ const styles = StyleSheet.create({
     color: colors.textOnNeon,
     fontWeight: 'bold',
     fontSize: 13,
+  },
+  spacer: {
+    height: 8,
   },
   inputRow: {
     flexDirection: 'row',

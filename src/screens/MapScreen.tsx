@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import MapPin from '../components/MapPin';
 import RoutePanel from '../components/RoutePanel';
 import { t } from '../i18n';
@@ -71,20 +71,34 @@ export default function MapScreen() {
     });
   }
 
-  // Look up an address (the phone's map service turns it into a position) and add it as a stop.
-  async function addStop(address: string): Promise<boolean> {
+  // Look up an address: the phone's map service turns the text into a position.
+  // Returns null if the address can't be found.
+  async function findAddress(address: string): Promise<Place | null> {
     try {
       const results = await Location.geocodeAsync(address);
-      if (results.length === 0) return false;
+      if (results.length === 0) return null;
       const { latitude, longitude } = results[0];
-      const stop: Place = { id: `${Date.now()}`, name: address, latitude, longitude };
-      const newStops = [...stops, stop];
-      setStops(newStops);
-      showWholeRoute([...newStops, ...(destination ? [destination] : [])]);
-      return true;
+      return { id: `${Date.now()}`, name: address, latitude, longitude };
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  async function addStop(address: string): Promise<boolean> {
+    const stop = await findAddress(address);
+    if (!stop) return false;
+    const newStops = [...stops, stop];
+    setStops(newStops);
+    showWholeRoute([...newStops, ...(destination ? [destination] : [])]);
+    return true;
+  }
+
+  // Use a typed name or address as the end point, for places that aren't in the truck stop list.
+  async function chooseDestinationByAddress(address: string): Promise<boolean> {
+    const place = await findAddress(address);
+    if (!place) return false;
+    chooseDestination(place);
+    return true;
   }
 
   function removeStop(id: string) {
@@ -95,6 +109,13 @@ export default function MapScreen() {
     setDestination(place);
     showWholeRoute([...stops, place]);
   }
+
+  // All points of the route in order, for the line on the map.
+  const routePoints: Coordinate[] = [
+    ...(myLocation ? [myLocation] : []),
+    ...stops,
+    ...(destination ? [destination] : []),
+  ];
 
   // Look for truck stops near the last stop, or near you if there are no stops yet.
   const searchCenter = stops.length > 0 ? stops[stops.length - 1] : myLocation;
@@ -108,6 +129,16 @@ export default function MapScreen() {
         showsUserLocation
         userInterfaceStyle="dark"
       >
+        {/* A dashed line connecting the points, in a straight line for now.
+            In the next step this becomes the real route over the roads. */}
+        {routePoints.length >= 2 && (
+          <Polyline
+            coordinates={routePoints}
+            strokeColor={colors.cyan}
+            strokeWidth={4}
+            lineDashPattern={[10, 8]}
+          />
+        )}
         {/* Each stop gets a pink pin with its number, like in the route panel. */}
         {stops.map((stop, index) => (
           <Marker key={stop.id} coordinate={stop} title={stop.name} anchor={{ x: 0.5, y: 1 }}>
@@ -149,6 +180,7 @@ export default function MapScreen() {
             onAddStop={addStop}
             onRemoveStop={removeStop}
             onChooseDestination={chooseDestination}
+            onChooseDestinationByAddress={chooseDestinationByAddress}
           />
         </KeyboardAvoidingView>
       )}
