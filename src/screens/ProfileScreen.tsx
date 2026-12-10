@@ -1,26 +1,37 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { Card, ProgressBar, Screen, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { previewDriver } from '../mock/previewData';
+import { useSavedGarageChoices } from '../storage/garage';
+import { TRUCK_AVATARS } from '../three/truckAvatars';
 import { colors } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-// Example colors for the friends' trucks.
-const FRIEND_COLORS = [colors.amber, colors.cyan, colors.purple, '#d6334a'];
+// Example friends: which truck picture each one has (a number in TRUCK_AVATARS).
+const FRIEND_TRUCKS = [3, 1, 4, 2];
 
 // PREVIEW: your driver profile, with example numbers.
 export default function ProfileScreen() {
   const driver = previewDriver;
+  const { cabPaint } = useSavedGarageChoices();
 
   return (
     <Screen title={t('driverProfile')} dusk>
       {/* Name, level and XP */}
       <Card style={styles.headerCard}>
+        {/* Your profile picture: your own truck in your saved garage color,
+            photographed from below against a sunset sky. */}
         <View style={styles.avatar}>
-          <MaterialCommunityIcons name="truck" size={48} color={colors.cyan} />
+          <LinearGradient
+            colors={['#2a1650', '#7b2cbf', '#ff4878', '#ffa046']}
+            locations={[0, 0.45, 0.8, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <Image source={TRUCK_AVATARS[cabPaint] ?? TRUCK_AVATARS[0]} style={styles.avatarImage} />
         </View>
         <View style={styles.headerInfo}>
           <Text style={styles.name}>{driver.name}</Text>
@@ -64,9 +75,13 @@ export default function ProfileScreen() {
       <Card>
         <Text style={styles.cardTitle}>{t('friends', { count: driver.friendCount })}</Text>
         <View style={styles.friends}>
-          {FRIEND_COLORS.map((color) => (
-            <View key={color} style={[styles.friend, { borderColor: color }]}>
-              <MaterialCommunityIcons name="truck" size={26} color={color} />
+          {FRIEND_TRUCKS.map((truck) => (
+            <View key={truck} style={styles.friend}>
+              <LinearGradient
+                colors={['#2a1650', '#7b2cbf', '#ff4878']}
+                style={StyleSheet.absoluteFill}
+              />
+              <Image source={TRUCK_AVATARS[truck]} style={styles.avatarImage} />
             </View>
           ))}
           <View style={[styles.friend, styles.addFriend]}>
@@ -99,10 +114,12 @@ const styles = StyleSheet.create({
     height: 96,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: colors.cyan,
-    backgroundColor: colors.input,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: colors.glassBorder,
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
   },
   headerInfo: {
     flex: 1,
@@ -159,9 +176,11 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     borderWidth: 2,
+    borderColor: colors.glassBorder,
     backgroundColor: colors.input,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   addFriend: {
     borderColor: colors.border,
