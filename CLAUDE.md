@@ -23,6 +23,7 @@ with multiple stops, XP for driving well (never for speed), and a customizable 3
   ```
 - End every commit message with the `Co-Authored-By: Claude` line.
 - Do not add a `Claude-Session` link to commits or pull requests.
-- Work on a branch, never directly on `main`. Give branches a short name
-  without a `claude/` prefix, for example `step-3-route`. Sophie merges the pull requests herself.
+- There are two branches: `main` and `dev`. Do all work on `dev`, never directly
+  on `main`, and don't create other branches.
+- Sophie merges `dev` into `main` herself, with a pull request, when she is happy with it.
 - The concept document is not part of this repository. Only what we build goes here.
