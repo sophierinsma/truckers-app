@@ -1,8 +1,8 @@
 import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
-import { buildGarage, garageCamera } from '../three/garageScene';
+import { buildGarage, garageCamera, truckShadow } from '../three/garageScene';
 import { applyLook, loadTruck, PaintableTruck, TruckLook } from '../three/loadTruck';
 import { colors } from '../theme';
 
@@ -10,7 +10,7 @@ type Props = {
   look: TruckLook;
 };
 
-// Your truck in 3D in a garage, slowly turning around on a turntable.
+// Your truck in 3D on the platform of the garage picture, slowly turning around.
 export default function Truck3D({ look }: Props) {
   const truck = useRef<PaintableTruck | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -51,18 +51,22 @@ export default function Truck3D({ look }: Props) {
       canvas,
       context: gl as unknown as WebGLRenderingContext,
       antialias: true,
+      // See-through where nothing is drawn, so the garage picture behind it shows.
+      alpha: true,
     });
+    renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(1);
     renderer.setSize(width, height, false);
 
     // The garage around the truck, and the camera (see src/three/garageScene.ts).
     const scene = new THREE.Scene();
     buildGarage(scene);
-    const camera = garageCamera(width / height);
+    const camera = garageCamera(width, height);
 
     // Load the truck and put it on a turntable that slowly turns.
     const turntable = new THREE.Group();
     scene.add(turntable);
+    turntable.add(truckShadow());
     try {
       const loadedTruck = await loadTruck();
       truck.current = loadedTruck;
@@ -86,6 +90,11 @@ export default function Truck3D({ look }: Props) {
 
   return (
     <View style={styles.container}>
+      <Image
+        source={require('../../assets/garage-background.jpg')}
+        style={StyleSheet.absoluteFill}
+        resizeMode="cover"
+      />
       <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />
       {!loaded && <ActivityIndicator style={styles.loading} color={colors.cyan} />}
     </View>

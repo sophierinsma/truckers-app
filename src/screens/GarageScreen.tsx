@@ -143,7 +143,7 @@ export default function GarageScreen() {
         )
       }
     >
-      {/* The 3D garage fills the whole width and fades into the background at the
+      {/* The garage picture with the 3D truck fills the whole width and fades into the background at the
           top and bottom, like in the design. The truck/trailer switch floats on top. */}
       <View style={styles.showroom}>
         <Truck3D look={look} />
@@ -412,7 +412,7 @@ const TILT = '-12deg';
 
 const styles = StyleSheet.create({
   showroom: {
-    height: 320,
+    height: 350,
     // Stretch past the screen's side and top padding, so it fills the whole width.
     marginHorizontal: -16,
     marginTop: -16,
@@ -422,14 +422,14 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: '45%',
+    height: '22%',
   },
   fadeBottom: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: '20%',
+    height: '12%',
   },
   switch: {
     position: 'absolute',

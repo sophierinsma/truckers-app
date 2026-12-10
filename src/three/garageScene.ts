@@ -1,75 +1,91 @@
 import * as THREE from 'three';
-import { colors } from '../theme';
 
-// The 3D garage the truck stands in: a dark room with a shiny floor
-// and neon strips on the walls.
-//
-// Everything is made of simple shapes (no images), so it stays light for older phones.
+// The garage around the truck is a picture (assets/garage-background.jpg) behind the
+// 3D view. Here we only add the lights and a soft shadow, and set up the camera so
+// the truck stands exactly on the round platform in the picture.
 
-const ROOM_SIZE = 40;
-const ROOM_HEIGHT = 8;
+// Facts about the picture, measured in its pixels.
+const PHOTO = {
+  width: 1672,
+  height: 941,
+  // How strongly the camera that "took" the picture zooms in (its focal length in
+  // pixels). Worked out from the shape of the cyan ring on the platform.
+  focal: 1450,
+  // The camera was held level, at this height above the platform and this far away,
+  // both measured in "platform radiuses".
+  cameraHeight: 0.39,
+  cameraDistance: 2.99,
+};
+
+// How big the platform is in the 3D world (the truck is about 8 long).
+const PLATFORM_RADIUS = 8;
 
 export function buildGarage(scene: THREE.Scene) {
-  scene.background = new THREE.Color(colors.background);
-  // Fog makes things far away fade into the background color, which gives depth.
-  scene.fog = new THREE.Fog(colors.background, 18, 40);
-
-  // Light: soft from all sides, warm from the front, cyan from behind for a neon edge.
-  scene.add(new THREE.HemisphereLight(0xdde6ff, 0x1a2238, 1.6));
-  const front = new THREE.DirectionalLight(0xfff2e0, 2.4);
-  front.position.set(-4, 8, -5);
-  scene.add(front);
-  const rim = new THREE.DirectionalLight(0x33e3fc, 1.0);
-  rim.position.set(6, 5, 7);
+  // Light: soft from all sides, warm from above (like the lamps in the picture)
+  // and cyan from behind for a neon edge.
+  scene.add(new THREE.HemisphereLight(0xdde6ff, 0x1a2238, 1.5));
+  const top = new THREE.DirectionalLight(0xffe2b8, 2.4);
+  top.position.set(-3, 10, -6);
+  scene.add(top);
+  const rim = new THREE.DirectionalLight(0x33e3fc, 1.2);
+  rim.position.set(6, 4, 8);
   scene.add(rim);
-
-  // The floor: dark and a little shiny.
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(ROOM_SIZE, ROOM_SIZE),
-    new THREE.MeshStandardMaterial({ color: 0x10182b, roughness: 0.6, metalness: 0.1 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  scene.add(floor);
-
-  // Walls and ceiling: a big box seen from the inside.
-  const room = new THREE.Mesh(
-    new THREE.BoxGeometry(ROOM_SIZE, ROOM_HEIGHT, ROOM_SIZE),
-    new THREE.MeshStandardMaterial({ color: 0x0f1628, roughness: 0.9, side: THREE.BackSide }),
-  );
-  // Half a meter lower than the floor: if the bottom of the box were exactly at the
-  // floor, the phone couldn't tell which is in front and you'd see dark blocks.
-  room.position.y = ROOM_HEIGHT / 2 - 0.5;
-  scene.add(room);
-
-  // Neon strips low on the walls, in the app's cyan.
-  const neon = new THREE.MeshBasicMaterial({ color: colors.cyan });
-  const half = ROOM_SIZE / 2 - 0.05;
-  for (const [x, z, rotation] of [
-    [0, half, 0],
-    [half, 0, Math.PI / 2],
-  ] as const) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(ROOM_SIZE, 0.08, 0.05), neon);
-    strip.position.set(x, 1.2, z);
-    strip.rotation.y = rotation;
-    scene.add(strip);
-  }
-
-  // A glowing cyan ring on the floor around the truck.
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(4.6, 4.85, 96),
-    new THREE.MeshBasicMaterial({ color: colors.cyan, side: THREE.DoubleSide }),
-  );
-  ring.rotation.x = -Math.PI / 2;
-  // A bit above the floor: if it's too close, the phone can't tell which one is
-  // in front and the ring looks broken up.
-  ring.position.y = 0.05;
-  scene.add(ring);
 }
 
-// The camera: in front of the truck, a bit to the side, at about eye height.
-export function garageCamera(aspect: number): THREE.PerspectiveCamera {
-  const camera = new THREE.PerspectiveCamera(42, aspect, 0.5, 60);
-  camera.position.set(-10, 3.2, -10);
-  camera.lookAt(0, 2.4, 0);
+// A soft dark patch under the truck, so it stands on the platform instead of
+// floating in front of the picture. Add it to the turntable so it turns along.
+export function truckShadow(): THREE.Mesh {
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 10),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      // Darkest in the middle, fading out towards the edges of a rounded rectangle.
+      fragmentShader: `
+        varying vec2 vUv;
+        void main() {
+          vec2 p = abs(vUv - 0.5) * 2.0;
+          vec2 d = max(p - vec2(0.45, 0.75), 0.0) / vec2(0.55, 0.25);
+          float a = 1.0 - smoothstep(0.0, 1.0, length(d));
+          gl_FragColor = vec4(0.0, 0.0, 0.0, a * 0.55);
+        }`,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  // Just above the platform, so the phone doesn't mix it up with the truck's tyres.
+  shadow.position.y = 0.02;
+  return shadow;
+}
+
+// The camera, placed where the picture's camera was. `width` and `height` are the
+// size of the 3D view. The picture fills that view like `resizeMode="cover"`: as
+// small as possible while still covering it, in the middle, so parts of it fall
+// off the sides. We tell the camera about that same cut-out with setViewOffset.
+export function garageCamera(width: number, height: number): THREE.PerspectiveCamera {
+  const scale = Math.max(width / PHOTO.width, height / PHOTO.height);
+  const fullWidth = PHOTO.width * scale;
+  const fullHeight = PHOTO.height * scale;
+
+  const fov = THREE.MathUtils.radToDeg(2 * Math.atan(PHOTO.height / 2 / PHOTO.focal));
+  const camera = new THREE.PerspectiveCamera(fov, fullWidth / fullHeight, 0.5, 60);
+  camera.setViewOffset(
+    fullWidth,
+    fullHeight,
+    (fullWidth - width) / 2,
+    (fullHeight - height) / 2,
+    width,
+    height,
+  );
+
+  // In front of the truck (it faces -z), level, looking at the platform.
+  const eye = PHOTO.cameraHeight * PLATFORM_RADIUS;
+  camera.position.set(0, eye, -PHOTO.cameraDistance * PLATFORM_RADIUS);
+  camera.lookAt(0, eye, 0);
   return camera;
 }
