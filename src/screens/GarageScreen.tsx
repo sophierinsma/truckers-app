@@ -120,7 +120,25 @@ export default function GarageScreen() {
   }
 
   return (
-    <Screen title={t('tabGarage')}>
+    <Screen
+      title={t('tabGarage')}
+      footer={
+        // Save: always visible at the bottom. Bright when there are changes,
+        // a check mark right after saving.
+        <View style={[styles.saveArea, !hasChanges && !justSaved && styles.saveIdle]}>
+          <GradientButton gradient={gradients.cyan} onPress={save} small>
+            <View style={styles.saveContent}>
+              <MaterialCommunityIcons
+                name={justSaved ? 'check-bold' : 'content-save-outline'}
+                size={18}
+                color={colors.textOnAccent}
+              />
+              <Text style={styles.saveText}>{justSaved ? t('saved') : t('save')}</Text>
+            </View>
+          </GradientButton>
+        </View>
+      }
+    >
       {/* The 3D garage fills the whole width and fades into the background at the
           top and bottom, like in the design. The truck/trailer switch floats on top. */}
       <View style={styles.showroom}>
@@ -269,19 +287,6 @@ export default function GarageScreen() {
       {/* ----- Wheels: later ----- */}
       {category === 'wheels' && <Text style={styles.hint}>{t('wheelsSoon')}</Text>}
 
-      {/* Save: bright when there are changes, a check mark right after saving. */}
-      <View style={[styles.saveArea, !hasChanges && !justSaved && styles.saveIdle]}>
-        <GradientButton gradient={gradients.cyan} onPress={save}>
-          <View style={styles.saveContent}>
-            <MaterialCommunityIcons
-              name={justSaved ? 'check-bold' : 'content-save-outline'}
-              size={22}
-              color={colors.textOnAccent}
-            />
-            <Text style={styles.saveText}>{justSaved ? t('saved') : t('save')}</Text>
-          </View>
-        </GradientButton>
-      </View>
     </Screen>
   );
 }
@@ -392,7 +397,7 @@ const TILT = '-12deg';
 
 const styles = StyleSheet.create({
   showroom: {
-    height: 380,
+    height: 320,
     // Stretch past the screen's side and top padding, so it fills the whole width.
     marginHorizontal: -16,
     marginTop: -16,
@@ -542,7 +547,8 @@ const styles = StyleSheet.create({
     height: 4,
   },
   saveArea: {
-    marginTop: 8,
+    alignSelf: 'center',
+    minWidth: 180,
   },
   // Faded while there is nothing new to save.
   saveIdle: {
@@ -551,12 +557,11 @@ const styles = StyleSheet.create({
   saveContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
+    gap: 6,
   },
   saveText: {
     color: colors.textOnAccent,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
   },
   lightDot: {

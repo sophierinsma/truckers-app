@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
 import { Accessory, Livery } from '../three/truckExtras';
 
 // What you chose in the garage. Numbers point into the lists in src/mock/previewData.ts.
@@ -27,6 +28,25 @@ const KEY = 'garage-choices';
 // they'll be saved on the server too, so friends can see your truck.
 export async function saveGarageChoices(choices: GarageChoices): Promise<void> {
   await AsyncStorage.setItem(KEY, JSON.stringify(choices));
+  // Tell everyone who's listening (like the truck on the map) about the new choices.
+  listeners.forEach((listener) => listener(choices));
+}
+
+// Parts of the app that want to know when new choices are saved.
+const listeners = new Set<(choices: GarageChoices) => void>();
+
+// Use the saved garage choices in a component; it updates by itself after saving.
+// Example: const { cabPaint } = useSavedGarageChoices();
+export function useSavedGarageChoices(): GarageChoices {
+  const [choices, setChoices] = useState(defaultGarageChoices);
+  useEffect(() => {
+    loadGarageChoices().then(setChoices);
+    listeners.add(setChoices);
+    return () => {
+      listeners.delete(setChoices);
+    };
+  }, []);
+  return choices;
 }
 
 // Returns the saved choices, or the default ones if nothing was saved yet.

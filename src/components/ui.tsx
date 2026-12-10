@@ -9,7 +9,17 @@ import { t } from '../i18n';
 import { colors, gradients } from '../theme';
 
 // A full screen with a title at the top and scrollable content below.
-export function Screen({ title, children }: { title: string; children: ReactNode }) {
+// `footer` stays fixed at the bottom of the screen, below the scrolling part
+// (for example a save button).
+export function Screen({
+  title,
+  children,
+  footer,
+}: {
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -21,6 +31,7 @@ export function Screen({ title, children }: { title: string; children: ReactNode
         </View>
       </View>
       <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+      {footer && <View style={styles.footer}>{footer}</View>}
     </View>
   );
 }
@@ -133,6 +144,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   content: {
     padding: 16,
