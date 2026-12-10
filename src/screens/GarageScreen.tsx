@@ -17,6 +17,7 @@ import {
 import { TruckLook } from '../three/loadTruck';
 import { Livery } from '../three/livery';
 import { Accessory } from '../three/truckExtras';
+import { Rim, RIM_COLORS, RIMS, Tire, TIRE_LINE_COLORS, TIRES } from '../three/wheels';
 import { colors, gradients, type } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -49,6 +50,21 @@ const ACCESSORIES: [Accessory, IconName, TranslationKey][] = [
   ['spoiler', 'weather-windy', 'spoiler'],
 ];
 
+const RIM_NAMES: Record<Rim, TranslationKey> = {
+  steel: 'rimSteel',
+  chrome: 'rimChrome',
+  black: 'rimBlack',
+  gold: 'rimGold',
+  paint: 'rimPaint',
+};
+
+const TIRE_NAMES: Record<Tire, TranslationKey> = {
+  standard: 'tireStandard',
+  whitewall: 'tireWhitewall',
+  redLine: 'tireRedLine',
+  neon: 'tireNeon',
+};
+
 const LIGHT_NAMES: Record<string, TranslationKey> = {
   warm: 'lightWarm',
   cold: 'lightCold',
@@ -65,7 +81,7 @@ export default function GarageScreen() {
   // What was saved last, to know whether there are unsaved changes.
   const [saved, setSaved] = useState<GarageChoices>(defaultGarageChoices);
   const [justSaved, setJustSaved] = useState(false);
-  const { cabPaint, trailerPaint, livery, stripeColor, accessories, light } = choices;
+  const { cabPaint, trailerPaint, livery, stripeColor, accessories, light, rims, tires } = choices;
 
   // When the garage opens, load what you saved before.
   useEffect(() => {
@@ -112,8 +128,10 @@ export default function GarageScreen() {
       liveryColor: previewStripeColors[stripeColor],
       accessories,
       lights: light === null ? null : previewLightColors[light].color,
+      rims,
+      tires,
     }),
-    [cabPaint, trailerPaint, livery, stripeColor, accessories, light],
+    [cabPaint, trailerPaint, livery, stripeColor, accessories, light, rims, tires],
   );
 
   // Accessories: tap to add, tap again to remove. You can have several at once.
@@ -258,33 +276,26 @@ export default function GarageScreen() {
       {/* ----- Accessories: you can choose more than one ----- */}
       {category === 'accessories' && (
         <>
-          {/* Two rows of four, so the names still fit under the tiles. */}
-          {[ACCESSORIES.slice(0, 4), ACCESSORIES.slice(4)].map((row, rowIndex) => (
-            <View key={rowIndex} style={styles.options}>
-              {row.map(([key, icon, label]) => {
-                const active = accessories.includes(key);
-                return (
-                  <OptionTile
-                    key={key}
-                    active={active}
-                    label={t(label)}
-                    onPress={() => toggleAccessory(key)}
-                    checked={active}
-                  >
-                    <MaterialCommunityIcons
-                      name={icon}
-                      size={30}
-                      color={active ? colors.cyan : colors.textMuted}
-                    />
-                  </OptionTile>
-                );
-              })}
-              {/* Empty space for a row with fewer than four, so all tiles are the same size. */}
-              {Array.from({ length: 4 - row.length }, (_, i) => (
-                <View key={`empty${i}`} style={styles.optionWrap} />
-              ))}
-            </View>
-          ))}
+          <TileGrid>
+            {ACCESSORIES.map(([key, icon, label]) => {
+              const active = accessories.includes(key);
+              return (
+                <OptionTile
+                  key={key}
+                  active={active}
+                  label={t(label)}
+                  onPress={() => toggleAccessory(key)}
+                  checked={active}
+                >
+                  <MaterialCommunityIcons
+                    name={icon}
+                    size={30}
+                    color={active ? colors.cyan : colors.textMuted}
+                  />
+                </OptionTile>
+              );
+            })}
+          </TileGrid>
           <Text style={styles.hint}>{t('chooseMore')}</Text>
         </>
       )}
@@ -314,7 +325,44 @@ export default function GarageScreen() {
       )}
 
       {/* ----- Wheels: later ----- */}
-      {category === 'wheels' && <Text style={styles.hint}>{t('wheelsSoon')}</Text>}
+      {/* ----- Wheels: the rims and the tires ----- */}
+      {category === 'wheels' && (
+        <>
+          <Text style={styles.label}>{t('rims')}</Text>
+          <TileGrid>
+            {RIMS.map((rim) => (
+              <OptionTile
+                key={rim}
+                active={rims === rim}
+                label={t(RIM_NAMES[rim])}
+                onPress={() => change({ rims: rim })}
+              >
+                <WheelPreview
+                  rim={rim === 'paint' ? previewPaints[cabPaint].color : RIM_COLORS[rim]}
+                  line={TIRE_LINE_COLORS[tires]}
+                />
+              </OptionTile>
+            ))}
+          </TileGrid>
+          <Text style={styles.label}>{t('tires')}</Text>
+          <TileGrid>
+            {TIRES.map((tire) => (
+              <OptionTile
+                key={tire}
+                active={tires === tire}
+                label={t(TIRE_NAMES[tire])}
+                onPress={() => change({ tires: tire })}
+              >
+                <WheelPreview
+                  rim={rims === 'paint' ? previewPaints[cabPaint].color : RIM_COLORS[rims]}
+                  line={TIRE_LINE_COLORS[tire]}
+                  glow={tire === 'neon'}
+                />
+              </OptionTile>
+            ))}
+          </TileGrid>
+        </>
+      )}
 
     </Screen>
   );
@@ -386,6 +434,43 @@ function OptionTile(props: {
         {props.label}
       </Text>
     </Pressable>
+  );
+}
+
+// Tiles in rows of four, so the names still fit under them. A shorter last row
+// gets empty spaces, so all tiles are the same size.
+function TileGrid({ children }: { children: ReactNode[] }) {
+  const rows: ReactNode[][] = [];
+  for (let i = 0; i < children.length; i += 4) rows.push(children.slice(i, i + 4));
+  return (
+    <>
+      {rows.map((row, rowIndex) => (
+        <View key={rowIndex} style={styles.options}>
+          {row}
+          {Array.from({ length: 4 - row.length }, (_, i) => (
+            <View key={`empty${i}`} style={styles.optionWrap} />
+          ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
+// A small wheel seen from the side: the tire, the line on it and the rim.
+function WheelPreview({ rim, line, glow }: { rim: string; line: string; glow?: boolean }) {
+  return (
+    <View style={styles.wheelTire}>
+      <View
+        style={[
+          styles.wheelLine,
+          { borderColor: line },
+          glow && { shadowColor: line, shadowOpacity: 1, shadowRadius: 4 },
+        ]}
+      />
+      <View style={[styles.wheelRim, { backgroundColor: rim }]}>
+        <View style={styles.wheelHub} />
+      </View>
+    </View>
   );
 }
 
@@ -568,6 +653,34 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cyan,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  wheelTire: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#141414',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wheelLine: {
+    position: 'absolute',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
+  },
+  wheelRim: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wheelHub: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: 'rgba(0,0,0,0.35)',
   },
   liveryBox: {
     width: 48,

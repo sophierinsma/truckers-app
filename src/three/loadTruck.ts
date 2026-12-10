@@ -4,9 +4,10 @@ import { garageReflections } from './garageReflections';
 import { addLivery, Livery, liveryUniforms, LiveryUniforms, patternNumber } from './livery';
 import { Accessory, addExtras, TruckExtras } from './truckExtras';
 import { truckModelBase64 } from './truckModel';
+import { addWheels, Rim, Tire, Wheels } from './wheels';
 
 // The truck with everything you can change in the garage.
-export type PaintableTruck = TruckExtras & {
+export type PaintableTruck = TruckExtras & Wheels & {
   model: THREE.Object3D;
   // `metallic`: shiny metallic paint (for rare colors) instead of normal paint.
   setCabPaint: (color: string, metallic: boolean) => void;
@@ -203,11 +204,13 @@ export function loadTruck(): Promise<PaintableTruck> {
         const root = new THREE.Group();
         root.add(model);
         const extras = addExtras(root, model, cabPaint);
+        const wheels = addWheels(model);
         // After the extras, so the parts in the cab's color (the spoiler) get painted too.
         const cab = paintSlot(root, cabPaint);
 
         resolve({
           ...extras,
+          ...wheels,
           model: root,
           setCabPaint: (color, metallic) => {
             setPaint(cab, color, metallic);
@@ -232,6 +235,8 @@ export type TruckLook = {
   liveryColor: string;
   accessories: Accessory[];
   lights: string | null; // a color, or null for lights off
+  rims: Rim;
+  tires: Tire;
 };
 
 // Make the 3D truck look the way you chose.
@@ -241,4 +246,7 @@ export function applyLook(truck: PaintableTruck, look: TruckLook) {
   truck.setLivery(look.livery, look.liveryColor);
   truck.setAccessories(look.accessories);
   truck.setLights(look.lights);
+  // Rims in the cab's color follow the paint.
+  truck.setRims(look.rims, look.cab.color);
+  truck.setTires(look.tires);
 }

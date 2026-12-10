@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Livery } from '../three/livery';
 import { Accessory } from '../three/truckExtras';
+import { Rim, Tire } from '../three/wheels';
 
 // What you chose in the garage. Numbers point into the lists in src/mock/previewData.ts.
 export type GarageChoices = {
@@ -12,6 +13,8 @@ export type GarageChoices = {
   stripeColor: number;
   accessories: Accessory[];
   light: number | null; // null = lights off
+  rims: Rim;
+  tires: Tire;
 };
 
 export const defaultGarageChoices: GarageChoices = {
@@ -21,6 +24,8 @@ export const defaultGarageChoices: GarageChoices = {
   stripeColor: 0,
   accessories: [],
   light: 0,
+  rims: 'steel',
+  tires: 'standard',
 };
 
 // The name under which the choices are stored on the phone.
