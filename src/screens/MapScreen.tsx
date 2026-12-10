@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -14,10 +14,13 @@ import {
 import { BlurView } from 'expo-blur';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import MapPin from '../components/MapPin';
+import DriveBar from '../components/DriveBar';
 import RoutePanel from '../components/RoutePanel';
 import TruckMarker from '../components/TruckMarker';
 import { t } from '../i18n';
 import { searchPlace } from '../route/placeSearch';
+import { calculateRoute, Route } from '../route/routing';
+import { cumulativeKm, positionAt, SIMULATED_SPEED_KMH, SPEED_UP } from '../route/simulation';
 import { stopNumbers } from '../route/stops';
 import { Coordinate, Place } from '../route/types';
 import { colors } from '../theme';
@@ -35,13 +38,26 @@ const ZOOMED_IN = 0.02;
 
 type Status = 'loading' | 'ready' | 'denied';
 
-export default function MapScreen() {
+// How often the simulated truck moves (in milliseconds).
+const TICK_MS = 200;
+
+type Props = {
+  // Tells the app when driving starts or stops (the tab bar hides while driving).
+  onDrivingChange: (driving: boolean) => void;
+};
+
+export default function MapScreen({ onDrivingChange }: Props) {
   const [status, setStatus] = useState<Status>('loading');
   const [myLocation, setMyLocation] = useState<Coordinate | null>(null);
   const [stops, setStops] = useState<Place[]>([]);
   const [destination, setDestination] = useState<Place | null>(null);
   const [typing, setTyping] = useState(false);
   const mapRef = useRef<MapView>(null);
+
+  // The calculated route, and how far the (simulated) truck has driven along it.
+  const [route, setRoute] = useState<Route | null>(null);
+  const [drivenKm, setDrivenKm] = useState(0);
+  const driving = route !== null;
 
   // How visible the blur is: 0 = invisible, 1 = fully visible. Animated, so it fades.
   const blurOpacity = useRef(new Animated.Value(0)).current;
@@ -95,13 +111,13 @@ export default function MapScreen() {
   // in the part of the screen above the panel.
   useEffect(() => {
     const points = [...stops, ...(destination ? [destination] : [])];
-    if (points.length === 0) return;
+    if (points.length === 0 || driving) return;
     const all = myLocation ? [myLocation, ...points] : points;
     mapRef.current?.fitToCoordinates(all, {
       edgePadding: { top: 100, right: 50, bottom: panelHeight + 40, left: 50 },
       animated: true,
     });
-  }, [stops, destination, myLocation, panelHeight]);
+  }, [stops, destination, myLocation, panelHeight, driving]);
 
   // Look up a name or address (see src/route/placeSearch.ts).
   // Search near the last stop, or near you if there are no stops yet.
@@ -150,6 +166,56 @@ export default function MapScreen() {
     setStops(newStops);
   }
 
+  // ----- Driving -----
+
+  // Calculate the route over the roads and start driving. Returns false if it failed.
+  async function startRoute(): Promise<boolean> {
+    if (!myLocation) return false;
+    const points = [myLocation, ...stops, ...(destination ? [destination] : [])];
+    try {
+      const newRoute = await calculateRoute(points);
+      setDrivenKm(0);
+      setRoute(newRoute);
+      onDrivingChange(true);
+      return true;
+    } catch (error) {
+      console.warn(`Route failed: ${String(error)}`);
+      return false;
+    }
+  }
+
+  function stopRoute() {
+    setRoute(null);
+    onDrivingChange(false);
+  }
+
+  // The km of the route at each point, so we can find where the truck is.
+  const routeKm = useMemo(() => (route ? cumulativeKm(route.path) : []), [route]);
+  const totalKm = routeKm.length > 0 ? routeKm[routeKm.length - 1] : 0;
+  const arrived = driving && drivenKm >= totalKm;
+  const truckPosition = route ? positionAt(route.path, routeKm, drivenKm) : myLocation;
+
+  // While driving, move the truck a little bit every tick (simulation for testing).
+  useEffect(() => {
+    if (!driving || arrived) return;
+    const kmPerTick = (SIMULATED_SPEED_KMH * SPEED_UP * TICK_MS) / 3_600_000;
+    const timer = setInterval(() => setDrivenKm((km) => km + kmPerTick), TICK_MS);
+    return () => clearInterval(timer);
+  }, [driving, arrived]);
+
+  // The map follows the truck while driving.
+  useEffect(() => {
+    if (!driving || !truckPosition) return;
+    mapRef.current?.animateToRegion(
+      { ...truckPosition, latitudeDelta: 0.012, longitudeDelta: 0.012 },
+      TICK_MS,
+    );
+  }, [driving, truckPosition?.latitude, truckPosition?.longitude]);
+
+  // How much is left: the same share of the time as of the distance.
+  const remainingKm = Math.max(0, totalKm - drivenKm);
+  const remainingMin = route && totalKm > 0 ? (route.durationMin * remainingKm) / totalKm : 0;
+
   // The number of each customer stop (breaks are skipped).
   const numbers = stopNumbers(stops);
 
@@ -171,15 +237,17 @@ export default function MapScreen() {
         initialRegion={START_REGION}
         userInterfaceStyle="dark"
       >
-        {/* Your own truck, where you are now. */}
-        {myLocation && (
-          <Marker coordinate={myLocation} anchor={{ x: 0.5, y: 0.5 }}>
-            <TruckMarker />
-          </Marker>
+        {/* The route over the roads: a wide soft line under a sharp one, for a neon glow. */}
+        {route && (
+          <Polyline
+            coordinates={route.path}
+            strokeColor="rgba(51,227,252,0.3)"
+            strokeWidth={14}
+          />
         )}
-        {/* A dashed line connecting the points, in a straight line for now.
-            In the next step this becomes the real route over the roads. */}
-        {routePoints.length >= 2 && (
+        {route && <Polyline coordinates={route.path} strokeColor={colors.cyan} strokeWidth={5} />}
+        {/* Before you start: a dashed straight line connecting the points. */}
+        {!route && routePoints.length >= 2 && (
           <Polyline
             coordinates={routePoints}
             strokeColor={colors.cyan}
@@ -202,6 +270,13 @@ export default function MapScreen() {
         {destination && (
           <Marker coordinate={destination} title={destination.name} anchor={{ x: 0.5, y: 1 }}>
             <MapPin color={colors.amber} label="☕" />
+          </Marker>
+        )}
+        {/* Your own truck: where you are, or where the simulated truck is while driving.
+            Drawn last, so it's on top of everything. */}
+        {truckPosition && (
+          <Marker coordinate={truckPosition} anchor={{ x: 0.5, y: 0.5 }}>
+            <TruckMarker />
           </Marker>
         )}
       </MapView>
@@ -231,7 +306,7 @@ export default function MapScreen() {
         </Pressable>
       </Animated.View>
 
-      {status === 'ready' && (
+      {status === 'ready' && !driving && (
         // Moves the panel up when the keyboard opens, so you can see what you type.
         <KeyboardAvoidingView
           style={styles.panelContainer}
@@ -250,9 +325,19 @@ export default function MapScreen() {
               onAddBreakByAddress={addBreakByAddress}
               onMoveStopUp={moveStopUp}
               onChooseDestinationByAddress={chooseDestinationByAddress}
+              onStartRoute={startRoute}
             />
           </View>
         </KeyboardAvoidingView>
+      )}
+
+      {driving && (
+        <DriveBar
+          remainingKm={remainingKm}
+          remainingMin={remainingMin}
+          arrived={arrived}
+          onStop={stopRoute}
+        />
       )}
     </View>
   );

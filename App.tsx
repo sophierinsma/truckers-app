@@ -13,20 +13,22 @@ import { colors } from './src/theme';
 // The starting point of the app: the screens on top, the tab bar at the bottom.
 export default function App() {
   const [tab, setTab] = useState<Tab>('map');
+  // While driving, only the map is shown: no tab bar (safety first).
+  const [driving, setDriving] = useState(false);
 
   return (
     <SafeAreaProvider>
       <View style={styles.container}>
         <View style={styles.content}>
           {/* The map always stays loaded, so your route is kept when you switch tabs. */}
-          <MapScreen />
+          <MapScreen onDrivingChange={setDriving} />
           {/* The other tabs are design previews for now, shown on top of the map. */}
           {tab === 'garage' && <GarageScreen />}
           {tab === 'cabin' && <CabinScreen />}
           {tab === 'season' && <SeasonScreen />}
           {tab === 'profile' && <ProfileScreen />}
         </View>
-        <TabBar active={tab} onChange={setTab} />
+        {!driving && <TabBar active={tab} onChange={setTab} />}
       </View>
       <StatusBar style="light" />
     </SafeAreaProvider>

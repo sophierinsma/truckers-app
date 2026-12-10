@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentProps, ReactNode, useEffect, useState } from 'react';
 import {
@@ -37,6 +38,8 @@ type Props = {
   onAddBreakByAddress: (address: string) => Promise<boolean>;
   // Moves a stop one place earlier in the route.
   onMoveStopUp: (id: string) => void;
+  // Calculates the route and starts driving. Returns false if it failed.
+  onStartRoute: () => Promise<boolean>;
 };
 
 // The panel at the bottom of the screen where you build your route.
@@ -140,6 +143,16 @@ function RoundIcon(props: { color: string; glowing?: boolean; children: ReactNod
   );
 }
 
+// The background of a pill: blurred and a bit see-through, like frosted glass.
+// It's a separate layer, so the glow of the icon on top isn't cut off.
+function PillBackground() {
+  return (
+    <View style={styles.pillBackground} pointerEvents="none">
+      <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
+    </View>
+  );
+}
+
 // A pill-shaped row: an icon, a text, and optionally a small action on the right.
 function PillRow(props: {
   icon: ReactNode;
@@ -150,6 +163,7 @@ function PillRow(props: {
 }) {
   return (
     <View style={styles.pill}>
+      <PillBackground />
       {props.icon}
       <Text style={styles.pillText} numberOfLines={1}>
         {props.text}
@@ -184,7 +198,13 @@ function RouteOverview(
     <Panel>
       <Title>{t('routeTitle')}</Title>
 
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      {/* The negative margin + padding give the glow of the icons room, so it isn't cut off. */}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+      >
         {/* Start */}
         <Text style={styles.label}>{t('start')}</Text>
         <PillRow
@@ -266,8 +286,43 @@ function RouteOverview(
             </View>
           </GradientButton>
         )}
+
+        {/* Start the route, once there is somewhere to go. */}
+        {(props.stops.length > 0 || props.destination) && (
+          <StartButton onStart={props.onStartRoute} />
+        )}
       </ScrollView>
     </Panel>
+  );
+}
+
+function StartButton({ onStart }: { onStart: () => Promise<boolean> }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function start() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    const ok = await onStart();
+    setBusy(false);
+    if (!ok) setFailed(true);
+  }
+
+  return (
+    <View style={styles.startArea}>
+      <GradientButton gradient={gradients.cyan} onPress={start}>
+        <View style={styles.buttonContent}>
+          {busy ? (
+            <ActivityIndicator color={colors.textOnAccent} />
+          ) : (
+            <MaterialCommunityIcons name="navigation-variant" size={24} color={colors.textOnAccent} />
+          )}
+          <Text style={styles.bigButtonText}>{t('startRoute')}</Text>
+        </View>
+      </GradientButton>
+      {failed && <Text style={styles.error}>{t('routeError')}</Text>}
+    </View>
   );
 }
 
@@ -330,10 +385,11 @@ function TruckStopList(props: {
       )}
       {places?.length === 0 && <Text style={styles.hint}>{t('noTruckStops')}</Text>}
 
-      <ScrollView>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         {places?.map((place) => (
           <Pressable key={place.id} onPress={() => props.onChoose(place)}>
             <View style={styles.pill}>
+              <PillBackground />
               <RoundIcon color={colors.amber}>
                 <MaterialCommunityIcons
                   name="coffee-outline"
@@ -508,12 +564,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  scroll: {
+    marginHorizontal: -12,
+  },
+  scrollContent: {
+    paddingHorizontal: 12,
+  },
+  startArea: {
+    marginTop: 20,
+  },
   // A pill-shaped row with a border, e.g. "Your location".
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: colors.input,
+    backgroundColor: colors.inputGlass,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 999,
@@ -521,6 +586,11 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingRight: 16,
     marginBottom: 8,
+  },
+  pillBackground: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 999,
+    overflow: 'hidden',
   },
   pillText: {
     flex: 1,

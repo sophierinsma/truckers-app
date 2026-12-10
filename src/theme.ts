@@ -5,7 +5,8 @@ export const colors = {
   // Backgrounds
   background: '#091224', // darkest navy, behind everything
   panel: '#0b1325', // panels and cards
-  input: '#15213b', // text fields and pill rows
+  input: '#15213b', // text fields
+  inputGlass: 'rgba(21,33,59,0.6)', // pill rows: the same color, a bit see-through
 
   // Accents
   cyan: '#33e3fc', // main color: start, buttons, links, active tabs
