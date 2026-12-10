@@ -33,6 +33,22 @@ function ensureTextDecoder() {
   (globalThis as any).TextDecoder = SimpleTextDecoder;
 }
 
+// The 3D loader checks which web browser it runs in, by reading navigator.userAgent.
+// In an app there is no browser, so that text is missing and the loader crashes.
+// We fill in a name, so the check simply finds "not Safari, not Firefox".
+function ensureUserAgent() {
+  const nav = (globalThis as any).navigator;
+  if (!nav || typeof nav.userAgent === 'string') return;
+  try {
+    nav.userAgent = 'ReactNative';
+  } catch {
+    // Some engines don't allow changing it this way; this one always works.
+  }
+  if (typeof nav.userAgent !== 'string') {
+    Object.defineProperty(nav, 'userAgent', { value: 'ReactNative', configurable: true });
+  }
+}
+
 // Turn base64 text back into the bytes of the model file.
 function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -63,6 +79,7 @@ function materialOf(root: THREE.Object3D, name: string): THREE.MeshStandardMater
 // Load the truck model and make its cab and trailer paintable.
 export function loadTruck(): Promise<PaintableTruck> {
   ensureTextDecoder();
+  ensureUserAgent();
   return new Promise((resolve, reject) => {
     new GLTFLoader().parse(
       base64ToArrayBuffer(truckModelBase64),
