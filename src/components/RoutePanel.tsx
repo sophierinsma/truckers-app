@@ -13,7 +13,8 @@ import { t } from '../i18n';
 import { distanceKm } from '../route/geo';
 import { findTruckStops } from '../route/truckStops';
 import { Coordinate, Place } from '../route/types';
-import { colors } from '../theme';
+import { colors, gradients } from '../theme';
+import GradientButton from './GradientButton';
 
 type Props = {
   stops: Place[];
@@ -105,9 +106,13 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
             </Pressable>
           </View>
         ) : (
-          <Pressable style={styles.secondaryButton} onPress={props.onOpenTruckStops}>
-            <Text style={styles.secondaryButtonText}>☕ {t('chooseTruckStop')}</Text>
-          </Pressable>
+          <GradientButton
+            gradient={gradients.amber}
+            onPress={props.onOpenTruckStops}
+            style={styles.wideButton}
+          >
+            <Text style={styles.buttonText}>☕ {t('chooseTruckStop')}</Text>
+          </GradientButton>
         )}
       </ScrollView>
     </View>
@@ -218,13 +223,13 @@ function AddressInput(props: {
           returnKeyType="done"
           onSubmitEditing={submit}
         />
-        <Pressable style={styles.button} onPress={submit}>
+        <GradientButton gradient={gradients.cyan} onPress={submit} style={styles.button}>
           {searching ? (
             <ActivityIndicator color={colors.textOnAccent} />
           ) : (
             <Text style={styles.buttonText}>{props.buttonText}</Text>
           )}
-        </Pressable>
+        </GradientButton>
       </View>
       {notFound && <Text style={styles.error}>{t('addressNotFound')}</Text>}
     </>
@@ -324,29 +329,14 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   button: {
-    backgroundColor: colors.cyan,
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-    minWidth: 80,
-    alignItems: 'center',
+    minWidth: 96,
   },
   buttonText: {
     color: colors.textOnAccent,
     fontSize: 16,
     fontWeight: 'bold',
   },
-  secondaryButton: {
-    borderWidth: 2,
-    borderColor: colors.amber,
-    borderRadius: 24,
-    paddingVertical: 14,
-    alignItems: 'center',
+  wideButton: {
     marginTop: 4,
-  },
-  secondaryButtonText: {
-    color: colors.amber,
-    fontSize: 16,
-    fontWeight: 'bold',
   },
 });

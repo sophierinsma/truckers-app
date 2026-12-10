@@ -20,3 +20,9 @@ export const colors = {
 
   border: '#2c3350',
 };
+
+// Gradients for buttons, from top to bottom.
+export const gradients = {
+  cyan: ['#6cf3ff', '#1fc8ef'], // main buttons
+  amber: ['#ffb850', '#fb8c35'], // end point and premium
+} as const;

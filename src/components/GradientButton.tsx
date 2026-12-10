@@ -1,0 +1,38 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { ReactNode } from 'react';
+import { Pressable, StyleProp, StyleSheet, ViewStyle } from 'react-native';
+
+type Props = {
+  // The two colors of the gradient: [top, bottom].
+  gradient: readonly [string, string];
+  onPress: () => void;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+};
+
+// A pill-shaped button with a soft gradient from top to bottom, like in the design.
+export default function GradientButton({ gradient, onPress, children, style }: Props) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [pressed && styles.pressed, style]}>
+      <LinearGradient colors={gradient} style={styles.gradient}>
+        {children}
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  gradient: {
+    // Fill the whole button, but never get smaller than the text inside.
+    flexGrow: 1,
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Slightly see-through while you press the button, so you feel it react.
+  pressed: {
+    opacity: 0.8,
+  },
+});
