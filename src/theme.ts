@@ -6,7 +6,7 @@ export const colors = {
   background: '#091224', // darkest navy, behind everything
   panel: '#0b1325', // panels and cards
   input: '#15213b', // text fields
-  panelGlass: 'rgba(11,19,37,0.72)', // the panel color, see-through, for frosted glass
+  panelGlass: 'rgba(11,19,37,0.58)', // the panel color, see-through, for frosted glass
   panelGlassLight: 'rgba(11,19,37,0.35)', // clearer glass, for the small floating card
   glassBorder: 'rgba(255,255,255,0.14)', // thin light edge of glass pills
 

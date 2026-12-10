@@ -268,9 +268,9 @@ function Panel({ children }: { children: ReactNode }) {
 // `light` is a clearer version for the small floating card: more of the map shows
 // through, with a soft shine at the top, like a piece of glass.
 function GlassBackground({ light }: { light?: boolean }) {
-  // The sunset is drawn in a square in the top right corner. A square, so the
-  // diagonal fades out exactly at its edges. It's never taller than the glass
-  // itself (the folded card is small), otherwise the glass would cut it off.
+  // The sunset (only on the big panel) is drawn in a square in the top right corner.
+  // A square, so the diagonal fades out exactly at its edges, and never taller
+  // than the glass itself, otherwise the glass would cut it off.
   const [height, setHeight] = useState(0);
   const side = Math.min(height, MAX_SUNSET_SIZE);
 
@@ -287,15 +287,14 @@ function GlassBackground({ light }: { light?: boolean }) {
           { backgroundColor: light ? colors.panelGlassLight : colors.panelGlass },
         ]}
       />
-      {light && (
-        <LinearGradient
-          colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0)']}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
+      {/* A soft shine at the top, like light on glass. Stronger on the small card. */}
+      <LinearGradient
+        colors={[light ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0)']}
+        style={light ? StyleSheet.absoluteFill : styles.shine}
+      />
       {/* The diagonal gradient fades the sunset out towards the bottom left,
           and is invisible along every edge, so it never looks cut off. */}
-      {side > 0 && (
+      {!light && side > 0 && (
         <LinearGradient
           colors={sunset.colors}
           locations={sunset.locations}
@@ -680,6 +679,14 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     overflow: 'hidden',
+  },
+  // The shine on the big panel: only the top part, so the panel stays readable.
+  shine: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 160,
   },
   sunset: {
     position: 'absolute',
