@@ -2,6 +2,7 @@ import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
+import { buildGarage, garageCamera } from '../three/garageScene';
 import { loadTruck, PaintableTruck } from '../three/loadTruck';
 import { colors } from '../theme';
 
@@ -10,7 +11,7 @@ type Props = {
   trailerColor: string;
 };
 
-// Your truck in 3D, slowly turning around, like on a turntable in a showroom.
+// Your truck in 3D in a garage, slowly turning around on a turntable.
 export default function Truck3D({ cabColor, trailerColor }: Props) {
   const truck = useRef<PaintableTruck | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -55,30 +56,11 @@ export default function Truck3D({ cabColor, trailerColor }: Props) {
     });
     renderer.setPixelRatio(1);
     renderer.setSize(width, height, false);
-    renderer.setClearColor(colors.panel);
 
-    // The scene: soft light from all sides, a warm light from the front,
-    // and a cyan light from behind for a neon edge.
+    // The garage around the truck, and the camera (see src/three/garageScene.ts).
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 2.0));
-    const sun = new THREE.DirectionalLight(0xfff2e0, 2.5);
-    sun.position.set(-4, 7, -5);
-    scene.add(sun);
-    const rim = new THREE.DirectionalLight(0x33e3fc, 1.5);
-    rim.position.set(5, 3, 6);
-    scene.add(rim);
-
-    // A glowing cyan ring on the floor, like in a showroom.
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(4.2, 4.5, 64),
-      new THREE.MeshBasicMaterial({ color: colors.cyan, side: THREE.DoubleSide }),
-    );
-    ring.rotation.x = -Math.PI / 2;
-    scene.add(ring);
-
-    const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 100);
-    camera.position.set(-11, 6, -11);
-    camera.lookAt(0, 1.5, 0);
+    buildGarage(scene);
+    const camera = garageCamera(width / height);
 
     // Load the truck and put it on a turntable that slowly turns.
     const turntable = new THREE.Group();

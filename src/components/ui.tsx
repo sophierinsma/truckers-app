@@ -1,8 +1,9 @@
 // Small building blocks that the screens share, so they all look the same.
 
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { colors, gradients } from '../theme';
@@ -29,6 +30,29 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
+// A piece of frosted glass: what's behind it shows through, blurred,
+// with a thin light edge and a soft shine at the top.
+export function Glass(props: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  radius?: number;
+}) {
+  const radius = props.radius ?? 999;
+  return (
+    <View style={[{ borderRadius: radius }, styles.glass, props.style]}>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+        <BlurView intensity={25} tint="dark" style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, styles.glassTint]} />
+        <LinearGradient
+          colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)']}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+      {props.children}
+    </View>
+  );
+}
+
 // Two or more options next to each other, like "Truck | Trailer". The chosen one is cyan.
 export function Segmented(props: {
   options: string[];
@@ -36,7 +60,7 @@ export function Segmented(props: {
   onSelect: (index: number) => void;
 }) {
   return (
-    <View style={styles.segmented}>
+    <Glass style={styles.segmented}>
       {props.options.map((option, index) => {
         const active = index === props.selected;
         return (
@@ -53,7 +77,7 @@ export function Segmented(props: {
           </Pressable>
         );
       })}
-    </View>
+    </Glass>
   );
 }
 
@@ -122,12 +146,15 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 16,
   },
+  glass: {
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+  },
+  glassTint: {
+    backgroundColor: 'rgba(11,19,37,0.35)',
+  },
   segmented: {
     flexDirection: 'row',
-    backgroundColor: colors.panel,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
     padding: 4,
   },
   segment: {

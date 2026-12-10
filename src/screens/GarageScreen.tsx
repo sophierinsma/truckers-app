@@ -2,7 +2,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Truck3D from '../components/Truck3D';
-import { Card, Screen, Segmented, Tag } from '../components/ui';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Glass, Screen, Segmented, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { TranslationKey } from '../i18n/translations';
 import { previewPaints } from '../mock/previewData';
@@ -32,18 +33,30 @@ export default function GarageScreen() {
 
   return (
     <Screen title={t('tabGarage')}>
-      <Segmented options={[t('truck'), t('trailer')]} selected={part} onSelect={setPart} />
-
-      {/* Your truck in 3D, in the colors you picked. */}
-      <Card style={styles.showroom}>
+      {/* The 3D garage fills the whole width and fades into the background at the
+          top and bottom, like in the design. The truck/trailer switch floats on top. */}
+      <View style={styles.showroom}>
         <Truck3D
           cabColor={previewPaints[cabPaint].color}
           trailerColor={previewPaints[trailerPaint].color}
         />
-      </Card>
+        <LinearGradient
+          colors={[colors.background, 'rgba(9,18,36,0)']}
+          style={styles.fadeTop}
+          pointerEvents="none"
+        />
+        <LinearGradient
+          colors={['rgba(9,18,36,0)', colors.background]}
+          style={styles.fadeBottom}
+          pointerEvents="none"
+        />
+        <View style={styles.switch}>
+          <Segmented options={[t('truck'), t('trailer')]} selected={part} onSelect={setPart} />
+        </View>
+      </View>
 
-      {/* Categories: paint, livery, accessories, lights, wheels */}
-      <View style={styles.categories}>
+      {/* Categories: paint, livery, accessories, lights, wheels, in a glass bar */}
+      <Glass style={styles.categories} radius={22}>
         {CATEGORIES.map(([icon, label], index) => {
           const active = index === category;
           const color = active ? colors.cyan : colors.textMuted;
@@ -53,28 +66,34 @@ export default function GarageScreen() {
               style={[styles.category, active && styles.categoryActive]}
               onPress={() => setCategory(index)}
             >
-              <MaterialCommunityIcons name={icon} size={26} color={color} />
+              <MaterialCommunityIcons name={icon} size={24} color={color} />
               <Text style={[styles.categoryText, { color }]} numberOfLines={1}>
                 {t(label)}
               </Text>
             </Pressable>
           );
         })}
-      </View>
+      </Glass>
 
-      {/* Color swatches */}
+      {/* Color swatches, slightly tilted like in the design */}
       <View style={styles.swatches}>
-        {previewPaints.map((p, index) => (
-          <Pressable
-            key={p.name}
-            style={[styles.swatch, { backgroundColor: p.color }, index === paint && styles.swatchActive]}
-            onPress={() => setPaint(index)}
-          >
-            {index === paint && (
-              <MaterialCommunityIcons name="check-bold" size={22} color={colors.text} />
-            )}
-          </Pressable>
-        ))}
+        {previewPaints.map((p, index) => {
+          const active = index === paint;
+          return (
+            <Pressable
+              key={p.name}
+              style={[styles.swatch, { backgroundColor: p.color }, active && styles.swatchActive]}
+              onPress={() => setPaint(index)}
+            >
+              {active && (
+                // Tilt the check mark back, so it stands up straight.
+                <View style={styles.untilt}>
+                  <MaterialCommunityIcons name="check-bold" size={22} color={colors.text} />
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
       </View>
       <View style={styles.nameRow}>
         <Text style={styles.paintName}>{chosen.name}</Text>
@@ -84,27 +103,52 @@ export default function GarageScreen() {
   );
 }
 
+// How much the color swatches lean over.
+const TILT = '-12deg';
+
 const styles = StyleSheet.create({
   showroom: {
-    height: 280,
-    padding: 0,
-    overflow: 'hidden',
+    height: 380,
+    // Stretch past the screen's side and top padding, so it fills the whole width.
+    marginHorizontal: -16,
+    marginTop: -16,
+  },
+  fadeTop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '45%',
+  },
+  fadeBottom: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '20%',
+  },
+  switch: {
+    position: 'absolute',
+    top: 8,
+    left: 16,
+    right: 16,
   },
   categories: {
     flexDirection: 'row',
-    gap: 6,
+    padding: 6,
+    gap: 4,
   },
   category: {
     flex: 1,
     alignItems: 'center',
     paddingVertical: 10,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   categoryActive: {
     borderColor: colors.cyan,
-    backgroundColor: colors.panel,
+    backgroundColor: 'rgba(51,227,252,0.08)',
   },
   categoryText: {
     fontSize: 11,
@@ -112,18 +156,27 @@ const styles = StyleSheet.create({
   },
   swatches: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
+    paddingHorizontal: 6,
   },
   swatch: {
     flex: 1,
-    aspectRatio: 1,
-    borderRadius: 12,
+    height: 52,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ skewX: TILT }],
   },
   swatchActive: {
     borderWidth: 3,
     borderColor: colors.cyan,
+    shadowColor: colors.cyan,
+    shadowOpacity: 0.8,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  untilt: {
+    transform: [{ skewX: '12deg' }],
   },
   nameRow: {
     flexDirection: 'row',
