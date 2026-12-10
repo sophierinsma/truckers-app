@@ -36,7 +36,9 @@ export function buildGarage(scene: THREE.Scene) {
     new THREE.BoxGeometry(ROOM_SIZE, ROOM_HEIGHT, ROOM_SIZE),
     new THREE.MeshStandardMaterial({ color: 0x0f1628, roughness: 0.9, side: THREE.BackSide }),
   );
-  room.position.y = ROOM_HEIGHT / 2;
+  // Half a meter lower than the floor: if the bottom of the box were exactly at the
+  // floor, the phone couldn't tell which is in front and you'd see dark blocks.
+  room.position.y = ROOM_HEIGHT / 2 - 0.5;
   scene.add(room);
 
   // Neon strips low on the walls, in the app's cyan.

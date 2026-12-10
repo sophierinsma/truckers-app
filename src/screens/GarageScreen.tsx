@@ -124,8 +124,8 @@ export default function GarageScreen() {
       title={t('tabGarage')}
       footer={
         // Save: always visible at the bottom. Bright when there are changes,
-        // a check mark right after saving.
-        <View style={[styles.saveArea, !hasChanges && !justSaved && styles.saveIdle]}>
+        // a check mark right after saving, quiet glass otherwise.
+        hasChanges || justSaved ? (
           <GradientButton gradient={gradients.cyan} onPress={save} small style={styles.saveButton}>
             <View style={styles.saveContent}>
               <MaterialCommunityIcons
@@ -136,7 +136,13 @@ export default function GarageScreen() {
               <Text style={styles.saveText}>{justSaved ? t('saved') : t('save')}</Text>
             </View>
           </GradientButton>
-        </View>
+        ) : (
+          // Nothing new to save: a quiet glass button instead of a bright one.
+          <Glass style={[styles.saveButton, styles.saveIdle]}>
+            <MaterialCommunityIcons name="content-save-outline" size={18} color={colors.textMuted} />
+            <Text style={styles.saveIdleText}>{t('save')}</Text>
+          </Glass>
+        )
       }
     >
       {/* The 3D garage fills the whole width and fades into the background at the
@@ -546,16 +552,21 @@ const styles = StyleSheet.create({
     right: 0,
     height: 4,
   },
-  saveArea: {
-    alignSelf: 'stretch',
-  },
   // The full width, but a fixed height, so the button never grows taller than this.
   saveButton: {
     height: 44,
   },
-  // Faded while there is nothing new to save.
+  // The quiet look while there is nothing new to save.
   saveIdle: {
-    opacity: 0.45,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  saveIdleText: {
+    color: colors.textMuted,
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   saveContent: {
     flexDirection: 'row',
