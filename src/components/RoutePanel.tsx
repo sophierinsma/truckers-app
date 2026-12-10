@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
@@ -55,38 +56,92 @@ export default function RoutePanel(props: Props) {
   return <RouteOverview {...props} onOpenTruckStops={() => setMode('truckStops')} />;
 }
 
+// ----- Building blocks -----
+
+// The white card the panel is made of, with the little handle at the top.
+function Panel({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.panel}>
+      <View style={styles.handle} />
+      {children}
+    </View>
+  );
+}
+
+// A big italic title with a cyan bar in front of it, like in the design.
+function Title({ children }: { children: string }) {
+  return (
+    <View style={styles.titleRow}>
+      <View style={styles.titleBar} />
+      <Text style={styles.title}>{children}</Text>
+    </View>
+  );
+}
+
+// A round colored icon, used in front of each point of the route.
+function RoundIcon({ color, children }: { color: string; children: ReactNode }) {
+  return <View style={[styles.roundIcon, { backgroundColor: color }]}>{children}</View>;
+}
+
+// A pill-shaped row: an icon, a text, and optionally a small action on the right.
+function PillRow(props: {
+  icon: ReactNode;
+  text: string;
+  action?: { label: string; onPress: () => void };
+}) {
+  return (
+    <View style={styles.pill}>
+      {props.icon}
+      <Text style={styles.pillText} numberOfLines={1}>
+        {props.text}
+      </Text>
+      {props.action && (
+        <Pressable onPress={props.action.onPress} hitSlop={8}>
+          <Text style={styles.link}>{props.action.label}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 // ----- Mode 1: the route (start, stops, end point) -----
 
 function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
   return (
-    <View style={styles.panel}>
-      <Text style={styles.title}>{t('routeTitle')}</Text>
+    <Panel>
+      <Title>{t('routeTitle')}</Title>
 
       <ScrollView keyboardShouldPersistTaps="handled">
         {/* Start */}
         <Text style={styles.label}>{t('start')}</Text>
-        <View style={styles.row}>
-          <View style={[styles.dot, styles.startDot]} />
-          <Text style={styles.rowText}>{t('yourLocation')}</Text>
-        </View>
+        <PillRow
+          icon={
+            <RoundIcon color={colors.cyan}>
+              <MaterialCommunityIcons
+                name="navigation-variant-outline"
+                size={18}
+                color={colors.textOnAccent}
+              />
+            </RoundIcon>
+          }
+          text={t('yourLocation')}
+        />
 
         {/* Stops */}
         <Text style={styles.label}>{t('stops')}</Text>
         {props.stops.length === 0 && <Text style={styles.hint}>{t('noStops')}</Text>}
         {props.stops.map((stop, index) => (
-          <View key={stop.id} style={styles.row}>
-            <View style={[styles.dot, styles.stopDot]}>
-              <Text style={styles.dotNumber}>{index + 1}</Text>
-            </View>
-            <Text style={styles.rowText} numberOfLines={1}>
-              {stop.name}
-            </Text>
-            <Pressable onPress={() => props.onRemoveStop(stop.id)} hitSlop={8}>
-              <Text style={styles.link}>{t('remove')}</Text>
-            </Pressable>
-          </View>
+          <PillRow
+            key={stop.id}
+            icon={
+              <RoundIcon color={colors.purple}>
+                <Text style={styles.iconNumber}>{index + 1}</Text>
+              </RoundIcon>
+            }
+            text={stop.name}
+            action={{ label: t('remove'), onPress: () => props.onRemoveStop(stop.id) }}
+          />
         ))}
-
         <AddressInput
           placeholder={t('addStopPlaceholder')}
           buttonText={t('add')}
@@ -96,26 +151,33 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
         {/* End point */}
         <Text style={styles.label}>{t('endPoint')}</Text>
         {props.destination ? (
-          <View style={styles.row}>
-            <View style={[styles.dot, styles.endDot]} />
-            <Text style={styles.rowText} numberOfLines={1}>
-              {props.destination.name}
-            </Text>
-            <Pressable onPress={props.onOpenTruckStops} hitSlop={8}>
-              <Text style={styles.link}>{t('change')}</Text>
-            </Pressable>
-          </View>
+          <PillRow
+            icon={
+              <RoundIcon color={colors.amber}>
+                <MaterialCommunityIcons
+                  name="coffee-outline"
+                  size={18}
+                  color={colors.textOnAccent}
+                />
+              </RoundIcon>
+            }
+            text={props.destination.name}
+            action={{ label: t('change'), onPress: props.onOpenTruckStops }}
+          />
         ) : (
-          <GradientButton
-            gradient={gradients.amber}
-            onPress={props.onOpenTruckStops}
-            style={styles.wideButton}
-          >
-            <Text style={styles.buttonText}>☕ {t('chooseTruckStop')}</Text>
+          <GradientButton gradient={gradients.amber} onPress={props.onOpenTruckStops}>
+            <View style={styles.buttonContent}>
+              <MaterialCommunityIcons
+                name="coffee-outline"
+                size={24}
+                color={colors.textOnAccent}
+              />
+              <Text style={styles.bigButtonText}>{t('chooseTruckStop')}</Text>
+            </View>
           </GradientButton>
         )}
       </ScrollView>
-    </View>
+    </Panel>
   );
 }
 
@@ -146,11 +208,12 @@ function TruckStopList(props: {
   }, [latitude, longitude, attempt]);
 
   return (
-    <View style={styles.panel}>
-      <Pressable onPress={props.onBack} hitSlop={8}>
-        <Text style={styles.link}>‹ {t('back')}</Text>
+    <Panel>
+      <Pressable onPress={props.onBack} hitSlop={8} style={styles.backRow}>
+        <MaterialCommunityIcons name="chevron-left" size={22} color={colors.cyan} />
+        <Text style={styles.link}>{t('back')}</Text>
       </Pressable>
-      <Text style={styles.title}>{t('truckStopsNearby')}</Text>
+      <Title>{t('truckStopsNearby')}</Title>
 
       {/* For places that aren't in the list: type the name or address yourself. */}
       <AddressInput
@@ -169,28 +232,37 @@ function TruckStopList(props: {
         </>
       )}
       {!failed && places === null && (
-        <View style={styles.row}>
+        <View style={styles.loadingRow}>
           <ActivityIndicator color={colors.cyan} />
-          <Text style={styles.rowText}>{t('searchingTruckStops')}</Text>
+          <Text style={styles.hint}>{t('searchingTruckStops')}</Text>
         </View>
       )}
       {places?.length === 0 && <Text style={styles.hint}>{t('noTruckStops')}</Text>}
 
       <ScrollView>
         {places?.map((place) => (
-          <Pressable key={place.id} style={styles.row} onPress={() => props.onChoose(place)}>
-            <Text style={styles.rowText} numberOfLines={1}>
-              ☕ {place.name}
-            </Text>
-            {props.searchCenter && (
-              <Text style={styles.distance}>
-                {distanceKm(props.searchCenter, place).toFixed(1)} km
+          <Pressable key={place.id} onPress={() => props.onChoose(place)}>
+            <View style={styles.pill}>
+              <RoundIcon color={colors.amber}>
+                <MaterialCommunityIcons
+                  name="coffee-outline"
+                  size={18}
+                  color={colors.textOnAccent}
+                />
+              </RoundIcon>
+              <Text style={styles.pillText} numberOfLines={1}>
+                {place.name}
               </Text>
-            )}
+              {props.searchCenter && (
+                <Text style={styles.distance}>
+                  {distanceKm(props.searchCenter, place).toFixed(1)} km
+                </Text>
+              )}
+            </View>
           </Pressable>
         ))}
       </ScrollView>
-    </View>
+    </Panel>
   );
 }
 
@@ -222,19 +294,22 @@ function AddressInput(props: {
   return (
     <>
       <View style={styles.inputRow}>
-        <TextInput
-          style={styles.input}
-          value={address}
-          onChangeText={(text) => {
-            setAddress(text);
-            setNotFound(false);
-          }}
-          placeholder={props.placeholder}
-          placeholderTextColor={colors.textMuted}
-          keyboardAppearance="dark"
-          returnKeyType="done"
-          onSubmitEditing={submit}
-        />
+        <View style={styles.input}>
+          <MaterialCommunityIcons name="map-marker-outline" size={22} color={colors.textMuted} />
+          <TextInput
+            style={styles.inputText}
+            value={address}
+            onChangeText={(text) => {
+              setAddress(text);
+              setNotFound(false);
+            }}
+            placeholder={props.placeholder}
+            placeholderTextColor={colors.textMuted}
+            keyboardAppearance="dark"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+          />
+        </View>
         <GradientButton gradient={gradients.cyan} onPress={submit} style={styles.button}>
           {searching ? (
             <ActivityIndicator color={colors.textOnAccent} />
@@ -255,42 +330,53 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panel,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    borderTopWidth: 2,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 32,
+    paddingTop: 10,
+    paddingBottom: 20,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: colors.text,
-    marginVertical: 8,
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.border,
+    marginBottom: 12,
   },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginTop: 12,
-    marginBottom: 4,
-  },
-  row: {
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
     gap: 12,
+    marginBottom: 8,
   },
-  rowText: {
-    flex: 1,
-    fontSize: 17,
+  titleBar: {
+    width: 5,
+    height: 30,
+    borderRadius: 3,
+    backgroundColor: colors.cyan,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    fontStyle: 'italic',
     color: colors.text,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 2,
+    marginTop: 16,
+    marginBottom: 8,
   },
   hint: {
     fontSize: 15,
     color: colors.textMuted,
-    paddingVertical: 6,
+    marginBottom: 4,
   },
   error: {
     fontSize: 15,
@@ -301,57 +387,95 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.cyan,
   },
-  distance: {
-    fontSize: 15,
-    color: colors.textMuted,
-  },
-  // Colored circles in front of each point of the route.
-  dot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  startDot: { backgroundColor: colors.cyan },
-  stopDot: { backgroundColor: colors.purple },
-  endDot: { backgroundColor: colors.amber },
-  dotNumber: {
-    color: colors.textOnAccent,
-    fontWeight: 'bold',
-    fontSize: 13,
-  },
   retry: {
     marginTop: 8,
   },
   spacer: {
     height: 8,
   },
-  inputRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
+  distance: {
+    fontSize: 15,
+    color: colors.textMuted,
   },
-  input: {
-    flex: 1,
-    fontSize: 16,
-    color: colors.text,
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  // A pill-shaped row with a border, e.g. "Your location".
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     backgroundColor: colors.input,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 24,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    borderRadius: 30,
+    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 16,
+    marginBottom: 8,
+  },
+  pillText: {
+    flex: 1,
+    fontSize: 18,
+    color: colors.text,
+  },
+  roundIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconNumber: {
+    color: colors.textOnAccent,
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  input: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 30,
+    paddingHorizontal: 14,
+  },
+  inputText: {
+    flex: 1,
+    fontSize: 16,
+    color: colors.text,
+    paddingVertical: 14,
   },
   button: {
     minWidth: 96,
   },
   buttonText: {
     color: colors.textOnAccent,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: 'bold',
   },
-  wideButton: {
-    marginTop: 4,
+  buttonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  bigButtonText: {
+    color: colors.textOnAccent,
+    fontSize: 18,
+    fontWeight: 'bold',
   },
 });

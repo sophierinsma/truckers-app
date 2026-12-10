@@ -11,6 +11,7 @@ import {
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import MapPin from '../components/MapPin';
 import RoutePanel from '../components/RoutePanel';
+import TruckMarker from '../components/TruckMarker';
 import { t } from '../i18n';
 import { searchPlace } from '../route/placeSearch';
 import { Coordinate, Place } from '../route/types';
@@ -121,9 +122,14 @@ export default function MapScreen() {
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         initialRegion={START_REGION}
-        showsUserLocation
         userInterfaceStyle="dark"
       >
+        {/* Your own truck, where you are now. */}
+        {myLocation && (
+          <Marker coordinate={myLocation} anchor={{ x: 0.5, y: 0.5 }}>
+            <TruckMarker />
+          </Marker>
+        )}
         {/* A dashed line connecting the points, in a straight line for now.
             In the next step this becomes the real route over the roads. */}
         {routePoints.length >= 2 && (
