@@ -1,0 +1,36 @@
+// Example data for the preview screens (garage, cabin, season, profile).
+// None of this is real yet: it only shows how the screens will look.
+// Later this data comes from the server.
+
+export const previewDriver = {
+  name: 'Driver',
+  level: 24,
+  xp: 7250,
+  xpForNextLevel: 10000,
+  totalKm: 248500,
+  countries: 14,
+  achievements: 36,
+  friendCount: 27,
+};
+
+// Paint colors you can pick in the garage. Each has a name and a rarity.
+export const previewPaints = [
+  { name: 'Azure Stripe', color: '#2f6bff', rare: true },
+  { name: 'Arctic White', color: '#e6e8f0', rare: false },
+  { name: 'Racing Red', color: '#d6334a', rare: false },
+  { name: 'Sunset Orange', color: '#fb8c35', rare: false },
+  { name: 'Neon Violet', color: '#9a61fd', rare: true },
+];
+
+export const previewSeason = {
+  number: 1,
+  theme: 'Retro Trucks',
+  daysLeft: 34,
+};
+
+// A few levels of the battle pass. `unlocked` means you already have that level.
+export const previewRewards = [
+  { level: 23, unlocked: true, free: 'Light bar', premium: 'Chrome horns' },
+  { level: 24, unlocked: true, free: 'Orange stripe', premium: 'Retro livery' },
+  { level: 25, unlocked: false, free: 'Steel rims', premium: 'Gold rims' },
+];

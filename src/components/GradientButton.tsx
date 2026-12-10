@@ -25,7 +25,8 @@ const styles = StyleSheet.create({
   gradient: {
     // Fill the whole button, but never get smaller than the text inside.
     flexGrow: 1,
-    borderRadius: 24,
+    // A very large radius always gives fully round ends: a real pill shape.
+    borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 12,
     alignItems: 'center',

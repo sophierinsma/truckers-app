@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.input,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 30,
+    borderRadius: 999,
     paddingVertical: 8,
     paddingLeft: 8,
     paddingRight: 16,
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.input,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 30,
+    borderRadius: 999,
     paddingHorizontal: 14,
   },
   inputText: {

@@ -25,4 +25,5 @@ export const colors = {
 export const gradients = {
   cyan: ['#6cf3ff', '#1fc8ef'], // main buttons
   amber: ['#ffb850', '#fb8c35'], // end point and premium
+  purple: ['#7b5cff', '#c77dff'], // XP bars, from left to right
 } as const;
