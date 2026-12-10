@@ -2,7 +2,7 @@ import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
-import { buildGarage, garageCamera, truckShadow } from '../three/garageScene';
+import { buildGarage, garageCamera, photoCover, truckShadow } from '../three/garageScene';
 import { applyLook, loadTruck, PaintableTruck, TruckLook } from '../three/loadTruck';
 import { colors } from '../theme';
 
@@ -14,6 +14,8 @@ type Props = {
 export default function Truck3D({ look }: Props) {
   const truck = useRef<PaintableTruck | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // The size of this view, to place the garage picture exactly where the camera expects it.
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const frame = useRef<number | null>(null);
 
   // Keep the latest look, so it's used as soon as the model has loaded.
@@ -89,12 +91,19 @@ export default function Truck3D({ look }: Props) {
   }
 
   return (
-    <View style={styles.container}>
-      <Image
-        source={require('../../assets/garage-background.jpg')}
-        style={StyleSheet.absoluteFill}
-        resizeMode="cover"
-      />
+    <View
+      style={styles.container}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setSize({ width, height });
+      }}
+    >
+      {size && (
+        <Image
+          source={require('../../assets/garage-background.jpg')}
+          style={[styles.photo, photoCover(size.width, size.height)]}
+        />
+      )}
       <GLView style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />
       {!loaded && <ActivityIndicator style={styles.loading} color={colors.cyan} />}
     </View>
@@ -104,6 +113,11 @@ export default function Truck3D({ look }: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    // Cut off the parts of the picture that stick out at the sides.
+    overflow: 'hidden',
+  },
+  photo: {
+    position: 'absolute',
   },
   loading: {
     ...StyleSheet.absoluteFill,

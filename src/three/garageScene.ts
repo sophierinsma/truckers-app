@@ -63,14 +63,25 @@ export function truckShadow(): THREE.Mesh {
   return shadow;
 }
 
-// The camera, placed where the picture's camera was. `width` and `height` are the
-// size of the 3D view. The picture fills that view like `resizeMode="cover"`: as
-// small as possible while still covering it, in the middle, so parts of it fall
-// off the sides. We tell the camera about that same cut-out with setViewOffset.
-export function garageCamera(width: number, height: number): THREE.PerspectiveCamera {
+// Where the picture goes in a view of this size: as small as possible while still
+// covering the whole view, in the middle. Used for the picture itself and the camera.
+export function photoCover(width: number, height: number) {
   const scale = Math.max(width / PHOTO.width, height / PHOTO.height);
   const fullWidth = PHOTO.width * scale;
   const fullHeight = PHOTO.height * scale;
+  return {
+    width: fullWidth,
+    height: fullHeight,
+    left: (width - fullWidth) / 2,
+    top: (height - fullHeight) / 2,
+  };
+}
+
+// The camera, placed where the picture's camera was. `width` and `height` are the
+// size of the 3D view. The picture covers that view (see photoCover), so parts of
+// it fall off the sides. We tell the camera about that same cut-out with setViewOffset.
+export function garageCamera(width: number, height: number): THREE.PerspectiveCamera {
+  const { width: fullWidth, height: fullHeight } = photoCover(width, height);
 
   const fov = THREE.MathUtils.radToDeg(2 * Math.atan(PHOTO.height / 2 / PHOTO.focal));
   const camera = new THREE.PerspectiveCamera(fov, fullWidth / fullHeight, 0.5, 60);
