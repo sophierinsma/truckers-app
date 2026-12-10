@@ -1,8 +1,17 @@
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import MapView from 'react-native-maps';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
+import RoutePanel from '../components/RoutePanel';
 import { t } from '../i18n';
+import { Coordinate, Place } from '../route/types';
 
 // Where the map starts before we know your location: the Netherlands.
 const START_REGION = {
@@ -19,6 +28,9 @@ type Status = 'loading' | 'ready' | 'denied';
 
 export default function MapScreen() {
   const [status, setStatus] = useState<Status>('loading');
+  const [myLocation, setMyLocation] = useState<Coordinate | null>(null);
+  const [stops, setStops] = useState<Place[]>([]);
+  const [destination, setDestination] = useState<Place | null>(null);
   const mapRef = useRef<MapView>(null);
 
   useEffect(() => {
@@ -32,9 +44,11 @@ export default function MapScreen() {
 
       // 2. Get the current position and move the map there.
       const position = await Location.getCurrentPositionAsync({});
+      const { latitude, longitude } = position.coords;
+      setMyLocation({ latitude, longitude });
       mapRef.current?.animateToRegion({
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
+        latitude,
+        longitude,
         latitudeDelta: ZOOMED_IN,
         longitudeDelta: ZOOMED_IN,
       });
@@ -44,6 +58,45 @@ export default function MapScreen() {
     findLocation().catch(() => setStatus('denied'));
   }, []);
 
+  // Zoom the map so that every point of the route is visible.
+  function showWholeRoute(points: Coordinate[]) {
+    const all = myLocation ? [myLocation, ...points] : points;
+    if (all.length === 0) return;
+    mapRef.current?.fitToCoordinates(all, {
+      // Extra space at the bottom, so the route panel doesn't cover the markers.
+      edgePadding: { top: 80, right: 60, bottom: 420, left: 60 },
+      animated: true,
+    });
+  }
+
+  // Look up an address (the phone's map service turns it into a position) and add it as a stop.
+  async function addStop(address: string): Promise<boolean> {
+    try {
+      const results = await Location.geocodeAsync(address);
+      if (results.length === 0) return false;
+      const { latitude, longitude } = results[0];
+      const stop: Place = { id: `${Date.now()}`, name: address, latitude, longitude };
+      const newStops = [...stops, stop];
+      setStops(newStops);
+      showWholeRoute([...newStops, ...(destination ? [destination] : [])]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function removeStop(id: string) {
+    setStops(stops.filter((stop) => stop.id !== id));
+  }
+
+  function chooseDestination(place: Place) {
+    setDestination(place);
+    showWholeRoute([...stops, place]);
+  }
+
+  // Look for truck stops near the last stop, or near you if there are no stops yet.
+  const searchCenter = stops.length > 0 ? stops[stops.length - 1] : myLocation;
+
   return (
     <View style={styles.container}>
       <MapView
@@ -51,7 +104,19 @@ export default function MapScreen() {
         style={StyleSheet.absoluteFill}
         initialRegion={START_REGION}
         showsUserLocation
-      />
+      >
+        {stops.map((stop, index) => (
+          <Marker
+            key={stop.id}
+            coordinate={stop}
+            title={`${index + 1}. ${stop.name}`}
+            pinColor="orange"
+          />
+        ))}
+        {destination && (
+          <Marker coordinate={destination} title={`☕ ${destination.name}`} pinColor="green" />
+        )}
+      </MapView>
 
       {status === 'loading' && (
         <View style={styles.banner}>
@@ -66,6 +131,23 @@ export default function MapScreen() {
           <Text style={styles.bannerText}>{t('locationPermissionText')}</Text>
         </View>
       )}
+
+      {status === 'ready' && (
+        // Moves the panel up when the keyboard opens, so you can see what you type.
+        <KeyboardAvoidingView
+          style={styles.panelContainer}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <RoutePanel
+            stops={stops}
+            destination={destination}
+            searchCenter={searchCenter}
+            onAddStop={addStop}
+            onRemoveStop={removeStop}
+            onChooseDestination={chooseDestination}
+          />
+        </KeyboardAvoidingView>
+      )}
     </View>
   );
 }
@@ -73,6 +155,12 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  panelContainer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   // A white card at the bottom of the screen for messages.
   banner: {

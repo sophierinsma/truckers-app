@@ -7,6 +7,24 @@ const en = {
   locationPermissionText:
     'The app needs your location to show where you are on the map. You can allow this in Settings.',
   locationLoading: 'Finding your location…',
+
+  routeTitle: 'Your route',
+  start: 'Start',
+  yourLocation: 'Your location',
+  stops: 'Stops',
+  noStops: 'No stops yet. Add the address of a customer.',
+  addStopPlaceholder: 'Address, e.g. Stationsweg 1, Utrecht',
+  add: 'Add',
+  remove: 'Remove',
+  addressNotFound: 'Address not found. Try adding the city.',
+  endPoint: 'End point',
+  chooseTruckStop: 'Choose a truck stop',
+  change: 'Change',
+  truckStopsNearby: 'Truck stops near your last stop',
+  searchingTruckStops: 'Looking for truck stops…',
+  noTruckStops: 'No truck stops found within 25 km.',
+  truckStopsError: "Couldn't load truck stops. Check your internet connection.",
+  back: 'Back',
 };
 
 export type TranslationKey = keyof typeof en;
@@ -17,6 +35,24 @@ const nl: Translations = {
   locationPermissionText:
     'De app heeft je locatie nodig om te laten zien waar je bent op de kaart. Je kunt dit toestaan in Instellingen.',
   locationLoading: 'Je locatie wordt gezocht…',
+
+  routeTitle: 'Je route',
+  start: 'Start',
+  yourLocation: 'Je locatie',
+  stops: 'Stops',
+  noStops: 'Nog geen stops. Voeg het adres van een klant toe.',
+  addStopPlaceholder: 'Adres, bijv. Stationsweg 1, Utrecht',
+  add: 'Toevoegen',
+  remove: 'Verwijderen',
+  addressNotFound: 'Adres niet gevonden. Probeer de plaatsnaam erbij te zetten.',
+  endPoint: 'Eindpunt',
+  chooseTruckStop: 'Kies een chauffeurscafé',
+  change: 'Wijzigen',
+  truckStopsNearby: 'Chauffeurscafés bij je laatste stop',
+  searchingTruckStops: 'Chauffeurscafés zoeken…',
+  noTruckStops: 'Geen chauffeurscafés gevonden binnen 25 km.',
+  truckStopsError: 'Chauffeurscafés laden lukt niet. Controleer je internetverbinding.',
+  back: 'Terug',
 };
 
 const de: Translations = {
@@ -24,6 +60,24 @@ const de: Translations = {
   locationPermissionText:
     'Die App braucht deinen Standort, um dir auf der Karte zu zeigen, wo du bist. Du kannst das in den Einstellungen erlauben.',
   locationLoading: 'Dein Standort wird gesucht…',
+
+  routeTitle: 'Deine Route',
+  start: 'Start',
+  yourLocation: 'Dein Standort',
+  stops: 'Stopps',
+  noStops: 'Noch keine Stopps. Füge die Adresse eines Kunden hinzu.',
+  addStopPlaceholder: 'Adresse, z. B. Hauptstraße 1, Köln',
+  add: 'Hinzufügen',
+  remove: 'Entfernen',
+  addressNotFound: 'Adresse nicht gefunden. Versuche es mit dem Ortsnamen.',
+  endPoint: 'Ziel',
+  chooseTruckStop: 'Autohof wählen',
+  change: 'Ändern',
+  truckStopsNearby: 'Autohöfe in der Nähe deines letzten Stopps',
+  searchingTruckStops: 'Autohöfe werden gesucht…',
+  noTruckStops: 'Keine Autohöfe im Umkreis von 25 km gefunden.',
+  truckStopsError: 'Autohöfe konnten nicht geladen werden. Prüfe deine Internetverbindung.',
+  back: 'Zurück',
 };
 
 const fr: Translations = {
@@ -31,6 +85,24 @@ const fr: Translations = {
   locationPermissionText:
     "L'application a besoin de ta position pour te montrer où tu es sur la carte. Tu peux l'autoriser dans les Réglages.",
   locationLoading: 'Recherche de ta position…',
+
+  routeTitle: 'Ton itinéraire',
+  start: 'Départ',
+  yourLocation: 'Ta position',
+  stops: 'Arrêts',
+  noStops: "Pas encore d'arrêts. Ajoute l'adresse d'un client.",
+  addStopPlaceholder: 'Adresse, ex. 1 rue de la Gare, Lille',
+  add: 'Ajouter',
+  remove: 'Supprimer',
+  addressNotFound: 'Adresse introuvable. Essaie en ajoutant la ville.',
+  endPoint: 'Arrivée',
+  chooseTruckStop: 'Choisir un relais routier',
+  change: 'Modifier',
+  truckStopsNearby: 'Relais routiers près de ton dernier arrêt',
+  searchingTruckStops: 'Recherche de relais routiers…',
+  noTruckStops: 'Aucun relais routier trouvé à moins de 25 km.',
+  truckStopsError: 'Impossible de charger les relais routiers. Vérifie ta connexion internet.',
+  back: 'Retour',
 };
 
 export const translations = { en, nl, de, fr };
