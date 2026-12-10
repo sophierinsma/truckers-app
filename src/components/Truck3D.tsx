@@ -2,7 +2,7 @@ import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
-import { buildGarage, garageCamera, photoCover, truckShadow } from '../three/garageScene';
+import { buildGarage, garageCamera, photoCover, TRUCK_SCALE, truckShadow } from '../three/garageScene';
 import { applyLook, loadTruck, PaintableTruck, TruckLook } from '../three/loadTruck';
 import { colors } from '../theme';
 
@@ -69,6 +69,8 @@ export default function Truck3D({ look }: Props) {
     const turntable = new THREE.Group();
     // A little towards the front of the platform (the camera is on the -z side).
     turntable.position.z = -1.2;
+    // A bit bigger than the model file, so the truck fills the platform.
+    turntable.scale.setScalar(TRUCK_SCALE);
     scene.add(turntable);
     turntable.add(truckShadow());
     try {

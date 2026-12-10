@@ -20,6 +20,9 @@ const PHOTO = {
 // How big the platform is in the 3D world (the truck is about 8 long).
 const PLATFORM_RADIUS = 6.5;
 
+// The truck is drawn this much bigger than its model file, so it fills the platform.
+export const TRUCK_SCALE = 1.15;
+
 export function buildGarage(scene: THREE.Scene) {
   // Light: soft from all sides, warm from above (like the lamps in the picture)
   // and cyan from behind for a neon edge.

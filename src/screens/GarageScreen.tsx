@@ -41,6 +41,10 @@ const ACCESSORIES: [Accessory, IconName, TranslationKey][] = [
   ['horns', 'bullhorn-outline', 'horns'],
   ['beacon', 'alarm-light-outline', 'beacon'],
   ['lightBar', 'car-light-high', 'lightBar'],
+  ['sunVisor', 'sunglasses', 'sunVisor'],
+  ['exhausts', 'smoke', 'exhausts'],
+  ['bullBar', 'shield-car', 'bullBar'],
+  ['spoiler', 'weather-windy', 'spoiler'],
 ];
 
 const LIGHT_NAMES: Record<string, TranslationKey> = {
@@ -248,26 +252,33 @@ export default function GarageScreen() {
       {/* ----- Accessories: you can choose more than one ----- */}
       {category === 'accessories' && (
         <>
-          <View style={styles.options}>
-            {ACCESSORIES.map(([key, icon, label]) => {
-              const active = accessories.includes(key);
-              return (
-                <OptionTile
-                  key={key}
-                  active={active}
-                  label={t(label)}
-                  onPress={() => toggleAccessory(key)}
-                  checked={active}
-                >
-                  <MaterialCommunityIcons
-                    name={icon}
-                    size={30}
-                    color={active ? colors.cyan : colors.textMuted}
-                  />
-                </OptionTile>
-              );
-            })}
-          </View>
+          {/* Two rows of four, so the names still fit under the tiles. */}
+          {[ACCESSORIES.slice(0, 4), ACCESSORIES.slice(4)].map((row, rowIndex) => (
+            <View key={rowIndex} style={styles.options}>
+              {row.map(([key, icon, label]) => {
+                const active = accessories.includes(key);
+                return (
+                  <OptionTile
+                    key={key}
+                    active={active}
+                    label={t(label)}
+                    onPress={() => toggleAccessory(key)}
+                    checked={active}
+                  >
+                    <MaterialCommunityIcons
+                      name={icon}
+                      size={30}
+                      color={active ? colors.cyan : colors.textMuted}
+                    />
+                  </OptionTile>
+                );
+              })}
+              {/* Empty space for a row with fewer than four, so all tiles are the same size. */}
+              {Array.from({ length: 4 - row.length }, (_, i) => (
+                <View key={`empty${i}`} style={styles.optionWrap} />
+              ))}
+            </View>
+          ))}
           <Text style={styles.hint}>{t('chooseMore')}</Text>
         </>
       )}

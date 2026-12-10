@@ -155,12 +155,14 @@ export function loadTruck(): Promise<PaintableTruck> {
         // (see assets/models/trucky-tractor.glb). Each material is one part, named after it.
 
         // The cab paint. It's a tractor without a trailer, so there's no trailer paint (yet).
-        const cab = paintSlot(model, materialOf(model, 'head_paint'));
+        const cabPaint = materialOf(model, 'head_paint');
 
         // Put the model and our extra parts (stripes, horns, lights...) together in one group.
         const root = new THREE.Group();
         root.add(model);
-        const extras = addExtras(root, model);
+        const extras = addExtras(root, model, cabPaint);
+        // After the extras, so the parts in the cab's color (the spoiler) get painted too.
+        const cab = paintSlot(root, cabPaint);
 
         resolve({
           ...extras,
