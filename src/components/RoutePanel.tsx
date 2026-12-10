@@ -102,17 +102,17 @@ export default function RoutePanel(props: Props) {
 function Panel({ children }: { children: ReactNode }) {
   return (
     <View style={styles.panel}>
-      <View style={styles.sunset} pointerEvents="none">
+      {/* Frosted glass: the map behind the panel shows through, blurred and darkened. */}
+      <View style={styles.panelBackground} pointerEvents="none">
+        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.panelGlass }]} />
+        {/* The retro sunset, top right. The diagonal gradient fades it out
+            towards the bottom left. */}
         <LinearGradient
           colors={sunset}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={StyleSheet.absoluteFill}
-        />
-        {/* Fades the sunset into the panel color towards the bottom. */}
-        <LinearGradient
-          colors={['rgba(11,19,37,0)', colors.panel]}
-          style={StyleSheet.absoluteFill}
+          start={{ x: 0.35, y: 0.75 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.sunset}
         />
       </View>
       <View style={styles.handle} />
@@ -143,12 +143,15 @@ function RoundIcon(props: { color: string; glowing?: boolean; children: ReactNod
   );
 }
 
-// The background of a pill: blurred and a bit see-through, like frosted glass.
-// It's a separate layer, so the glow of the icon on top isn't cut off.
+// The background of a pill: a light, see-through layer with a soft shine at the top,
+// like glass. It's a separate layer, so the glow of the icon on top isn't cut off.
 function PillBackground() {
   return (
     <View style={styles.pillBackground} pointerEvents="none">
-      <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
+      <LinearGradient
+        colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)']}
+        style={StyleSheet.absoluteFill}
+      />
     </View>
   );
 }
@@ -475,7 +478,6 @@ const styles = StyleSheet.create({
   panel: {
     // The panel may use at most a bit more than half of the screen.
     maxHeight: Dimensions.get('window').height * 0.55,
-    backgroundColor: colors.panel,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: 1,
@@ -486,14 +488,18 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 20,
   },
+  panelBackground: {
+    ...StyleSheet.absoluteFill,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    overflow: 'hidden',
+  },
   sunset: {
     position: 'absolute',
     top: 0,
     right: 0,
-    width: '60%',
-    height: 120,
-    borderTopRightRadius: 28,
-    overflow: 'hidden',
+    width: '70%',
+    height: 140,
   },
   handle: {
     alignSelf: 'center',
@@ -578,9 +584,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: colors.inputGlass,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.glassBorder,
     borderRadius: 999,
     paddingVertical: 8,
     paddingLeft: 8,
