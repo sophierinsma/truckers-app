@@ -14,14 +14,6 @@ with multiple stops, XP for driving well (never for speed), and a customizable 3
 - Safety first: while driving the app shows only the map and the route.
   Everything else is available only when the truck is standing still.
 
-## Working with Sophie
-
-- Sophie is a freelance graphic designer who is learning to program.
-  Explain things step by step, in plain language.
-- Talk to her in English.
-- Code, comments, commit messages and pull requests are in English.
-- Build in small steps that she can test on her own phone.
-
 ## Git
 
 - Commit as Sophie. Set this in the repo itself (the global setting gets reset):
