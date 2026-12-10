@@ -20,10 +20,26 @@ type PhotonFeature = {
   };
 };
 
+// Small words that stay lowercase inside a name, like "Laan van Meerdervoort".
+const SMALL_WORDS = ['van', 'de', 'der', 'den', 'het', 'aan', 'op', 'von', 'la', 'le', 'du', 'des'];
+
+// Fix the capitals of typed text: "amaliastraat 5, bolsward" → "Amaliastraat 5, Bolsward".
+export function capitalize(text: string): string {
+  return text
+    .split(' ')
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      if (index > 0 && SMALL_WORDS.includes(lower)) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(' ')
+    .replace(/, ([a-zà-ÿ])/g, (_, letter: string) => `, ${letter.toUpperCase()}`);
+}
+
 // A readable name, e.g. "Eetcafé 55, Bolsward" or "Stationsweg 1, Utrecht".
 function describe(p: PhotonFeature['properties'], typed: string): string {
   const street = [p.street, p.housenumber].filter(Boolean).join(' ');
-  const main = p.name ?? (street || typed);
+  const main = p.name ?? (street || capitalize(typed));
   return p.city && p.city !== main ? `${main}, ${p.city}` : main;
 }
 
@@ -62,7 +78,19 @@ async function searchPhone(text: string): Promise<Place | null> {
   const results = await Location.geocodeAsync(text);
   if (results.length === 0) return null;
   const { latitude, longitude } = results[0];
-  return { id: `${Date.now()}`, name: text, latitude, longitude };
+
+  // Ask the phone for the official address at that spot, so the name is written correctly.
+  let name = capitalize(text);
+  try {
+    const [address] = await Location.reverseGeocodeAsync({ latitude, longitude });
+    if (address?.street) {
+      const street = [address.street, address.streetNumber].filter(Boolean).join(' ');
+      name = address.city ? `${street}, ${address.city}` : street;
+    }
+  } catch {
+    // Keep the capitalized text we already have.
+  }
+  return { id: `${Date.now()}`, name, latitude, longitude };
 }
 
 // Find a place by name or address. Returns null if nothing was found.

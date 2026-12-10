@@ -111,7 +111,7 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
     <Panel>
       <Title>{t('routeTitle')}</Title>
 
-      <ScrollView keyboardShouldPersistTaps="handled">
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {/* Start */}
         <Text style={styles.label}>{t('start')}</Text>
         <PillRow
@@ -306,6 +306,7 @@ function AddressInput(props: {
             placeholder={props.placeholder}
             placeholderTextColor={colors.textMuted}
             keyboardAppearance="dark"
+            autoCapitalize="words"
             returnKeyType="done"
             onSubmitEditing={submit}
           />

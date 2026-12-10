@@ -2,12 +2,15 @@ import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
+  Pressable,
   Platform,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import MapPin from '../components/MapPin';
 import RoutePanel from '../components/RoutePanel';
@@ -35,7 +38,18 @@ export default function MapScreen() {
   const [myLocation, setMyLocation] = useState<Coordinate | null>(null);
   const [stops, setStops] = useState<Place[]>([]);
   const [destination, setDestination] = useState<Place | null>(null);
+  const [typing, setTyping] = useState(false);
   const mapRef = useRef<MapView>(null);
+
+  // Keep track of whether the keyboard is open, to blur the map while you type.
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', () => setTyping(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setTyping(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   useEffect(() => {
     async function findLocation() {
@@ -166,6 +180,13 @@ export default function MapScreen() {
           <Text style={styles.bannerTitle}>{t('locationPermissionTitle')}</Text>
           <Text style={styles.bannerText}>{t('locationPermissionText')}</Text>
         </View>
+      )}
+
+      {/* While you type: a blurred layer over the map. Tap it to close the keyboard. */}
+      {typing && (
+        <Pressable style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss}>
+          <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
+        </Pressable>
       )}
 
       {status === 'ready' && (
