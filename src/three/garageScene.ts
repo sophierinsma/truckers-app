@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { colors } from '../theme';
 
-// The 3D garage the truck stands in: a dark room with a shiny floor,
-// light panels on the ceiling and neon strips on the walls.
+// The 3D garage the truck stands in: a dark room with a shiny floor
+// and neon strips on the walls.
 //
 // Everything is made of simple shapes (no images), so it stays light for older phones.
 
@@ -39,15 +39,6 @@ export function buildGarage(scene: THREE.Scene) {
   room.position.y = ROOM_HEIGHT / 2;
   scene.add(room);
 
-  // Light panels on the ceiling: long bright strips, like in a workshop.
-  const panelMaterial = new THREE.MeshBasicMaterial({ color: 0xe8f4ff });
-  for (let i = -4; i <= 4; i++) {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 6), panelMaterial);
-    panel.position.set(i * 3, ROOM_HEIGHT - 0.05, i * -0.5);
-    panel.rotation.y = Math.PI / 4;
-    scene.add(panel);
-  }
-
   // Neon strips low on the walls, in the app's cyan.
   const neon = new THREE.MeshBasicMaterial({ color: colors.cyan });
   const half = ROOM_SIZE / 2 - 0.05;
@@ -71,8 +62,7 @@ export function buildGarage(scene: THREE.Scene) {
   scene.add(ring);
 }
 
-// The camera: in front of the truck, a bit to the side, at about eye height,
-// so you also see the light panels on the ceiling.
+// The camera: in front of the truck, a bit to the side, at about eye height.
 export function garageCamera(aspect: number): THREE.PerspectiveCamera {
   const camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 100);
   camera.position.set(-10, 3.2, -10);

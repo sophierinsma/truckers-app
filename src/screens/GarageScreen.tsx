@@ -82,9 +82,18 @@ export default function GarageScreen() {
           return (
             <Pressable
               key={p.name}
-              style={[styles.swatch, { backgroundColor: p.color }, active && styles.swatchActive]}
+              style={[styles.swatch, active && styles.swatchActive]}
               onPress={() => setPaint(index)}
             >
+              {/* A metallic look: light in the top left, darker in the bottom right,
+                  with a bright shine across the middle. */}
+              <LinearGradient
+                colors={[shade(p.color, 0.45), p.color, shade(p.color, -0.15), shade(p.color, 0.25), shade(p.color, -0.4)]}
+                locations={[0, 0.35, 0.55, 0.65, 1]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.swatchPaint}
+              />
               {active && (
                 // Tilt the check mark back, so it stands up straight.
                 <View style={styles.untilt}>
@@ -101,6 +110,16 @@ export default function GarageScreen() {
       </View>
     </Screen>
   );
+}
+
+// Make a color lighter (amount > 0, towards white) or darker (amount < 0, towards black).
+// Example: shade('#2f6bff', 0.5) is halfway between that blue and white.
+function shade(hex: string, amount: number): string {
+  const value = parseInt(hex.slice(1), 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  const target = amount > 0 ? 255 : 0;
+  const mixed = channels.map((c) => Math.round(c + (target - c) * Math.abs(amount)));
+  return `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 }
 
 // How much the color swatches lean over.
@@ -166,6 +185,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     transform: [{ skewX: TILT }],
+  },
+  swatchPaint: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 10,
   },
   swatchActive: {
     borderWidth: 3,
