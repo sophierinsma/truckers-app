@@ -18,6 +18,7 @@ import RoutePanel from '../components/RoutePanel';
 import TruckMarker from '../components/TruckMarker';
 import { t } from '../i18n';
 import { searchPlace } from '../route/placeSearch';
+import { stopNumbers } from '../route/stops';
 import { Coordinate, Place } from '../route/types';
 import { colors } from '../theme';
 
@@ -87,16 +88,20 @@ export default function MapScreen() {
     findLocation().catch(() => setStatus('denied'));
   }, []);
 
-  // Zoom the map so that every point of the route is visible.
-  function showWholeRoute(points: Coordinate[]) {
+  // How tall the route panel is, so the map can keep the route out from under it.
+  const [panelHeight, setPanelHeight] = useState(0);
+
+  // Every time the route changes, zoom the map so that every point is visible
+  // in the part of the screen above the panel.
+  useEffect(() => {
+    const points = [...stops, ...(destination ? [destination] : [])];
+    if (points.length === 0) return;
     const all = myLocation ? [myLocation, ...points] : points;
-    if (all.length === 0) return;
     mapRef.current?.fitToCoordinates(all, {
-      // Extra space at the bottom, so the route panel doesn't cover the markers.
-      edgePadding: { top: 80, right: 60, bottom: 420, left: 60 },
+      edgePadding: { top: 100, right: 50, bottom: panelHeight + 40, left: 50 },
       animated: true,
     });
-  }
+  }, [stops, destination, myLocation, panelHeight]);
 
   // Look up a name or address (see src/route/placeSearch.ts).
   // Search near the last stop, or near you if there are no stops yet.
@@ -108,9 +113,19 @@ export default function MapScreen() {
   async function addStop(address: string): Promise<boolean> {
     const stop = await findAddress(address);
     if (!stop) return false;
-    const newStops = [...stops, stop];
-    setStops(newStops);
-    showWholeRoute([...newStops, ...(destination ? [destination] : [])]);
+    setStops([...stops, stop]);
+    return true;
+  }
+
+  // A break is a stop too, but marked as a break.
+  function addBreak(place: Place) {
+    setStops([...stops, { ...place, id: `${place.id}/${Date.now()}`, kind: 'break' }]);
+  }
+
+  async function addBreakByAddress(address: string): Promise<boolean> {
+    const place = await findAddress(address);
+    if (!place) return false;
+    addBreak(place);
     return true;
   }
 
@@ -118,7 +133,7 @@ export default function MapScreen() {
   async function chooseDestinationByAddress(address: string): Promise<boolean> {
     const place = await findAddress(address);
     if (!place) return false;
-    chooseDestination(place);
+    setDestination(place);
     return true;
   }
 
@@ -126,10 +141,17 @@ export default function MapScreen() {
     setStops(stops.filter((stop) => stop.id !== id));
   }
 
-  function chooseDestination(place: Place) {
-    setDestination(place);
-    showWholeRoute([...stops, place]);
+  // Move a stop one place earlier in the route (swap it with the one before it).
+  function moveStopUp(id: string) {
+    const index = stops.findIndex((stop) => stop.id === id);
+    if (index <= 0) return;
+    const newStops = [...stops];
+    [newStops[index - 1], newStops[index]] = [newStops[index], newStops[index - 1]];
+    setStops(newStops);
   }
+
+  // The number of each customer stop (breaks are skipped).
+  const numbers = stopNumbers(stops);
 
   // All points of the route in order, for the line on the map.
   const routePoints: Coordinate[] = [
@@ -166,9 +188,14 @@ export default function MapScreen() {
           />
         )}
         {/* Each stop gets a purple pin with its number, like in the route panel. */}
+        {/* Breaks get a cyan pin with a pause sign. */}
         {stops.map((stop, index) => (
           <Marker key={stop.id} coordinate={stop} title={stop.name} anchor={{ x: 0.5, y: 1 }}>
-            <MapPin color={colors.purple} label={`${index + 1}`} />
+            {stop.kind === 'break' ? (
+              <MapPin color={colors.cyan} icon="pause" />
+            ) : (
+              <MapPin color={colors.purple} label={`${numbers[index]}`} />
+            )}
           </Marker>
         ))}
         {/* The end point gets an amber pin with a coffee cup. */}
@@ -210,15 +237,21 @@ export default function MapScreen() {
           style={styles.panelContainer}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <RoutePanel
-            stops={stops}
-            destination={destination}
-            searchCenter={searchCenter}
-            onAddStop={addStop}
-            onRemoveStop={removeStop}
-            onChooseDestination={chooseDestination}
-            onChooseDestinationByAddress={chooseDestinationByAddress}
-          />
+          {/* onLayout tells us how tall the panel is, so the map can zoom around it. */}
+          <View onLayout={(event) => setPanelHeight(event.nativeEvent.layout.height)}>
+            <RoutePanel
+              stops={stops}
+              destination={destination}
+              searchCenter={searchCenter}
+              onAddStop={addStop}
+              onRemoveStop={removeStop}
+              onChooseDestination={setDestination}
+              onAddBreak={addBreak}
+              onAddBreakByAddress={addBreakByAddress}
+              onMoveStopUp={moveStopUp}
+              onChooseDestinationByAddress={chooseDestinationByAddress}
+            />
+          </View>
         </KeyboardAvoidingView>
       )}
     </View>

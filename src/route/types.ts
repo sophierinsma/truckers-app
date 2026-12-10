@@ -4,6 +4,8 @@ export type Place = {
   name: string;
   latitude: number;
   longitude: number;
+  // 'break' for a planned rest stop between customers. Customer stops leave this out.
+  kind?: 'break';
 };
 
 // A position on the map without a name.

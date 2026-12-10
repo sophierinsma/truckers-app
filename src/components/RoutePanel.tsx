@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ReactNode, useEffect, useState } from 'react';
+import { ComponentProps, ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
@@ -12,10 +12,13 @@ import {
 } from 'react-native';
 import { t } from '../i18n';
 import { distanceKm } from '../route/geo';
+import { stopNumbers } from '../route/stops';
 import { findTruckStops } from '../route/truckStops';
 import { Coordinate, Place } from '../route/types';
 import { colors, gradients } from '../theme';
 import GradientButton from './GradientButton';
+
+type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 type Props = {
   stops: Place[];
@@ -28,16 +31,23 @@ type Props = {
   onChooseDestination: (place: Place) => void;
   // Looks up a name or address and uses it as the end point. Returns false if not found.
   onChooseDestinationByAddress: (address: string) => Promise<boolean>;
+  // Adds a break (rest stop) after the stops you already have.
+  onAddBreak: (place: Place) => void;
+  onAddBreakByAddress: (address: string) => Promise<boolean>;
+  // Moves a stop one place earlier in the route.
+  onMoveStopUp: (id: string) => void;
 };
 
 // The panel at the bottom of the screen where you build your route.
-// It has two modes: the route itself, and a list of truck stops to choose from.
+// It has three modes: the route itself, choosing an end point, and choosing a break spot.
+// The last two show the same list of truck stops.
 export default function RoutePanel(props: Props) {
-  const [mode, setMode] = useState<'route' | 'truckStops'>('route');
+  const [mode, setMode] = useState<'route' | 'endPoint' | 'break'>('route');
 
-  if (mode === 'truckStops') {
+  if (mode === 'endPoint') {
     return (
       <TruckStopList
+        title={t('truckStopsNearby')}
         searchCenter={props.searchCenter}
         onChoose={(place) => {
           props.onChooseDestination(place);
@@ -53,7 +63,32 @@ export default function RoutePanel(props: Props) {
     );
   }
 
-  return <RouteOverview {...props} onOpenTruckStops={() => setMode('truckStops')} />;
+  if (mode === 'break') {
+    return (
+      <TruckStopList
+        title={t('chooseBreakSpot')}
+        searchCenter={props.searchCenter}
+        onChoose={(place) => {
+          props.onAddBreak(place);
+          setMode('route');
+        }}
+        onChooseByAddress={async (address) => {
+          const found = await props.onAddBreakByAddress(address);
+          if (found) setMode('route');
+          return found;
+        }}
+        onBack={() => setMode('route')}
+      />
+    );
+  }
+
+  return (
+    <RouteOverview
+      {...props}
+      onOpenTruckStops={() => setMode('endPoint')}
+      onOpenBreakSpots={() => setMode('break')}
+    />
+  );
 }
 
 // ----- Building blocks -----
@@ -88,6 +123,8 @@ function PillRow(props: {
   icon: ReactNode;
   text: string;
   action?: { label: string; onPress: () => void };
+  // Small icon buttons on the right, e.g. move up and remove.
+  buttons?: ReactNode;
 }) {
   return (
     <View style={styles.pill}>
@@ -100,13 +137,27 @@ function PillRow(props: {
           <Text style={styles.link}>{props.action.label}</Text>
         </Pressable>
       )}
+      {props.buttons}
     </View>
   );
 }
 
 // ----- Mode 1: the route (start, stops, end point) -----
 
-function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
+// A small round icon button, used to move or remove a stop.
+function IconButton(props: { icon: IconName; onPress: () => void }) {
+  return (
+    <Pressable onPress={props.onPress} hitSlop={6} style={styles.iconButton}>
+      <MaterialCommunityIcons name={props.icon} size={20} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+function RouteOverview(
+  props: Props & { onOpenTruckStops: () => void; onOpenBreakSpots: () => void },
+) {
+  const numbers = stopNumbers(props.stops);
+
   return (
     <Panel>
       <Title>{t('routeTitle')}</Title>
@@ -134,12 +185,25 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
           <PillRow
             key={stop.id}
             icon={
-              <RoundIcon color={colors.purple}>
-                <Text style={styles.iconNumber}>{index + 1}</Text>
-              </RoundIcon>
+              stop.kind === 'break' ? (
+                <RoundIcon color={colors.cyan}>
+                  <MaterialCommunityIcons name="pause" size={20} color={colors.textOnAccent} />
+                </RoundIcon>
+              ) : (
+                <RoundIcon color={colors.purple}>
+                  <Text style={styles.iconNumber}>{numbers[index]}</Text>
+                </RoundIcon>
+              )
             }
-            text={stop.name}
-            action={{ label: t('remove'), onPress: () => props.onRemoveStop(stop.id) }}
+            text={stop.kind === 'break' ? `${t('breakLabel')} · ${stop.name}` : stop.name}
+            buttons={
+              <>
+                {index > 0 && (
+                  <IconButton icon="arrow-up" onPress={() => props.onMoveStopUp(stop.id)} />
+                )}
+                <IconButton icon="close" onPress={() => props.onRemoveStop(stop.id)} />
+              </>
+            }
           />
         ))}
         <AddressInput
@@ -147,6 +211,10 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
           buttonText={t('add')}
           onSubmit={props.onAddStop}
         />
+        <Pressable style={styles.addBreak} onPress={props.onOpenBreakSpots}>
+          <MaterialCommunityIcons name="pause-circle-outline" size={22} color={colors.cyan} />
+          <Text style={styles.addBreakText}>{t('addBreak')}</Text>
+        </Pressable>
 
         {/* End point */}
         <Text style={styles.label}>{t('endPoint')}</Text>
@@ -184,6 +252,7 @@ function RouteOverview(props: Props & { onOpenTruckStops: () => void }) {
 // ----- Mode 2: choose a truck stop from a list -----
 
 function TruckStopList(props: {
+  title: string;
   searchCenter: Coordinate | null;
   onChoose: (place: Place) => void;
   onChooseByAddress: (address: string) => Promise<boolean>;
@@ -213,7 +282,7 @@ function TruckStopList(props: {
         <MaterialCommunityIcons name="chevron-left" size={22} color={colors.cyan} />
         <Text style={styles.link}>{t('back')}</Text>
       </Pressable>
-      <Title>{t('truckStopsNearby')}</Title>
+      <Title>{props.title}</Title>
 
       {/* For places that aren't in the list: type the name or address yourself. */}
       <AddressInput
@@ -426,6 +495,30 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 18,
     color: colors.text,
+  },
+  iconButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.panel,
+  },
+  addBreak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.cyan,
+    borderRadius: 999,
+    paddingVertical: 12,
+    marginTop: 10,
+  },
+  addBreakText: {
+    color: colors.cyan,
+    fontSize: 16,
+    fontWeight: '600',
   },
   roundIcon: {
     width: 36,
