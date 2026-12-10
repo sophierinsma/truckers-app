@@ -105,16 +105,21 @@ export default function MapScreen() {
         initialRegion={START_REGION}
         showsUserLocation
       >
+        {/* Each stop gets an orange circle with its number, like in the route panel. */}
         {stops.map((stop, index) => (
-          <Marker
-            key={stop.id}
-            coordinate={stop}
-            title={`${index + 1}. ${stop.name}`}
-            pinColor="orange"
-          />
+          <Marker key={stop.id} coordinate={stop} title={stop.name} anchor={{ x: 0.5, y: 0.5 }}>
+            <View style={[styles.marker, styles.stopMarker]}>
+              <Text style={styles.markerText}>{index + 1}</Text>
+            </View>
+          </Marker>
         ))}
+        {/* The end point gets a green circle with a coffee cup. */}
         {destination && (
-          <Marker coordinate={destination} title={`☕ ${destination.name}`} pinColor="green" />
+          <Marker coordinate={destination} title={destination.name} anchor={{ x: 0.5, y: 0.5 }}>
+            <View style={[styles.marker, styles.endMarker]}>
+              <Text style={styles.markerText}>☕</Text>
+            </View>
+          </Marker>
         )}
       </MapView>
 
@@ -155,6 +160,27 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  // The round markers on the map.
+  marker: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: 'white',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  stopMarker: { backgroundColor: '#f39c12' },
+  endMarker: { backgroundColor: '#27ae60' },
+  markerText: {
+    color: 'white',
+    fontWeight: 'bold',
+    fontSize: 15,
   },
   panelContainer: {
     position: 'absolute',
