@@ -12,6 +12,7 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 import MapPin from '../components/MapPin';
 import RoutePanel from '../components/RoutePanel';
 import { t } from '../i18n';
+import { searchPlace } from '../route/placeSearch';
 import { Coordinate, Place } from '../route/types';
 import { colors } from '../theme';
 
@@ -71,17 +72,11 @@ export default function MapScreen() {
     });
   }
 
-  // Look up an address: the phone's map service turns the text into a position.
-  // Returns null if the address can't be found.
-  async function findAddress(address: string): Promise<Place | null> {
-    try {
-      const results = await Location.geocodeAsync(address);
-      if (results.length === 0) return null;
-      const { latitude, longitude } = results[0];
-      return { id: `${Date.now()}`, name: address, latitude, longitude };
-    } catch {
-      return null;
-    }
+  // Look up a name or address (see src/route/placeSearch.ts).
+  // Search near the last stop, or near you if there are no stops yet.
+  function findAddress(text: string): Promise<Place | null> {
+    const near = stops.length > 0 ? stops[stops.length - 1] : myLocation;
+    return searchPlace(text, near);
   }
 
   async function addStop(address: string): Promise<boolean> {
