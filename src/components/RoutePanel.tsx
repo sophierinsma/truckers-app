@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentProps, ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,7 +16,7 @@ import { distanceKm } from '../route/geo';
 import { stopNumbers } from '../route/stops';
 import { findTruckStops } from '../route/truckStops';
 import { Coordinate, Place } from '../route/types';
-import { colors, gradients } from '../theme';
+import { colors, glow, gradients, sunset } from '../theme';
 import GradientButton from './GradientButton';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -93,10 +94,24 @@ export default function RoutePanel(props: Props) {
 
 // ----- Building blocks -----
 
-// The white card the panel is made of, with the little handle at the top.
+// The dark card the panel is made of, with the little handle at the top.
+// Top right there's a retro sunset glow, where later a sunset image can go.
 function Panel({ children }: { children: ReactNode }) {
   return (
     <View style={styles.panel}>
+      <View style={styles.sunset} pointerEvents="none">
+        <LinearGradient
+          colors={sunset}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={StyleSheet.absoluteFill}
+        />
+        {/* Fades the sunset into the panel color towards the bottom. */}
+        <LinearGradient
+          colors={['rgba(11,19,37,0)', colors.panel]}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
       <View style={styles.handle} />
       {children}
     </View>
@@ -114,8 +129,15 @@ function Title({ children }: { children: string }) {
 }
 
 // A round colored icon, used in front of each point of the route.
-function RoundIcon({ color, children }: { color: string; children: ReactNode }) {
-  return <View style={[styles.roundIcon, { backgroundColor: color }]}>{children}</View>;
+// With `glowing`, it gets a neon glow in its own color.
+function RoundIcon(props: { color: string; glowing?: boolean; children: ReactNode }) {
+  return (
+    <View
+      style={[styles.roundIcon, { backgroundColor: props.color }, props.glowing && glow(props.color)]}
+    >
+      {props.children}
+    </View>
+  );
 }
 
 // A pill-shaped row: an icon, a text, and optionally a small action on the right.
@@ -167,7 +189,7 @@ function RouteOverview(
         <Text style={styles.label}>{t('start')}</Text>
         <PillRow
           icon={
-            <RoundIcon color={colors.cyan}>
+            <RoundIcon color={colors.cyan} glowing>
               <MaterialCommunityIcons
                 name="navigation-variant-outline"
                 size={18}
@@ -407,6 +429,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 20,
+  },
+  sunset: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: '60%',
+    height: 120,
+    borderTopRightRadius: 28,
+    overflow: 'hidden',
   },
   handle: {
     alignSelf: 'center',

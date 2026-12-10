@@ -3,9 +3,9 @@
 
 export const colors = {
   // Backgrounds
-  background: '#0c1020', // darkest navy, behind everything
-  panel: '#1b2138', // panels and cards
-  input: '#252b45', // text fields
+  background: '#091224', // darkest navy, behind everything
+  panel: '#0b1325', // panels and cards
+  input: '#15213b', // text fields and pill rows
 
   // Accents
   cyan: '#33e3fc', // main color: start, buttons, links, active tabs
@@ -15,11 +15,24 @@ export const colors = {
   // Text
   text: '#ffffff',
   textMuted: '#a0a6bb',
-  textOnAccent: '#0c1020', // dark text on a cyan, purple or amber background
+  textOnAccent: '#091224', // dark text on a cyan, purple or amber background
   error: '#ff6b8b',
 
-  border: '#2c3350',
+  border: '#22314f',
 };
+
+// A soft neon glow around an element, in the given color (works on iPhone).
+export function glow(color: string) {
+  return {
+    shadowColor: color,
+    shadowOpacity: 0.9,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
+  };
+}
+
+// A retro sunset, like the sky behind a highway at dusk. From left to right.
+export const sunset = ['rgba(11,19,37,0)', 'rgba(123,44,191,0.45)', 'rgba(255,72,120,0.5)', 'rgba(255,160,70,0.55)'] as const;
 
 // Gradients for buttons, from top to bottom.
 export const gradients = {
