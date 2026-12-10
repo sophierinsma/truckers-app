@@ -21,6 +21,8 @@ export type TruckExtras = {
   setAccessories: (accessories: Accessory[]) => void;
   // null = lights off
   setLights: (color: string | null) => void;
+  // Show or hide the cones of light (the lamps keep glowing). Hidden for the map picture.
+  setBeams: (visible: boolean) => void;
   // Called every frame, for things that move (the beacon light pulses).
   animate: (time: number) => void;
 };
@@ -136,7 +138,8 @@ export function addExtras(
   const barBeamMaterial = beamMaterial(0.18);
   const barStart = new THREE.Vector3(0, ROOF + 0.08, -3.22);
   // One wide beam for the whole bar, aimed down at the floor in front of the truck.
-  lightBar.add(beam(barBeamMaterial, barStart, 1.4, 7, -0.32));
+  const barBeam = beam(barBeamMaterial, barStart, 1.4, 7, -0.32);
+  lightBar.add(barBeam);
   const barSpot = new THREE.SpotLight(0xffffff, 60, 16, 0.6, 0.6, 1.5);
   barSpot.position.copy(barStart);
   barSpot.target.position.set(0, 0, -8);
@@ -208,8 +211,11 @@ export function addExtras(
 
   const headBeamMaterial = beamMaterial(0.35);
   const beams = new THREE.Group();
+  const cones: THREE.Object3D[] = [];
   for (const lamp of HEADLIGHTS) {
-    beams.add(beam(headBeamMaterial, lamp, 1.1, 6, -0.12));
+    const cone = beam(headBeamMaterial, lamp, 1.1, 6, -0.12);
+    cones.push(cone);
+    beams.add(cone);
 
     // A real light, so the floor in front of the truck gets lit in the same color.
     const spot = new THREE.SpotLight(0xffffff, 40, 14, 0.45, 0.7, 1.5);
@@ -240,6 +246,10 @@ export function addExtras(
         headlightMaterial.emissive.set(lampColor);
         headlightMaterial.emissiveIntensity = color ? 2 : 0;
       }
+    },
+    setBeams: (visible) => {
+      barBeam.visible = visible;
+      for (const cone of cones) cone.visible = visible;
     },
     animate: (time) => {
       // Pulse about once per second.

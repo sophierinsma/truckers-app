@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
+import { previewLightColors, previewPaints, previewStripeColors } from '../mock/previewData';
 import { Livery } from '../three/livery';
+import { TruckLook } from '../three/loadTruck';
 import { Accessory } from '../three/truckExtras';
 import { Rim, Tire } from '../three/wheels';
 
@@ -69,4 +71,20 @@ export async function loadGarageChoices(): Promise<GarageChoices> {
   } catch {
     return defaultGarageChoices;
   }
+}
+
+// Your choices as the look of the 3D truck (the numbers turned into real colors).
+export function truckLook(choices: GarageChoices): TruckLook {
+  const cab = previewPaints[choices.cabPaint] ?? previewPaints[0];
+  const trailer = previewPaints[choices.trailerPaint] ?? previewPaints[0];
+  return {
+    cab: { color: cab.color, metallic: cab.rare },
+    trailer: { color: trailer.color, metallic: trailer.rare },
+    livery: choices.livery,
+    liveryColor: previewStripeColors[choices.stripeColor] ?? previewStripeColors[0],
+    accessories: choices.accessories,
+    lights: choices.light === null ? null : (previewLightColors[choices.light]?.color ?? null),
+    rims: choices.rims,
+    tires: choices.tires,
+  };
 }

@@ -13,6 +13,7 @@ import {
   GarageChoices,
   loadGarageChoices,
   saveGarageChoices,
+  truckLook,
 } from '../storage/garage';
 import { TruckLook } from '../three/loadTruck';
 import { Livery } from '../three/livery';
@@ -81,7 +82,7 @@ export default function GarageScreen() {
   // What was saved last, to know whether there are unsaved changes.
   const [saved, setSaved] = useState<GarageChoices>(defaultGarageChoices);
   const [justSaved, setJustSaved] = useState(false);
-  const { cabPaint, trailerPaint, livery, stripeColor, accessories, light, rims, tires } = choices;
+  const { cabPaint, livery, stripeColor, accessories, light, rims, tires } = choices;
 
   // When the garage opens, load what you saved before.
   useEffect(() => {
@@ -117,22 +118,7 @@ export default function GarageScreen() {
   const chosen = previewPaints[paint];
 
   // All choices together, for the 3D truck.
-  const look: TruckLook = useMemo(
-    () => ({
-      cab: { color: previewPaints[cabPaint].color, metallic: previewPaints[cabPaint].rare },
-      trailer: {
-        color: previewPaints[trailerPaint].color,
-        metallic: previewPaints[trailerPaint].rare,
-      },
-      livery,
-      liveryColor: previewStripeColors[stripeColor],
-      accessories,
-      lights: light === null ? null : previewLightColors[light].color,
-      rims,
-      tires,
-    }),
-    [cabPaint, trailerPaint, livery, stripeColor, accessories, light, rims, tires],
-  );
+  const look: TruckLook = useMemo(() => truckLook(choices), [choices]);
 
   // Accessories: tap to add, tap again to remove. You can have several at once.
   function toggleAccessory(accessory: Accessory) {

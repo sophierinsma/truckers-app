@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import MapTruckPictureMaker from './src/components/MapTruckPictureMaker';
 import TabBar, { Tab } from './src/components/TabBar';
 import CabinScreen from './src/screens/CabinScreen';
 import GarageScreen from './src/screens/GarageScreen';
@@ -41,6 +42,8 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={styles.container}>
+        {/* Hidden: draws the picture of your truck for the map. */}
+        <MapTruckPictureMaker />
         <View style={styles.content}>
           {/* The map always stays loaded, so your route is kept when you switch tabs. */}
           <MapScreen onDrivingChange={setDriving} onReady={onMapReady} />
