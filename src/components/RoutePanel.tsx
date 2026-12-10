@@ -166,9 +166,9 @@ export default function RoutePanel(props: Props) {
 function CollapsedPanel(props: { stopCount: number; hasRoute: boolean; onExpand: () => void }) {
   return (
     <View style={styles.collapsed}>
-      <GlassBackground rounded />
+      <GlassBackground light />
       <Pressable style={styles.collapsedText} onPress={props.onExpand}>
-        <View style={styles.titleRow}>
+        <View style={[styles.titleRow, styles.collapsedTitleRow]}>
           <View style={styles.titleBarSmall} />
           <Text style={styles.collapsedTitle}>{t('routeTitle')}</Text>
         </View>
@@ -176,14 +176,16 @@ function CollapsedPanel(props: { stopCount: number; hasRoute: boolean; onExpand:
           <Text style={styles.hint}>{t('stopsCount', { count: props.stopCount })}</Text>
         )}
       </Pressable>
-      <GradientButton gradient={gradients.cyan} onPress={props.onExpand}>
-        <View style={styles.buttonContent}>
+      <GradientButton gradient={gradients.cyan} onPress={props.onExpand} small>
+        <View style={styles.smallButtonContent}>
           <MaterialCommunityIcons
             name={props.hasRoute ? 'pencil-outline' : 'plus'}
-            size={20}
+            size={16}
             color={colors.textOnAccent}
           />
-          <Text style={styles.buttonText}>{props.hasRoute ? t('editRoute') : t('addStops')}</Text>
+          <Text style={styles.smallButtonText}>
+            {props.hasRoute ? t('editRoute') : t('addStops')}
+          </Text>
         </View>
       </GradientButton>
     </View>
@@ -263,7 +265,9 @@ function Panel({ children }: { children: ReactNode }) {
 
 // Frosted glass: the map behind shows through, blurred and darkened,
 // with the retro sunset glow in the top right corner.
-function GlassBackground({ rounded }: { rounded?: boolean }) {
+// `light` is a clearer version for the small floating card: more of the map shows
+// through, with a soft shine at the top, like a piece of glass.
+function GlassBackground({ light }: { light?: boolean }) {
   // The sunset is drawn in a square in the top right corner. A square, so the
   // diagonal fades out exactly at its edges. It's never taller than the glass
   // itself (the folded card is small), otherwise the glass would cut it off.
@@ -272,12 +276,23 @@ function GlassBackground({ rounded }: { rounded?: boolean }) {
 
   return (
     <View
-      style={[styles.panelBackground, rounded && styles.panelBackgroundRounded]}
+      style={[styles.panelBackground, light && styles.panelBackgroundRounded]}
       pointerEvents="none"
       onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
     >
-      <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.panelGlass }]} />
+      <BlurView intensity={light ? 30 : 40} tint="dark" style={StyleSheet.absoluteFill} />
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: light ? colors.panelGlassLight : colors.panelGlass },
+        ]}
+      />
+      {light && (
+        <LinearGradient
+          colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0)']}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       {/* The diagonal gradient fades the sunset out towards the bottom left,
           and is invisible along every edge, so it never looks cut off. */}
       {side > 0 && (
@@ -693,7 +708,8 @@ const styles = StyleSheet.create({
     gap: 12,
     marginHorizontal: 12,
     marginBottom: 12,
-    padding: 14,
+    paddingVertical: 12,
+    paddingRight: 12,
     paddingLeft: 18,
     borderRadius: 24,
     borderWidth: 1,
@@ -702,8 +718,12 @@ const styles = StyleSheet.create({
   collapsedText: {
     flex: 1,
   },
+  collapsedTitleRow: {
+    gap: 10,
+    marginBottom: 0,
+  },
   collapsedTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     fontStyle: 'italic',
     color: colors.text,
@@ -877,6 +897,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingVertical: 4,
+  },
+  smallButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  smallButtonText: {
+    color: colors.textOnAccent,
+    fontSize: 15,
+    fontWeight: 'bold',
   },
   bigButtonText: {
     color: colors.textOnAccent,
