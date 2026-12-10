@@ -18,7 +18,7 @@ const PHOTO = {
 };
 
 // How big the platform is in the 3D world (the truck is about 8 long).
-const PLATFORM_RADIUS = 8;
+const PLATFORM_RADIUS = 6.5;
 
 export function buildGarage(scene: THREE.Scene) {
   // Light: soft from all sides, warm from above (like the lamps in the picture)
