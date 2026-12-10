@@ -1,36 +1,53 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import AvatarBackground, {
+  AVATAR_BACKGROUNDS,
+  AvatarBackgroundKind,
+} from '../components/AvatarBackground';
 import { Card, ProgressBar, Screen, Tag } from '../components/ui';
 import { t } from '../i18n';
+import { TranslationKey } from '../i18n/translations';
 import { previewDriver } from '../mock/previewData';
 import { useSavedGarageChoices } from '../storage/garage';
+import { saveAvatarBackground, useAvatarBackground } from '../storage/profile';
 import { TRUCK_AVATARS } from '../three/truckAvatars';
 import { colors } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-// Example friends: which truck picture each one has (a number in TRUCK_AVATARS).
-const FRIEND_TRUCKS = [3, 1, 4, 2];
+const BACKGROUND_NAMES: Record<AvatarBackgroundKind, TranslationKey> = {
+  sunset: 'bgSunset',
+  sunny: 'bgSunny',
+  morning: 'bgMorning',
+  clear: 'bgClear',
+  rainy: 'bgRainy',
+  autumn: 'bgAutumn',
+  winter: 'bgWinter',
+};
+
+// Example friends: their truck picture (a number in TRUCK_AVATARS) and background.
+const FRIENDS: [number, AvatarBackgroundKind][] = [
+  [3, 'sunny'],
+  [1, 'clear'],
+  [4, 'winter'],
+  [2, 'autumn'],
+];
 
 // PREVIEW: your driver profile, with example numbers.
 export default function ProfileScreen() {
   const driver = previewDriver;
   const { cabPaint } = useSavedGarageChoices();
+  const background = useAvatarBackground();
 
   return (
     <Screen title={t('driverProfile')} dusk>
       {/* Name, level and XP */}
       <Card style={styles.headerCard}>
         {/* Your profile picture: your own truck in your saved garage color,
-            photographed from below against a sunset sky. */}
+            photographed from below, against the sky you chose. */}
         <View style={styles.avatar}>
-          <LinearGradient
-            colors={['#2a1650', '#7b2cbf', '#ff4878', '#ffa046']}
-            locations={[0, 0.45, 0.8, 1]}
-            style={StyleSheet.absoluteFill}
-          />
+          <AvatarBackground kind={background} />
           <Image source={TRUCK_AVATARS[cabPaint] ?? TRUCK_AVATARS[0]} style={styles.avatarImage} />
         </View>
         <View style={styles.headerInfo}>
@@ -41,6 +58,26 @@ export default function ProfileScreen() {
           </Text>
           <ProgressBar progress={driver.xp / driver.xpForNextLevel} />
         </View>
+      </Card>
+
+      {/* Choose the sky behind your truck. Tap one and it's saved right away. */}
+      <Card>
+        <Text style={styles.cardTitle}>{t('background')}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.backgrounds}>
+          {AVATAR_BACKGROUNDS.map((kind) => {
+            const active = kind === background;
+            return (
+              <Pressable key={kind} style={styles.bgOption} onPress={() => saveAvatarBackground(kind)}>
+                <View style={[styles.bgTile, active && styles.bgTileActive]}>
+                  <AvatarBackground kind={kind} />
+                </View>
+                <Text style={[styles.bgLabel, active && { color: colors.text }]} numberOfLines={1}>
+                  {t(BACKGROUND_NAMES[kind])}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </Card>
 
       {/* Statistics */}
@@ -75,12 +112,9 @@ export default function ProfileScreen() {
       <Card>
         <Text style={styles.cardTitle}>{t('friends', { count: driver.friendCount })}</Text>
         <View style={styles.friends}>
-          {FRIEND_TRUCKS.map((truck) => (
+          {FRIENDS.map(([truck, sky]) => (
             <View key={truck} style={styles.friend}>
-              <LinearGradient
-                colors={['#2a1650', '#7b2cbf', '#ff4878']}
-                style={StyleSheet.absoluteFill}
-              />
+              <AvatarBackground kind={sky} />
               <Image source={TRUCK_AVATARS[truck]} style={styles.avatarImage} />
             </View>
           ))}
@@ -116,6 +150,29 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.glassBorder,
     overflow: 'hidden',
+  },
+  backgrounds: {
+    gap: 12,
+  },
+  bgOption: {
+    width: 64,
+    alignItems: 'center',
+    gap: 6,
+  },
+  bgTile: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  bgTileActive: {
+    borderColor: colors.cyan,
+  },
+  bgLabel: {
+    color: colors.textMuted,
+    fontSize: 11,
   },
   avatarImage: {
     width: '100%',
