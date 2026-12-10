@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { ComponentProps, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../components/GradientButton';
 import { Card, Glass, ProgressBar, Screen, Segmented } from '../components/ui';
 import { t } from '../i18n';
 import { previewDriver, previewRewards, previewSeason } from '../mock/previewData';
-import { colors, glow, gradients } from '../theme';
+import { colors, gradients } from '../theme';
+
+type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 // PREVIEW: the monthly battle pass. Nothing can be unlocked or bought yet.
 export default function SeasonScreen() {
@@ -15,22 +17,25 @@ export default function SeasonScreen() {
 
   return (
     <Screen title={t('tabSeason')}>
-      {/* Season banner: a retro sunset with a neon grid on the ground (synthwave style). */}
+      {/* Season banner: dark navy with a soft sunset on the right. */}
       <View style={styles.banner}>
         <LinearGradient
-          colors={['#1a0b3d', '#5b2a86', '#ff4878', '#ffa046']}
-          locations={[0, 0.4, 0.8, 1]}
-          style={styles.bannerSky}
-        />
-        <View style={styles.bannerSun} />
-        <View style={styles.bannerGround}>
-          {[0, 1, 2, 3].map((i) => (
-            <View key={i} style={[styles.gridLine, { top: 6 + i * i * 6 }]} />
-          ))}
-        </View>
-        <LinearGradient
-          colors={['rgba(9,18,36,0)', 'rgba(9,18,36,0.85)']}
+          colors={['#24164a', '#121a33']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          colors={['rgba(255,72,120,0)', 'rgba(255,72,120,0.35)', 'rgba(255,160,70,0.5)']}
+          start={{ x: 0.3, y: 0.2 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <MaterialCommunityIcons
+          name="truck-fast-outline"
+          size={96}
+          color="rgba(255,255,255,0.12)"
+          style={styles.bannerTruck}
         />
         <Glass style={styles.daysLeft}>
           <MaterialCommunityIcons name="clock-outline" size={14} color={colors.text} />
@@ -44,7 +49,7 @@ export default function SeasonScreen() {
 
       {/* Your level and XP */}
       <View style={styles.levelRow}>
-        <View style={[styles.levelBadge, glow(colors.amber)]}>
+        <View style={styles.levelBadge}>
           <Text style={styles.levelSmall}>{t('levelShort')}</Text>
           <Text style={styles.levelBig}>{driver.level}</Text>
         </View>
@@ -56,29 +61,58 @@ export default function SeasonScreen() {
         </View>
       </View>
 
-      {/* The reward track: a column per level, free reward on top, premium below. */}
-      <Card sunset>
-        <View style={styles.track}>
-          <View style={styles.trackLabels}>
-            <Text style={styles.trackLabel}>{t('freeTrack')}</Text>
-            <Text style={[styles.trackLabel, { color: colors.amber }]}>{t('premiumTrack')}</Text>
-          </View>
-          {previewRewards.map((reward) => {
-            const current = reward.level === driver.level;
-            return (
-              <View key={reward.level} style={styles.column}>
-                <View
-                  style={[styles.levelDot, current && styles.levelDotCurrent, current && glow(colors.amber)]}
-                >
-                  <Text style={[styles.levelDotText, current && { color: colors.textOnAccent }]}>
-                    {reward.level}
-                  </Text>
+      {/* The reward track: the levels on a line, free rewards above, premium below. */}
+      <Card>
+        <View style={styles.trackRow}>
+          <View style={styles.trackLabel} />
+          <View style={styles.levelsLine}>
+            <View style={styles.line} />
+            {previewRewards.map((reward) => {
+              const current = reward.level === driver.level;
+              return (
+                <View key={reward.level} style={styles.cell}>
+                  <View
+                    style={[
+                      styles.levelDot,
+                      reward.unlocked && styles.levelDotDone,
+                      current && styles.levelDotCurrent,
+                    ]}
+                  >
+                    <Text style={[styles.levelDotText, current && { color: colors.textOnAccent }]}>
+                      {reward.level}
+                    </Text>
+                  </View>
                 </View>
-                <RewardTile name={reward.free} unlocked={reward.unlocked} current={current} />
-                <RewardTile name={reward.premium} unlocked={false} premium current={current} />
-              </View>
-            );
-          })}
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.trackRow}>
+          <Text style={styles.trackLabel}>{t('freeTrack')}</Text>
+          {previewRewards.map((reward) => (
+            <View key={reward.level} style={styles.cell}>
+              <RewardTile
+                icon={reward.free.icon}
+                unlocked={reward.unlocked}
+                current={reward.level === driver.level}
+              />
+            </View>
+          ))}
+        </View>
+
+        <View style={[styles.trackRow, styles.lastRow]}>
+          <Text style={[styles.trackLabel, { color: colors.amber }]}>{t('premiumTrack')}</Text>
+          {previewRewards.map((reward) => (
+            <View key={reward.level} style={styles.cell}>
+              <RewardTile
+                icon={reward.premium.icon}
+                unlocked={false}
+                premium
+                current={reward.level === driver.level}
+              />
+            </View>
+          ))}
         </View>
       </Card>
 
@@ -92,71 +126,46 @@ export default function SeasonScreen() {
   );
 }
 
-// One reward in the track: a check if you have it, a lock if you don't.
-function RewardTile(props: { name: string; unlocked: boolean; premium?: boolean; current: boolean }) {
+// One reward: its icon, with a check if you have it or a lock if you don't.
+function RewardTile(props: {
+  icon: IconName;
+  unlocked: boolean;
+  premium?: boolean;
+  current: boolean;
+}) {
+  const accent = props.premium ? colors.amber : colors.cyan;
   return (
-    <Glass
-      radius={12}
-      style={[
-        styles.tile,
-        props.current && { borderColor: props.premium ? colors.amber : colors.cyan, borderWidth: 2 },
-        props.current && glow(props.premium ? colors.amber : colors.cyan),
-      ]}
-    >
+    <View style={[styles.tile, props.current && { borderColor: accent }]}>
       <MaterialCommunityIcons
-        name={props.unlocked ? 'check-circle' : 'lock'}
-        size={20}
-        color={props.unlocked ? colors.cyan : colors.textMuted}
+        name={props.icon}
+        size={28}
+        color={props.unlocked ? colors.text : colors.textMuted}
       />
-      <Text style={styles.tileText} numberOfLines={2}>
-        {props.name}
-      </Text>
-    </Glass>
+      <View style={[styles.status, props.unlocked && { backgroundColor: colors.cyan }]}>
+        <MaterialCommunityIcons
+          name={props.unlocked ? 'check-bold' : 'lock'}
+          size={11}
+          color={props.unlocked ? colors.textOnAccent : colors.textMuted}
+        />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   banner: {
-    borderRadius: 22,
+    borderRadius: 20,
     overflow: 'hidden',
     padding: 20,
-    minHeight: 170,
+    minHeight: 150,
     justifyContent: 'flex-end',
     borderWidth: 1,
     borderColor: colors.glassBorder,
   },
-  bannerSky: {
+  bannerTruck: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '65%',
-  },
-  bannerSun: {
-    position: 'absolute',
-    top: '30%',
-    right: 40,
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: '#ffcf6b',
-    ...glow('#ff9a4a'),
-  },
-  bannerGround: {
-    position: 'absolute',
-    top: '65%',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: '#140a2a',
-  },
-  // Horizontal neon lines on the ground, further apart closer to you.
-  gridLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 1,
-    backgroundColor: 'rgba(255,72,120,0.6)',
+    right: 16,
+    top: 34,
   },
   daysLeft: {
     position: 'absolute',
@@ -174,17 +183,15 @@ const styles = StyleSheet.create({
   },
   seasonNumber: {
     color: colors.text,
-    fontSize: 36,
+    fontSize: 32,
     fontWeight: '800',
     fontStyle: 'italic',
-    textShadowColor: '#ff4878',
-    textShadowRadius: 12,
-    textShadowOffset: { width: 0, height: 0 },
   },
   seasonTheme: {
     color: colors.text,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '600',
+    opacity: 0.9,
   },
   levelRow: {
     flexDirection: 'row',
@@ -192,23 +199,23 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   levelBadge: {
-    width: 64,
-    height: 64,
+    width: 60,
+    height: 60,
     borderRadius: 16,
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: colors.amber,
-    backgroundColor: colors.background,
+    backgroundColor: colors.panel,
     alignItems: 'center',
     justifyContent: 'center',
   },
   levelSmall: {
-    color: colors.text,
-    fontSize: 12,
+    color: colors.textMuted,
+    fontSize: 11,
     fontWeight: '700',
   },
   levelBig: {
     color: colors.text,
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800',
   },
   levelInfo: {
@@ -217,38 +224,56 @@ const styles = StyleSheet.create({
   },
   xpText: {
     color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
-    textAlign: 'center',
+    textAlign: 'right',
   },
-  track: {
+  trackRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
+    marginBottom: 10,
   },
-  trackLabels: {
-    justifyContent: 'flex-end',
-    gap: 60,
-    paddingBottom: 30,
+  lastRow: {
+    marginBottom: 0,
   },
   trackLabel: {
+    width: 64,
     color: colors.textMuted,
     fontSize: 12,
     fontWeight: '700',
   },
-  column: {
+  // The row with the level circles takes the room of the three reward columns.
+  levelsLine: {
+    flex: 3,
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  // The thin line the level circles sit on.
+  line: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 2,
+    backgroundColor: colors.border,
+  },
+  cell: {
     flex: 1,
     alignItems: 'center',
-    gap: 8,
   },
   levelDot: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.input,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.panel,
     borderWidth: 2,
-    borderColor: colors.purple,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  levelDotDone: {
+    borderColor: colors.purple,
   },
   levelDotCurrent: {
     backgroundColor: colors.amber,
@@ -256,20 +281,29 @@ const styles = StyleSheet.create({
   },
   levelDotText: {
     color: colors.text,
+    fontSize: 13,
     fontWeight: '700',
   },
   tile: {
     width: '100%',
-    height: 80,
+    aspectRatio: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.input,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
-    gap: 4,
   },
-  tileText: {
-    color: colors.textMuted,
-    fontSize: 11,
-    textAlign: 'center',
+  status: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   upgrade: {
     flexDirection: 'row',

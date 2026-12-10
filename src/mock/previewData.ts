@@ -29,11 +29,27 @@ export const previewSeason = {
 };
 
 // A few levels of the battle pass. `unlocked` means you already have that level.
+// The icons are names from MaterialCommunityIcons.
 export const previewRewards = [
-  { level: 23, unlocked: true, free: 'Light bar', premium: 'Chrome horns' },
-  { level: 24, unlocked: true, free: 'Orange stripe', premium: 'Retro livery' },
-  { level: 25, unlocked: false, free: 'Steel rims', premium: 'Gold rims' },
-];
+  {
+    level: 23,
+    unlocked: true,
+    free: { name: 'Light bar', icon: 'car-light-high' },
+    premium: { name: 'Chrome horns', icon: 'bullhorn-outline' },
+  },
+  {
+    level: 24,
+    unlocked: true,
+    free: { name: 'Orange stripe', icon: 'palette-swatch-outline' },
+    premium: { name: 'Retro livery', icon: 'truck-outline' },
+  },
+  {
+    level: 25,
+    unlocked: false,
+    free: { name: 'Steel rims', icon: 'tire' },
+    premium: { name: 'Gold rims', icon: 'star-circle-outline' },
+  },
+] as const;
 
 // Colors for the stripes of a livery.
 export const previewStripeColors = ['#ff2a6d', '#33e3fc', '#f5b54a', '#ffffff', '#111827'];

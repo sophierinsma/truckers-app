@@ -24,7 +24,7 @@ export default function CabinScreen() {
   const [selected, setSelected] = useState<number | null>(null);
 
   return (
-    <Screen title={t('myCabin')}>
+    <Screen title={t('myCabin')} dusk>
       {/* The view from your cabin: a retro sunset over the highway, through the
           windshield. Later the real 3D cabin goes here. */}
       <Card style={styles.cabinView}>

@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card, ProgressBar, Screen, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { previewDriver } from '../mock/previewData';
-import { colors, glow } from '../theme';
+import { colors } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -18,8 +18,8 @@ export default function ProfileScreen() {
   return (
     <Screen title={t('driverProfile')}>
       {/* Name, level and XP */}
-      <Card style={styles.headerCard} sunset>
-        <View style={[styles.avatar, glow(colors.cyan)]}>
+      <Card style={styles.headerCard}>
+        <View style={styles.avatar}>
           <MaterialCommunityIcons name="truck" size={48} color={colors.cyan} />
         </View>
         <View style={styles.headerInfo}>
@@ -38,19 +38,16 @@ export default function ProfileScreen() {
           icon="road-variant"
           value={`${driver.totalKm.toLocaleString()} km`}
           label={t('totalDistance')}
-          color={colors.cyan}
         />
         <Stat
           icon="flag-outline"
           value={`${driver.countries}`}
           label={t('countries')}
-          color={colors.purple}
         />
         <Stat
           icon="trophy-outline"
           value={`${driver.achievements}`}
           label={t('achievements')}
-          color={colors.amber}
         />
       </Card>
 
@@ -68,7 +65,7 @@ export default function ProfileScreen() {
         <Text style={styles.cardTitle}>{t('friends', { count: driver.friendCount })}</Text>
         <View style={styles.friends}>
           {FRIEND_COLORS.map((color) => (
-            <View key={color} style={[styles.friend, { borderColor: color }, glow(color)]}>
+            <View key={color} style={[styles.friend, { borderColor: color }]}>
               <MaterialCommunityIcons name="truck" size={26} color={color} />
             </View>
           ))}
@@ -81,12 +78,10 @@ export default function ProfileScreen() {
   );
 }
 
-function Stat(props: { icon: IconName; value: string; label: string; color: string }) {
+function Stat(props: { icon: IconName; value: string; label: string }) {
   return (
     <View style={styles.stat}>
-      <View style={glow(props.color)}>
-        <MaterialCommunityIcons name={props.icon} size={26} color={props.color} />
-      </View>
+      <MaterialCommunityIcons name={props.icon} size={26} color={colors.text} />
       <Text style={styles.statValue}>{props.value}</Text>
       <Text style={styles.statLabel}>{props.label}</Text>
     </View>
@@ -115,9 +110,8 @@ const styles = StyleSheet.create({
   },
   name: {
     color: colors.text,
-    fontSize: 26,
-    fontWeight: '800',
-    fontStyle: 'italic',
+    fontSize: 24,
+    fontWeight: '700',
   },
   xp: {
     color: colors.textMuted,

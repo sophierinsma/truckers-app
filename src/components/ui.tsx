@@ -11,25 +11,30 @@ import { colors, glow, gradients, sunset } from '../theme';
 // A full screen with a title at the top and scrollable content below.
 // `footer` stays fixed at the bottom of the screen, below the scrolling part
 // (for example a save button).
+// With `dusk`, the screen gets a soft purple glow at the top.
 export function Screen({
   title,
   children,
   footer,
+  dusk,
 }: {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  dusk?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* A soft dusk glow at the top of every screen: purple fading into the night. */}
-      <LinearGradient
-        colors={['rgba(123,44,191,0.28)', 'rgba(255,72,120,0.08)', 'rgba(9,18,36,0)']}
-        locations={[0, 0.45, 1]}
-        style={styles.dusk}
-        pointerEvents="none"
-      />
+      {/* A soft dusk glow at the top: purple fading into the night. */}
+      {dusk && (
+        <LinearGradient
+          colors={['rgba(123,44,191,0.28)', 'rgba(255,72,120,0.08)', 'rgba(9,18,36,0)']}
+          locations={[0, 0.45, 1]}
+          style={styles.dusk}
+          pointerEvents="none"
+        />
+      )}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{title}</Text>
         {/* A label that shows this screen is only a design preview for now. */}
@@ -304,8 +309,8 @@ const styles = StyleSheet.create({
   },
   progressGlow: {
     shadowColor: '#c77dff',
-    shadowOpacity: 0.8,
-    shadowRadius: 8,
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 0 },
   },
   tag: {
