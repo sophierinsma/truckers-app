@@ -126,7 +126,7 @@ export default function GarageScreen() {
         // Save: always visible at the bottom. Bright when there are changes,
         // a check mark right after saving.
         <View style={[styles.saveArea, !hasChanges && !justSaved && styles.saveIdle]}>
-          <GradientButton gradient={gradients.cyan} onPress={save} small>
+          <GradientButton gradient={gradients.cyan} onPress={save} small style={styles.saveButton}>
             <View style={styles.saveContent}>
               <MaterialCommunityIcons
                 name={justSaved ? 'check-bold' : 'content-save-outline'}
@@ -548,7 +548,11 @@ const styles = StyleSheet.create({
   },
   saveArea: {
     alignSelf: 'center',
-    minWidth: 180,
+  },
+  // A fixed size, so the button can never grow bigger than this.
+  saveButton: {
+    width: 200,
+    height: 44,
   },
   // Faded while there is nothing new to save.
   saveIdle: {

@@ -30,7 +30,9 @@ export function Screen({
           <Text style={styles.previewText}>{t('preview')}</Text>
         </View>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        {children}
+      </ScrollView>
       {footer && <View style={styles.footer}>{footer}</View>}
     </View>
   );
@@ -145,7 +147,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textTransform: 'uppercase',
   },
+  // The scrolling part takes all the room that's left above the footer.
+  scroll: {
+    flex: 1,
+  },
+  // The footer is only as tall as what's in it, with the content in the middle.
   footer: {
+    flexGrow: 0,
+    flexShrink: 0,
+    alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
