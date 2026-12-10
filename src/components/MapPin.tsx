@@ -17,8 +17,9 @@ export default function MapPin({ color, label }: Props) {
       <View style={[styles.circle, { backgroundColor: color }]}>
         <Text style={styles.label}>{label}</Text>
       </View>
-      {/* A triangle, made with the CSS border trick: only the top border has a color. */}
-      <View style={[styles.point, { borderTopColor: color }]} />
+      {/* A white triangle, the same color as the border of the circle.
+          Made with the CSS border trick: only the top border has a color. */}
+      <View style={styles.point} />
     </View>
   );
 }
@@ -43,6 +44,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: POINT * 0.7,
     borderRightWidth: POINT * 0.7,
     borderTopWidth: POINT,
+    borderTopColor: colors.text,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
   },
