@@ -155,7 +155,6 @@ const styles = StyleSheet.create({
   footer: {
     flexGrow: 0,
     flexShrink: 0,
-    alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
   },

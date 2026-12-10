@@ -547,11 +547,10 @@ const styles = StyleSheet.create({
     height: 4,
   },
   saveArea: {
-    alignSelf: 'center',
+    alignSelf: 'stretch',
   },
-  // A fixed size, so the button can never grow bigger than this.
+  // The full width, but a fixed height, so the button never grows taller than this.
   saveButton: {
-    width: 200,
     height: 44,
   },
   // Faded while there is nothing new to save.

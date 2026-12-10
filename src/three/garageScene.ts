@@ -58,13 +58,15 @@ export function buildGarage(scene: THREE.Scene) {
     new THREE.MeshBasicMaterial({ color: colors.cyan, side: THREE.DoubleSide }),
   );
   ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.01;
+  // A bit above the floor: if it's too close, the phone can't tell which one is
+  // in front and the ring looks broken up.
+  ring.position.y = 0.05;
   scene.add(ring);
 }
 
 // The camera: in front of the truck, a bit to the side, at about eye height.
 export function garageCamera(aspect: number): THREE.PerspectiveCamera {
-  const camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(42, aspect, 0.5, 60);
   camera.position.set(-10, 3.2, -10);
   camera.lookAt(0, 2.4, 0);
   return camera;
