@@ -13,7 +13,7 @@ import { t } from '../i18n';
 import { distanceKm } from '../route/geo';
 import { findTruckStops } from '../route/truckStops';
 import { Coordinate, Place } from '../route/types';
-import { colors, glow } from '../theme';
+import { colors } from '../theme';
 
 type Props = {
   stops: Place[];
@@ -239,11 +239,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderTopWidth: 2,
-    borderColor: colors.panelEdge,
+    borderColor: colors.border,
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 32,
-    ...glow(colors.panelEdge, 0.5),
   },
   title: {
     fontSize: 20,
@@ -297,9 +296,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  startDot: { backgroundColor: colors.cyan, ...glow(colors.cyan) },
-  stopDot: { backgroundColor: colors.pink, ...glow(colors.pink) },
-  endDot: { backgroundColor: colors.yellow, ...glow(colors.yellow) },
+  startDot: { backgroundColor: colors.cyan },
+  stopDot: { backgroundColor: colors.pink },
+  endDot: { backgroundColor: colors.yellow },
   dotNumber: {
     color: colors.textOnNeon,
     fontWeight: 'bold',
@@ -331,7 +330,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minWidth: 80,
     alignItems: 'center',
-    ...glow(colors.cyan),
   },
   buttonText: {
     color: colors.textOnNeon,
@@ -345,7 +343,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
-    ...glow(colors.yellow),
   },
   secondaryButtonText: {
     color: colors.yellow,

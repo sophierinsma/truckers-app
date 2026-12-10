@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, glow } from '../theme';
+import { colors } from '../theme';
 
 type Props = {
   color: string;
@@ -13,7 +13,7 @@ const POINT = 10; // height of the little point under the circle
 // that shows exactly where the place is.
 export default function MapPin({ color, label }: Props) {
   return (
-    <View style={[styles.wrapper, glow(color)]}>
+    <View style={styles.wrapper}>
       <View style={[styles.circle, { backgroundColor: color }]}>
         <Text style={styles.label}>{label}</Text>
       </View>

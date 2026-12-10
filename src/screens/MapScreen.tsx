@@ -13,7 +13,7 @@ import MapPin from '../components/MapPin';
 import RoutePanel from '../components/RoutePanel';
 import { t } from '../i18n';
 import { Coordinate, Place } from '../route/types';
-import { colors, glow } from '../theme';
+import { colors } from '../theme';
 
 // Where the map starts before we know your location: the Netherlands.
 const START_REGION = {
@@ -209,9 +209,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: colors.panelEdge,
+    borderColor: colors.border,
     alignItems: 'center',
-    ...glow(colors.panelEdge, 0.5),
   },
   bannerTitle: {
     fontSize: 18,
