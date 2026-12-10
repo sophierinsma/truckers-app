@@ -23,8 +23,9 @@ const en = {
   truckStopsNearby: 'Choose your end point',
   searchingTruckStops: 'Looking for truck stops…',
   noTruckStops: 'No truck stops found within 25 km.',
-  truckStopsError: "Couldn't load truck stops. Check your internet connection.",
+  truckStopsError: "Couldn't load truck stops right now. Try again, or type a name or address above.",
   back: 'Back',
+  tryAgain: 'Try again',
   endPointPlaceholder: 'Or type a name or address',
   choose: 'Choose',
 };
@@ -53,8 +54,9 @@ const nl: Translations = {
   truckStopsNearby: 'Kies je eindpunt',
   searchingTruckStops: 'Chauffeurscafés zoeken…',
   noTruckStops: 'Geen chauffeurscafés gevonden binnen 25 km.',
-  truckStopsError: 'Chauffeurscafés laden lukt niet. Controleer je internetverbinding.',
+  truckStopsError: 'Chauffeurscafés laden lukt nu niet. Probeer het opnieuw, of typ hierboven een naam of adres.',
   back: 'Terug',
+  tryAgain: 'Opnieuw proberen',
   endPointPlaceholder: 'Of typ een naam of adres',
   choose: 'Kiezen',
 };
@@ -80,8 +82,9 @@ const de: Translations = {
   truckStopsNearby: 'Wähle dein Ziel',
   searchingTruckStops: 'Autohöfe werden gesucht…',
   noTruckStops: 'Keine Autohöfe im Umkreis von 25 km gefunden.',
-  truckStopsError: 'Autohöfe konnten nicht geladen werden. Prüfe deine Internetverbindung.',
+  truckStopsError: 'Autohöfe konnten gerade nicht geladen werden. Versuch es noch einmal oder gib oben einen Namen oder eine Adresse ein.',
   back: 'Zurück',
+  tryAgain: 'Erneut versuchen',
   endPointPlaceholder: 'Oder Name oder Adresse eingeben',
   choose: 'Wählen',
 };
@@ -107,8 +110,9 @@ const fr: Translations = {
   truckStopsNearby: 'Choisis ton arrivée',
   searchingTruckStops: 'Recherche de relais routiers…',
   noTruckStops: 'Aucun relais routier trouvé à moins de 25 km.',
-  truckStopsError: 'Impossible de charger les relais routiers. Vérifie ta connexion internet.',
+  truckStopsError: 'Impossible de charger les relais routiers pour le moment. Réessaie, ou tape un nom ou une adresse ci-dessus.',
   back: 'Retour',
+  tryAgain: 'Réessayer',
   endPointPlaceholder: 'Ou tape un nom ou une adresse',
   choose: 'Choisir',
 };

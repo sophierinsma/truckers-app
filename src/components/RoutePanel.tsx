@@ -132,13 +132,18 @@ function TruckStopList(props: {
   const latitude = props.searchCenter?.latitude;
   const longitude = props.searchCenter?.longitude;
 
+  // Counts the attempts; changing it starts a new search (used by "Try again").
+  const [attempt, setAttempt] = useState(0);
+
   // Search for truck stops as soon as this list is shown.
   useEffect(() => {
     if (latitude === undefined || longitude === undefined) return;
+    setFailed(false);
+    setPlaces(null);
     findTruckStops({ latitude, longitude })
       .then(setPlaces)
       .catch(() => setFailed(true));
-  }, [latitude, longitude]);
+  }, [latitude, longitude, attempt]);
 
   return (
     <View style={styles.panel}>
@@ -155,7 +160,14 @@ function TruckStopList(props: {
       />
       <View style={styles.spacer} />
 
-      {failed && <Text style={styles.error}>{t('truckStopsError')}</Text>}
+      {failed && (
+        <>
+          <Text style={styles.error}>{t('truckStopsError')}</Text>
+          <Pressable onPress={() => setAttempt(attempt + 1)} hitSlop={8}>
+            <Text style={[styles.link, styles.retry]}>{t('tryAgain')}</Text>
+          </Pressable>
+        </>
+      )}
       {!failed && places === null && (
         <View style={styles.row}>
           <ActivityIndicator color={colors.cyan} />
@@ -308,6 +320,9 @@ const styles = StyleSheet.create({
     color: colors.textOnAccent,
     fontWeight: 'bold',
     fontSize: 13,
+  },
+  retry: {
+    marginTop: 8,
   },
   spacer: {
     height: 8,
