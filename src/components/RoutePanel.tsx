@@ -215,10 +215,12 @@ function GlassBackground({ rounded }: { rounded?: boolean }) {
     >
       <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.panelGlass }]} />
-      {/* The diagonal gradient fades the sunset out towards the bottom left. */}
+      {/* The diagonal gradient fades the sunset out towards the bottom left,
+          and is invisible along every edge, so it never looks cut off. */}
       <LinearGradient
-        colors={sunset}
-        start={{ x: 0.35, y: 0.75 }}
+        colors={sunset.colors}
+        locations={sunset.locations}
+        start={{ x: 0, y: 1 }}
         end={{ x: 1, y: 0 }}
         style={styles.sunset}
       />
@@ -603,8 +605,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     right: 0,
-    width: '70%',
-    height: 140,
+    width: '75%',
+    height: 220,
   },
   // A bigger invisible area around the handle, so it's easy to grab.
   handleArea: {

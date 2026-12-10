@@ -33,8 +33,19 @@ export function glow(color: string) {
   };
 }
 
-// A retro sunset, like the sky behind a highway at dusk. From left to right.
-export const sunset = ['rgba(11,19,37,0)', 'rgba(123,44,191,0.45)', 'rgba(255,72,120,0.5)', 'rgba(255,160,70,0.55)'] as const;
+// A retro sunset, like the sky behind a highway at dusk.
+// The colors run diagonally, from the bottom left (invisible) to the top right corner.
+export const sunset = {
+  colors: [
+    'rgba(11,19,37,0)', // invisible
+    'rgba(11,19,37,0)', // still invisible: so the edges of the glow never show
+    'rgba(123,44,191,0.45)', // purple
+    'rgba(255,72,120,0.5)', // pink
+    'rgba(255,160,70,0.55)', // orange, in the corner
+  ],
+  // Where each color sits along the diagonal, from 0 (start) to 1 (corner).
+  locations: [0, 0.5, 0.7, 0.85, 1],
+} as const;
 
 // Gradients for buttons, from top to bottom.
 export const gradients = {
