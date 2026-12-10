@@ -27,6 +27,16 @@ export const previewPaints = [
   { name: 'Lagoon Teal', color: '#14b8a6', rare: false },
   { name: 'Chrome Silver', color: '#aeb6c2', rare: true },
   { name: 'Gold Rush', color: '#d4a84a', rare: true },
+  // More metallic colors. New colors always go at the end: saved choices point to
+  // a color by its place in this list.
+  { name: 'Ruby Red', color: '#c4102e', rare: true },
+  { name: 'Emerald', color: '#12a05c', rare: true },
+  { name: 'Copper', color: '#c46a3a', rare: true },
+  { name: 'Midnight Blue', color: '#23389a', rare: true },
+  { name: 'Gunmetal', color: '#5a6372', rare: true },
+  { name: 'Rose Gold', color: '#e3a08e', rare: true },
+  { name: 'Lime Flash', color: '#8fd400', rare: true },
+  { name: 'Pearl White', color: '#f2efe6', rare: true },
 ];
 
 export const previewSeason = {
