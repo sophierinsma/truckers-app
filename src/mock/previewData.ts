@@ -20,6 +20,13 @@ export const previewPaints = [
   { name: 'Racing Red', color: '#d6334a', rare: false },
   { name: 'Sunset Orange', color: '#fb8c35', rare: false },
   { name: 'Neon Violet', color: '#9a61fd', rare: true },
+  { name: 'Midnight Black', color: '#1f2430', rare: false },
+  { name: 'Forest Green', color: '#2e8b57', rare: false },
+  { name: 'Sunflower', color: '#f5c518', rare: false },
+  { name: 'Sky Blue', color: '#5ab8ff', rare: false },
+  { name: 'Lagoon Teal', color: '#14b8a6', rare: false },
+  { name: 'Chrome Silver', color: '#aeb6c2', rare: true },
+  { name: 'Gold Rush', color: '#d4a84a', rare: true },
 ];
 
 export const previewSeason = {

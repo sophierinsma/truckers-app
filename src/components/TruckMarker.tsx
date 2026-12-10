@@ -1,19 +1,26 @@
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { previewPaints } from '../mock/previewData';
 import { useSavedGarageChoices } from '../storage/garage';
-import { TRUCK_MARKERS } from '../three/truckMarkers';
 import { colors } from '../theme';
+import TruckPicture from './TruckPicture';
 
 // Your own truck on the map, in the colors you saved in the garage, standing on a
-// glowing cyan ring. It's a picture rendered from the 3D model (see truckMarkers.ts).
+// glowing cyan ring. It's a picture rendered from the 3D model (see TruckPicture).
 // Later this becomes the real 3D model on a 3D map.
 export default function TruckMarker() {
   const { cabPaint, trailerPaint } = useSavedGarageChoices();
-  const picture = TRUCK_MARKERS[cabPaint]?.[trailerPaint] ?? TRUCK_MARKERS[0][1];
+  const cab = previewPaints[cabPaint] ?? previewPaints[0];
+  const trailer = previewPaints[trailerPaint] ?? previewPaints[1];
 
   return (
     <View style={styles.container}>
       <View style={styles.ring} />
-      <Image source={picture} style={styles.truck} />
+      <TruckPicture
+        view="map"
+        cabColor={cab.color}
+        trailerColor={trailer.color}
+        style={styles.truck}
+      />
     </View>
   );
 }

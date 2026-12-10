@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentProps, ReactNode, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../components/GradientButton';
 import Truck3D from '../components/Truck3D';
 import { Glass, Screen, Segmented, Tag } from '../components/ui';
@@ -188,7 +188,13 @@ export default function GarageScreen() {
       {/* ----- Paint ----- */}
       {category === 'paint' && (
         <>
-          <View style={styles.swatches}>
+          {/* Swipe sideways to see all colors. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.swatchScroll}
+            contentContainerStyle={styles.swatches}
+          >
             {previewPaints.map((p, index) => (
               <Swatch
                 key={p.name}
@@ -198,7 +204,7 @@ export default function GarageScreen() {
                 onPress={() => setPaint(index)}
               />
             ))}
-          </View>
+          </ScrollView>
           <View style={styles.nameRow}>
             <Text style={styles.paintName}>{chosen.name}</Text>
             {chosen.rare && <Tag text={t('rare')} color={colors.purple} />}
@@ -225,7 +231,12 @@ export default function GarageScreen() {
           {livery !== 'none' && (
             <>
               <Text style={styles.label}>{t('stripeColor')}</Text>
-              <View style={styles.swatches}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.swatchScroll}
+                contentContainerStyle={styles.swatches}
+              >
                 {previewStripeColors.map((color, index) => (
                   <Swatch
                     key={color}
@@ -234,7 +245,7 @@ export default function GarageScreen() {
                     onPress={() => setStripeColor(index)}
                   />
                 ))}
-              </View>
+              </ScrollView>
             </>
           )}
         </>
@@ -461,13 +472,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textMuted,
   },
+  // The swatches run to the screen edges, so you can see there's more to swipe to.
+  swatchScroll: {
+    marginHorizontal: -16,
+  },
   swatches: {
     flexDirection: 'row',
     gap: 12,
-    paddingHorizontal: 6,
+    paddingHorizontal: 22,
+    paddingVertical: 8, // room for the glow of the chosen swatch
   },
   swatch: {
-    flex: 1,
+    width: 58,
     height: 52,
     borderRadius: 10,
     alignItems: 'center',

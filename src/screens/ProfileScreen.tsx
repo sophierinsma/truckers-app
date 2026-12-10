@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AvatarBackground, {
   AVATAR_BACKGROUNDS,
   AvatarBackgroundKind,
@@ -11,7 +11,8 @@ import { TranslationKey } from '../i18n/translations';
 import { previewDriver } from '../mock/previewData';
 import { useSavedGarageChoices } from '../storage/garage';
 import { saveAvatarBackground, useAvatarBackground } from '../storage/profile';
-import { TRUCK_AVATARS } from '../three/truckAvatars';
+import TruckPicture from '../components/TruckPicture';
+import { previewPaints } from '../mock/previewData';
 import { colors } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -26,12 +27,12 @@ const BACKGROUND_NAMES: Record<AvatarBackgroundKind, TranslationKey> = {
   winter: 'bgWinter',
 };
 
-// Example friends: their truck picture (a number in TRUCK_AVATARS) and background.
-const FRIENDS: [number, AvatarBackgroundKind][] = [
-  [3, 'sunny'],
-  [1, 'clear'],
-  [4, 'winter'],
-  [2, 'autumn'],
+// Example friends: the color of their truck and their background.
+const FRIENDS: [string, AvatarBackgroundKind][] = [
+  ['#fb8c35', 'sunny'],
+  ['#e6e8f0', 'clear'],
+  ['#2e8b57', 'winter'],
+  ['#d6334a', 'autumn'],
 ];
 
 // PREVIEW: your driver profile, with example numbers.
@@ -48,7 +49,12 @@ export default function ProfileScreen() {
             photographed from below, against the sky you chose. */}
         <View style={styles.avatar}>
           <AvatarBackground kind={background} />
-          <Image source={TRUCK_AVATARS[cabPaint] ?? TRUCK_AVATARS[0]} style={styles.avatarImage} />
+          <TruckPicture
+            view="avatar"
+            cabColor={(previewPaints[cabPaint] ?? previewPaints[0]).color}
+            trailerColor="#f2f4f8"
+            style={styles.avatarImage}
+          />
         </View>
         <View style={styles.headerInfo}>
           <Text style={styles.name}>{driver.name}</Text>
@@ -112,10 +118,15 @@ export default function ProfileScreen() {
       <Card>
         <Text style={styles.cardTitle}>{t('friends', { count: driver.friendCount })}</Text>
         <View style={styles.friends}>
-          {FRIENDS.map(([truck, sky]) => (
-            <View key={truck} style={styles.friend}>
+          {FRIENDS.map(([color, sky]) => (
+            <View key={color} style={styles.friend}>
               <AvatarBackground kind={sky} />
-              <Image source={TRUCK_AVATARS[truck]} style={styles.avatarImage} />
+              <TruckPicture
+                view="avatar"
+                cabColor={color}
+                trailerColor="#f2f4f8"
+                style={styles.avatarImage}
+              />
             </View>
           ))}
           <View style={[styles.friend, styles.addFriend]}>
