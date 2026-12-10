@@ -22,5 +22,6 @@ with multiple stops, XP for driving well (never for speed), and a customizable 3
   git config user.email "336831206+sophierinsma@users.noreply.github.com"
   ```
 - End every commit message with the `Co-Authored-By: Claude` line.
+- Do not add a `Claude-Session` link to commits or pull requests.
 - Work on a branch, never directly on `main`. Sophie merges the pull requests herself.
 - The concept document is not part of this repository. Only what we build goes here.
