@@ -13,7 +13,7 @@ import { useSavedGarageChoices } from '../storage/garage';
 import { saveAvatarBackground, useAvatarBackground } from '../storage/profile';
 import TruckPicture from '../components/TruckPicture';
 import { previewPaints } from '../mock/previewData';
-import { colors } from '../theme';
+import { colors, type } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -221,9 +221,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   cardTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '600',
+    ...type.cardTitle,
     marginBottom: 10,
   },
   aboutRow: {

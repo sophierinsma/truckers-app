@@ -16,7 +16,7 @@ import {
 } from '../storage/garage';
 import { TruckLook } from '../three/loadTruck';
 import { Accessory, Livery } from '../three/truckExtras';
-import { colors, gradients } from '../theme';
+import { colors, gradients, type } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -125,24 +125,21 @@ export default function GarageScreen() {
       dusk
       footer={
         // Save: always visible at the bottom. Bright when there are changes,
-        // a check mark right after saving, quiet glass otherwise.
+        // a check mark right after saving, a quiet outline otherwise.
         hasChanges || justSaved ? (
-          <GradientButton gradient={gradients.cyan} onPress={save} small style={styles.saveButton}>
-            <View style={styles.saveContent}>
-              <MaterialCommunityIcons
-                name={justSaved ? 'check-bold' : 'content-save-outline'}
-                size={18}
-                color={colors.textOnAccent}
-              />
-              <Text style={styles.saveText}>{justSaved ? t('saved') : t('save')}</Text>
-            </View>
-          </GradientButton>
+          <GradientButton
+            gradient={gradients.cyan}
+            onPress={save}
+            icon={justSaved ? 'check-bold' : 'content-save-outline'}
+            label={justSaved ? t('saved') : t('save')}
+          />
         ) : (
-          // Nothing new to save: a quiet glass button instead of a bright one.
-          <Glass style={[styles.saveButton, styles.saveIdle]}>
-            <MaterialCommunityIcons name="content-save-outline" size={18} color={colors.textMuted} />
-            <Text style={styles.saveIdleText}>{t('save')}</Text>
-          </Glass>
+          <GradientButton
+            onPress={save}
+            icon="content-save-outline"
+            label={t('save')}
+            outlineColor={colors.textMuted}
+          />
         )
       }
     >
@@ -462,15 +459,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 1.5,
+    ...type.label,
   },
   hint: {
-    fontSize: 14,
-    color: colors.textMuted,
+    ...type.hint,
   },
   // The swatches run to the screen edges, so you can see there's more to swipe to.
   swatchScroll: {
@@ -568,32 +560,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 4,
-  },
-  // The full width, but a fixed height, so the button never grows taller than this.
-  saveButton: {
-    height: 44,
-  },
-  // The quiet look while there is nothing new to save.
-  saveIdle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  saveIdleText: {
-    color: colors.textMuted,
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  saveContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  saveText: {
-    color: colors.textOnAccent,
-    fontSize: 16,
-    fontWeight: 'bold',
   },
   lightDot: {
     width: 26,

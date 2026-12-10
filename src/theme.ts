@@ -54,3 +54,31 @@ export const gradients = {
   amber: ['#ffb850', '#fb8c35'], // end point and premium
   purple: ['#7b5cff', '#c77dff'], // XP bars, from left to right
 } as const;
+
+// Sizes that are the same everywhere in the app.
+export const sizes = {
+  buttonHeight: 48, // buttons and text fields
+  smallButtonHeight: 36,
+  cardRadius: 22,
+  tileRadius: 18,
+};
+
+// Text styles that are the same everywhere in the app.
+export const type = {
+  // The title of a screen or panel: big, bold and italic, like the logo.
+  title: { fontSize: 24, fontWeight: '800', fontStyle: 'italic', color: colors.text },
+  // A small title above a group of things, like "STOPS" or "STRIPE COLOR".
+  label: {
+    fontSize: 13,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
+    color: colors.textMuted,
+  },
+  // The title of a card, like "About" or "Friends".
+  cardTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  body: { fontSize: 16, color: colors.text },
+  hint: { fontSize: 14, color: colors.textMuted },
+  button: { fontSize: 16, fontWeight: '700' },
+  smallButton: { fontSize: 14, fontWeight: '700' },
+} as const;

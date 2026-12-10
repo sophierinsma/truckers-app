@@ -116,12 +116,12 @@ export default function SeasonScreen() {
         </View>
       </Card>
 
-      <GradientButton gradient={gradients.amber} onPress={() => {}}>
-        <View style={styles.upgrade}>
-          <MaterialCommunityIcons name="crown" size={20} color={colors.textOnAccent} />
-          <Text style={styles.upgradeText}>{t('upgradePremium')}</Text>
-        </View>
-      </GradientButton>
+      <GradientButton
+        gradient={gradients.amber}
+        onPress={() => {}}
+        icon="crown"
+        label={t('upgradePremium')}
+      />
     </Screen>
   );
 }
@@ -304,16 +304,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panel,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  upgrade: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 2,
-  },
-  upgradeText: {
-    color: colors.textOnAccent,
-    fontSize: 17,
-    fontWeight: 'bold',
   },
 });

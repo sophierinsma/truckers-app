@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
-import { colors } from '../theme';
+import { colors, gradients } from '../theme';
+import GradientButton from './GradientButton';
 
 type Props = {
   remainingKm: number;
@@ -29,11 +30,11 @@ export default function DriveBar({ remainingKm, remainingMin, arrived, onStop }:
           <Text style={styles.small}>{remainingKm.toFixed(1)} km</Text>
         </View>
       )}
-      <Pressable style={[styles.stop, arrived && styles.done]} onPress={onStop}>
-        <Text style={[styles.stopText, arrived && styles.doneText]}>
-          {arrived ? t('done') : t('stopRoute')}
-        </Text>
-      </Pressable>
+      {arrived ? (
+        <GradientButton gradient={gradients.amber} onPress={onStop} label={t('done')} />
+      ) : (
+        <GradientButton onPress={onStop} label={t('stopRoute')} outlineColor={colors.error} />
+      )}
     </View>
   );
 }
@@ -91,24 +92,5 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     fontStyle: 'italic',
-  },
-  stop: {
-    borderWidth: 2,
-    borderColor: colors.error,
-    borderRadius: 999,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-  },
-  stopText: {
-    color: colors.error,
-    fontSize: 17,
-    fontWeight: 'bold',
-  },
-  done: {
-    borderColor: colors.amber,
-    backgroundColor: colors.amber,
-  },
-  doneText: {
-    color: colors.textOnAccent,
   },
 });

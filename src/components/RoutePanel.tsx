@@ -28,7 +28,7 @@ import { distanceKm } from '../route/geo';
 import { stopNumbers } from '../route/stops';
 import { findTruckStops } from '../route/truckStops';
 import { Coordinate, Place } from '../route/types';
-import { colors, glow, gradients, sunset } from '../theme';
+import { colors, glow, gradients, sizes, sunset, type } from '../theme';
 import GradientButton from './GradientButton';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -176,18 +176,13 @@ function CollapsedPanel(props: { stopCount: number; hasRoute: boolean; onExpand:
           <Text style={styles.hint}>{t('stopsCount', { count: props.stopCount })}</Text>
         )}
       </Pressable>
-      <GradientButton gradient={gradients.cyan} onPress={props.onExpand} small>
-        <View style={styles.smallButtonContent}>
-          <MaterialCommunityIcons
-            name={props.hasRoute ? 'pencil-outline' : 'plus'}
-            size={16}
-            color={colors.textOnAccent}
-          />
-          <Text style={styles.smallButtonText}>
-            {props.hasRoute ? t('editRoute') : t('addStops')}
-          </Text>
-        </View>
-      </GradientButton>
+      <GradientButton
+        gradient={gradients.cyan}
+        onPress={props.onExpand}
+        small
+        icon={props.hasRoute ? 'pencil-outline' : 'plus'}
+        label={props.hasRoute ? t('editRoute') : t('addStops')}
+      />
     </View>
   );
 }
@@ -442,10 +437,12 @@ function RouteOverview(
           buttonText={t('add')}
           onSubmit={props.onAddStop}
         />
-        <Pressable style={styles.addBreak} onPress={props.onOpenBreakSpots}>
-          <MaterialCommunityIcons name="pause-circle-outline" size={22} color={colors.cyan} />
-          <Text style={styles.addBreakText}>{t('addBreak')}</Text>
-        </Pressable>
+        <GradientButton
+          onPress={props.onOpenBreakSpots}
+          icon="pause-circle-outline"
+          label={t('addBreak')}
+          style={styles.addBreak}
+        />
 
         {/* End point */}
         <Text style={styles.label}>{t('endPoint')}</Text>
@@ -464,16 +461,12 @@ function RouteOverview(
             action={{ label: t('change'), onPress: props.onOpenTruckStops }}
           />
         ) : (
-          <GradientButton gradient={gradients.amber} onPress={props.onOpenTruckStops}>
-            <View style={styles.buttonContent}>
-              <MaterialCommunityIcons
-                name="coffee-outline"
-                size={24}
-                color={colors.textOnAccent}
-              />
-              <Text style={styles.bigButtonText}>{t('chooseTruckStop')}</Text>
-            </View>
-          </GradientButton>
+          <GradientButton
+            gradient={gradients.amber}
+            onPress={props.onOpenTruckStops}
+            icon="coffee-outline"
+            label={t('chooseTruckStop')}
+          />
         )}
 
         {/* Start the route, once there is somewhere to go. */}
@@ -500,16 +493,13 @@ function StartButton({ onStart }: { onStart: () => Promise<boolean> }) {
 
   return (
     <View style={styles.startArea}>
-      <GradientButton gradient={gradients.cyan} onPress={start}>
-        <View style={styles.buttonContent}>
-          {busy ? (
-            <ActivityIndicator color={colors.textOnAccent} />
-          ) : (
-            <MaterialCommunityIcons name="navigation-variant" size={24} color={colors.textOnAccent} />
-          )}
-          <Text style={styles.bigButtonText}>{t('startRoute')}</Text>
-        </View>
-      </GradientButton>
+      <GradientButton
+        gradient={gradients.cyan}
+        onPress={start}
+        icon="navigation-variant"
+        busy={busy}
+        label={t('startRoute')}
+      />
       {failed && <Text style={styles.error}>{t('routeError')}</Text>}
     </View>
   );
@@ -647,13 +637,13 @@ function AddressInput(props: {
             onSubmitEditing={submit}
           />
         </View>
-        <GradientButton gradient={gradients.cyan} onPress={submit} style={styles.button}>
-          {searching ? (
-            <ActivityIndicator color={colors.textOnAccent} />
-          ) : (
-            <Text style={styles.buttonText}>{props.buttonText}</Text>
-          )}
-        </GradientButton>
+        <GradientButton
+          gradient={gradients.cyan}
+          onPress={submit}
+          busy={searching}
+          label={props.buttonText}
+          style={styles.button}
+        />
       </View>
       {notFound && <Text style={styles.error}>{t('addressNotFound')}</Text>}
     </>
@@ -730,16 +720,15 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   collapsedTitle: {
+    ...type.title,
     fontSize: 20,
-    fontWeight: '800',
-    fontStyle: 'italic',
-    color: colors.text,
   },
   titleBarSmall: {
     width: 4,
     height: 22,
     borderRadius: 2,
     backgroundColor: colors.cyan,
+    transform: [{ skewX: '-16deg' }],
   },
   titleRow: {
     flexDirection: 'row',
@@ -752,25 +741,18 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 3,
     backgroundColor: colors.cyan,
+    transform: [{ skewX: '-16deg' }],
   },
   title: {
-    fontSize: 28,
-    fontWeight: '800',
-    fontStyle: 'italic',
-    color: colors.text,
+    ...type.title,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 2,
+    ...type.label,
     marginTop: 16,
     marginBottom: 8,
   },
   hint: {
-    fontSize: 15,
-    color: colors.textMuted,
+    ...type.hint,
     marginBottom: 4,
   },
   error: {
@@ -843,20 +825,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panel,
   },
   addBreak: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: colors.cyan,
-    borderRadius: 999,
-    paddingVertical: 12,
     marginTop: 10,
-  },
-  addBreakText: {
-    color: colors.cyan,
-    fontSize: 16,
-    fontWeight: '600',
   },
   roundIcon: {
     width: 36,
@@ -889,35 +858,9 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     color: colors.text,
-    paddingVertical: 14,
+    height: sizes.buttonHeight,
   },
   button: {
     minWidth: 96,
-  },
-  buttonText: {
-    color: colors.textOnAccent,
-    fontSize: 17,
-    fontWeight: 'bold',
-  },
-  buttonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 4,
-  },
-  smallButtonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  smallButtonText: {
-    color: colors.textOnAccent,
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-  bigButtonText: {
-    color: colors.textOnAccent,
-    fontSize: 18,
-    fontWeight: 'bold',
   },
 });

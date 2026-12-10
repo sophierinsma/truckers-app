@@ -6,7 +6,7 @@ import { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
-import { colors, glow, gradients, sunset } from '../theme';
+import { colors, glow, gradients, sunset, type } from '../theme';
 
 // A full screen with a title at the top and scrollable content below.
 // `footer` stays fixed at the bottom of the screen, below the scrolling part
@@ -17,21 +17,27 @@ export function Screen({
   children,
   footer,
   dusk,
+  headerRight,
 }: {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
   dusk?: boolean;
+  // Something small on the right of the title, like a settings button.
+  headerRight?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
+        {/* The slanted cyan bar and italic title, like the Trucky logo. */}
+        <View style={styles.headerBar} />
         <Text style={styles.headerTitle}>{title}</Text>
         {/* A label that shows this screen is only a design preview for now. */}
         <View style={styles.previewBadge}>
           <Text style={styles.previewText}>{t('preview')}</Text>
         </View>
+        {headerRight && <View style={styles.headerRight}>{headerRight}</View>}
       </View>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {children}
@@ -198,10 +204,20 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 10,
   },
+  headerBar: {
+    width: 5,
+    height: 24,
+    borderRadius: 3,
+    backgroundColor: colors.cyan,
+    transform: [{ skewX: '-16deg' }],
+  },
   headerTitle: {
-    color: colors.text,
+    ...type.title,
     fontSize: 22,
-    fontWeight: '700',
+  },
+  headerRight: {
+    position: 'absolute',
+    right: 16,
   },
   previewBadge: {
     borderWidth: 1,
@@ -270,13 +286,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   segmentActive: {
+    height: 40,
     borderRadius: 999,
-    paddingVertical: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   segmentInactive: {
-    paddingVertical: 10,
+    height: 40,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   segmentText: {
     color: colors.textMuted,
