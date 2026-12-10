@@ -9,7 +9,7 @@ type Props = {
 const SIZE = 34;
 const POINT = 10; // height of the little point under the circle
 
-// A neon pin for the map: a circle with a number or icon, and a point underneath
+// A pin for the map: a circle with a number or icon, and a point underneath
 // that shows exactly where the place is.
 export default function MapPin({ color, label }: Props) {
   return (
@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
     borderRightColor: 'transparent',
   },
   label: {
-    color: colors.textOnNeon,
+    color: colors.textOnAccent,
     fontWeight: 'bold',
     fontSize: 15,
   },

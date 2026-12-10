@@ -1,23 +1,22 @@
-// The look of the app: a dark, neon retro theme.
+// The look of the app: dark navy with neon accents, based on Sophie's design concept.
 // Change a color here and it changes everywhere in the app.
 
 export const colors = {
-  // Backgrounds: neutral dark grays that match Apple's dark map
-  background: '#121214',
-  panel: '#1c1c1f', // panels and cards
-  input: '#2a2a2e', // text fields
+  // Backgrounds
+  background: '#0c1020', // darkest navy, behind everything
+  panel: '#1b2138', // panels and cards
+  input: '#252b45', // text fields
 
-  // Neon accents
-  pink: '#ff2a6d', // stops
-  cyan: '#05d9e8', // start, buttons and links
-  yellow: '#f9c80e', // end point (truck stop)
-  purple: '#9d4edd', // extra accent
+  // Accents
+  cyan: '#33e3fc', // main color: start, buttons, links, active tabs
+  purple: '#9a61fd', // stops (and later: XP and levels)
+  amber: '#f5b54a', // end point (truck stop), and later: premium
 
   // Text
-  text: '#f5f3ff',
-  textMuted: '#9a9aa5',
-  textOnNeon: '#121214', // dark text on a neon background
+  text: '#ffffff',
+  textMuted: '#a0a6bb',
+  textOnAccent: '#0c1020', // dark text on a cyan, purple or amber background
   error: '#ff6b8b',
 
-  border: '#3a3a40',
+  border: '#2c3350',
 };

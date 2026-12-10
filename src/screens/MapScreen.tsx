@@ -139,16 +139,16 @@ export default function MapScreen() {
             lineDashPattern={[10, 8]}
           />
         )}
-        {/* Each stop gets a pink pin with its number, like in the route panel. */}
+        {/* Each stop gets a purple pin with its number, like in the route panel. */}
         {stops.map((stop, index) => (
           <Marker key={stop.id} coordinate={stop} title={stop.name} anchor={{ x: 0.5, y: 1 }}>
-            <MapPin color={colors.pink} label={`${index + 1}`} />
+            <MapPin color={colors.purple} label={`${index + 1}`} />
           </Marker>
         ))}
-        {/* The end point gets a yellow pin with a coffee cup. */}
+        {/* The end point gets an amber pin with a coffee cup. */}
         {destination && (
           <Marker coordinate={destination} title={destination.name} anchor={{ x: 0.5, y: 1 }}>
-            <MapPin color={colors.yellow} label="☕" />
+            <MapPin color={colors.amber} label="☕" />
           </Marker>
         )}
       </MapView>

@@ -220,7 +220,7 @@ function AddressInput(props: {
         />
         <Pressable style={styles.button} onPress={submit}>
           {searching ? (
-            <ActivityIndicator color={colors.textOnNeon} />
+            <ActivityIndicator color={colors.textOnAccent} />
           ) : (
             <Text style={styles.buttonText}>{props.buttonText}</Text>
           )}
@@ -236,8 +236,8 @@ const styles = StyleSheet.create({
     // The panel may use at most a bit more than half of the screen.
     maxHeight: Dimensions.get('window').height * 0.55,
     backgroundColor: colors.panel,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderTopWidth: 2,
     borderColor: colors.border,
     paddingHorizontal: 20,
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.textMuted,
   },
-  // Neon circles in front of each point of the route.
+  // Colored circles in front of each point of the route.
   dot: {
     width: 24,
     height: 24,
@@ -297,10 +297,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   startDot: { backgroundColor: colors.cyan },
-  stopDot: { backgroundColor: colors.pink },
-  endDot: { backgroundColor: colors.yellow },
+  stopDot: { backgroundColor: colors.purple },
+  endDot: { backgroundColor: colors.amber },
   dotNumber: {
-    color: colors.textOnNeon,
+    color: colors.textOnAccent,
     fontWeight: 'bold',
     fontSize: 13,
   },
@@ -319,33 +319,33 @@ const styles = StyleSheet.create({
     backgroundColor: colors.input,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 24,
     paddingHorizontal: 12,
     paddingVertical: 12,
   },
   button: {
     backgroundColor: colors.cyan,
-    borderRadius: 12,
+    borderRadius: 24,
     paddingHorizontal: 16,
     justifyContent: 'center',
     minWidth: 80,
     alignItems: 'center',
   },
   buttonText: {
-    color: colors.textOnNeon,
+    color: colors.textOnAccent,
     fontSize: 16,
     fontWeight: 'bold',
   },
   secondaryButton: {
     borderWidth: 2,
-    borderColor: colors.yellow,
-    borderRadius: 12,
+    borderColor: colors.amber,
+    borderRadius: 24,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
   },
   secondaryButtonText: {
-    color: colors.yellow,
+    color: colors.amber,
     fontSize: 16,
     fontWeight: 'bold',
   },
