@@ -67,6 +67,8 @@ export default function Truck3D({ look }: Props) {
 
     // Load the truck and put it on a turntable that slowly turns.
     const turntable = new THREE.Group();
+    // A little towards the front of the platform (the camera is on the -z side).
+    turntable.position.z = -1.2;
     scene.add(turntable);
     turntable.add(truckShadow());
     try {
