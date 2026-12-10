@@ -70,7 +70,7 @@ const CARD_SLIDE = 140;
 // far enough down it folds into a small floating card. Swipe the card up to unfold it.
 export default function RoutePanel(props: Props) {
   // Folded down: only a small floating card that says "Plan route".
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   // How far the panel and the card are moved down from their normal place.
   const panelY = useRef(new Animated.Value(0)).current;

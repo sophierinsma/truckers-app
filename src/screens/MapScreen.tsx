@@ -44,9 +44,12 @@ const TICK_MS = 200;
 type Props = {
   // Tells the app when driving starts or stops (the tab bar hides while driving).
   onDrivingChange: (driving: boolean) => void;
+  // Called once the map knows where you are (or that it may not know), so the
+  // loading screen can go away.
+  onReady?: () => void;
 };
 
-export default function MapScreen({ onDrivingChange }: Props) {
+export default function MapScreen({ onDrivingChange, onReady }: Props) {
   const [status, setStatus] = useState<Status>('loading');
   const [myLocation, setMyLocation] = useState<Coordinate | null>(null);
   const [stops, setStops] = useState<Place[]>([]);
@@ -101,7 +104,9 @@ export default function MapScreen({ onDrivingChange }: Props) {
       setStatus('ready');
     }
 
-    findLocation().catch(() => setStatus('denied'));
+    findLocation()
+      .catch(() => setStatus('denied'))
+      .finally(() => onReady?.());
   }, []);
 
   // How tall the route panel is, so the map can keep the route out from under it.
