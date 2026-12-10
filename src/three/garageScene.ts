@@ -9,10 +9,14 @@ import { colors } from '../theme';
 const ROOM_SIZE = 40;
 const ROOM_HEIGHT = 8;
 
-export function buildGarage(scene: THREE.Scene) {
-  scene.background = new THREE.Color(colors.background);
-  // Fog makes things far away fade into the background color, which gives depth.
-  scene.fog = new THREE.Fog(colors.background, 18, 40);
+// With `photo`, there's a photo behind the 3D view: then we leave out the background,
+// the walls and the floor, and only draw the lights, the ring and the truck.
+export function buildGarage(scene: THREE.Scene, { photo = false } = {}) {
+  if (!photo) {
+    scene.background = new THREE.Color(colors.background);
+    // Fog makes things far away fade into the background color, which gives depth.
+    scene.fog = new THREE.Fog(colors.background, 18, 40);
+  }
 
   // Light: soft from all sides, warm from the front, cyan from behind for a neon edge.
   scene.add(new THREE.HemisphereLight(0xdde6ff, 0x1a2238, 1.6));
@@ -23,35 +27,50 @@ export function buildGarage(scene: THREE.Scene) {
   rim.position.set(6, 5, 7);
   scene.add(rim);
 
-  // The floor: dark and a little shiny.
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(ROOM_SIZE, ROOM_SIZE),
-    new THREE.MeshStandardMaterial({ color: 0x10182b, roughness: 0.6, metalness: 0.1 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  scene.add(floor);
+  if (!photo) {
+    // The floor: dark and a little shiny.
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROOM_SIZE, ROOM_SIZE),
+      new THREE.MeshStandardMaterial({ color: 0x10182b, roughness: 0.6, metalness: 0.1 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
 
-  // Walls and ceiling: a big box seen from the inside.
-  const room = new THREE.Mesh(
-    new THREE.BoxGeometry(ROOM_SIZE, ROOM_HEIGHT, ROOM_SIZE),
-    new THREE.MeshStandardMaterial({ color: 0x0f1628, roughness: 0.9, side: THREE.BackSide }),
-  );
-  // Half a meter lower than the floor: if the bottom of the box were exactly at the
-  // floor, the phone couldn't tell which is in front and you'd see dark blocks.
-  room.position.y = ROOM_HEIGHT / 2 - 0.5;
-  scene.add(room);
+    // Walls and ceiling: a big box seen from the inside.
+    const room = new THREE.Mesh(
+      new THREE.BoxGeometry(ROOM_SIZE, ROOM_HEIGHT, ROOM_SIZE),
+      new THREE.MeshStandardMaterial({ color: 0x0f1628, roughness: 0.9, side: THREE.BackSide }),
+    );
+    // Half a meter lower than the floor: if the bottom of the box were exactly at the
+    // floor, the phone couldn't tell which is in front and you'd see dark blocks.
+    room.position.y = ROOM_HEIGHT / 2 - 0.5;
+    scene.add(room);
 
-  // Neon strips low on the walls, in the app's cyan.
-  const neon = new THREE.MeshBasicMaterial({ color: colors.cyan });
-  const half = ROOM_SIZE / 2 - 0.05;
-  for (const [x, z, rotation] of [
-    [0, half, 0],
-    [half, 0, Math.PI / 2],
-  ] as const) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(ROOM_SIZE, 0.08, 0.05), neon);
-    strip.position.set(x, 1.2, z);
-    strip.rotation.y = rotation;
-    scene.add(strip);
+    // Neon strips low on the walls, in the app's cyan.
+    const neon = new THREE.MeshBasicMaterial({ color: colors.cyan });
+    const half = ROOM_SIZE / 2 - 0.05;
+    for (const [x, z, rotation] of [
+      [0, half, 0],
+      [half, 0, Math.PI / 2],
+    ] as const) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(ROOM_SIZE, 0.08, 0.05), neon);
+      strip.position.set(x, 1.2, z);
+      strip.rotation.y = rotation;
+      scene.add(strip);
+    }
+  }
+
+  // With a photo there's no 3D floor, so add a soft shadow under the truck,
+  // otherwise it looks like it's floating.
+  if (photo) {
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 48),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(1.8, 4.6, 1); // stretched along the truck's length
+    shadow.position.set(0, 0.02, 0.7);
+    scene.add(shadow);
   }
 
   // A glowing cyan ring on the floor around the truck.

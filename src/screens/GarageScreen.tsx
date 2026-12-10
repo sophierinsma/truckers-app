@@ -20,6 +20,11 @@ import { colors, gradients } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
+// TEST: a photo of a garage behind the truck, to see how that looks.
+// Set this to undefined to go back to the 3D garage room.
+// Note: this photo is not our own, so it must not end up in the real app.
+const TEST_GARAGE_PHOTO = require('../../assets/garage-test.jpg');
+
 type Category = 'paint' | 'livery' | 'accessories' | 'lights' | 'wheels';
 
 // The categories of parts you can change, with their icons.
@@ -149,7 +154,7 @@ export default function GarageScreen() {
       {/* The 3D garage fills the whole width and fades into the background at the
           top and bottom, like in the design. The truck/trailer switch floats on top. */}
       <View style={styles.showroom}>
-        <Truck3D look={look} />
+        <Truck3D look={look} backgroundPhoto={TEST_GARAGE_PHOTO} />
         <LinearGradient
           colors={[colors.background, 'rgba(9,18,36,0)']}
           style={styles.fadeTop}
