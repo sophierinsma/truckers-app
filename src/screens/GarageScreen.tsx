@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ComponentProps, ReactNode, useEffect, useMemo, useState } from 'react';
+import { ComponentProps, Fragment, ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../components/GradientButton';
 import Truck3D from '../components/Truck3D';
@@ -192,23 +192,30 @@ export default function GarageScreen() {
       {/* ----- Paint ----- */}
       {category === 'paint' && (
         <>
-          {/* Swipe sideways to see all colors. */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.swatchScroll}
-            contentContainerStyle={styles.swatches}
-          >
-            {previewPaints.map((p, index) => (
-              <Swatch
-                key={p.name}
-                color={p.color}
-                metallic={p.rare}
-                active={index === paint}
-                onPress={() => setPaint(index)}
-              />
-            ))}
-          </ScrollView>
+          {/* Two rows: normal paint and shiny metallic paint. Swipe sideways to see all colors. */}
+          {([false, true] as const).map((metallic) => (
+            <Fragment key={String(metallic)}>
+              <Text style={styles.label}>{t(metallic ? 'metallic' : 'paintNormal')}</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.swatchScroll}
+                contentContainerStyle={styles.swatches}
+              >
+                {previewPaints.map((p, index) =>
+                  p.rare === metallic ? (
+                    <Swatch
+                      key={p.name}
+                      color={p.color}
+                      metallic={p.rare}
+                      active={index === paint}
+                      onPress={() => setPaint(index)}
+                    />
+                  ) : null,
+                )}
+              </ScrollView>
+            </Fragment>
+          ))}
           <View style={styles.nameRow}>
             <Text style={styles.paintName}>{chosen.name}</Text>
             {chosen.rare && <Tag text={t('rare')} color={colors.purple} />}
