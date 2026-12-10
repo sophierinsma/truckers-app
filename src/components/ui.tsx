@@ -6,7 +6,7 @@ import { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
-import { colors, gradients } from '../theme';
+import { colors, glow, gradients, sunset } from '../theme';
 
 // A full screen with a title at the top and scrollable content below.
 // `footer` stays fixed at the bottom of the screen, below the scrolling part
@@ -23,6 +23,13 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {/* A soft dusk glow at the top of every screen: purple fading into the night. */}
+      <LinearGradient
+        colors={['rgba(123,44,191,0.28)', 'rgba(255,72,120,0.08)', 'rgba(9,18,36,0)']}
+        locations={[0, 0.45, 1]}
+        style={styles.dusk}
+        pointerEvents="none"
+      />
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{title}</Text>
         {/* A label that shows this screen is only a design preview for now. */}
@@ -39,8 +46,59 @@ export function Screen({
 }
 
 // A dark rounded card.
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+// A card made of frosted glass. With `sunset`, it gets the retro sunset glow
+// in its top right corner, like the route panel on the map.
+export function Card({
+  children,
+  style,
+  sunset: withSunset,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  sunset?: boolean;
+}) {
+  return (
+    <Glass style={[styles.card, style]} radius={22}>
+      {withSunset && <SunsetCorner />}
+      {children}
+    </Glass>
+  );
+}
+
+// The retro sunset glow for the top right corner of a card or panel.
+// A square, so the diagonal fades out exactly at its edges and never looks cut off.
+export function SunsetCorner({ size = 180 }: { size?: number }) {
+  return (
+    <View style={[styles.sunsetCorner, { width: size, height: size }]} pointerEvents="none">
+      <LinearGradient
+        colors={sunset.colors}
+        locations={sunset.locations}
+        start={{ x: 0, y: 1 }}
+        end={{ x: 1, y: 0 }}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+  );
+}
+
+// A round icon with a neon glow, e.g. for avatars and level badges.
+export function GlowRing(props: { color: string; size: number; children: ReactNode }) {
+  return (
+    <View
+      style={[
+        styles.glowRing,
+        {
+          width: props.size,
+          height: props.size,
+          borderRadius: props.size / 2,
+          borderColor: props.color,
+        },
+        glow(props.color),
+      ]}
+    >
+      {props.children}
+    </View>
+  );
 }
 
 // A piece of frosted glass: what's behind it shows through, blurred,
@@ -96,14 +154,19 @@ export function Segmented(props: {
 
 // A progress bar with a purple gradient, for XP. `progress` goes from 0 to 1.
 export function ProgressBar({ progress }: { progress: number }) {
+  const width = `${Math.round(progress * 100)}%` as const;
   return (
     <View style={styles.progressTrack}>
-      <LinearGradient
-        colors={gradients.purple}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]}
-      />
+      {/* The glow sits on its own layer: a shadow can't shine outside a box that clips. */}
+      <View style={[styles.progressGlowLayer, styles.progressGlow, { width }]} />
+      <View style={styles.progressClip}>
+        <LinearGradient
+          colors={gradients.purple}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.progressFill, { width }]}
+        />
+      </View>
     </View>
   );
 }
@@ -164,11 +227,27 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   card: {
-    backgroundColor: colors.panel,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
     padding: 16,
+  },
+  dusk: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 260,
+  },
+  sunsetCorner: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    borderTopRightRadius: 22,
+    overflow: 'hidden',
+  },
+  glowRing: {
+    borderWidth: 2,
+    backgroundColor: colors.input,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   glass: {
     borderWidth: 1,
@@ -205,11 +284,29 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     backgroundColor: colors.input,
+  },
+  progressClip: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 5,
     overflow: 'hidden',
+  },
+  progressGlowLayer: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 5,
+    backgroundColor: '#9a61fd',
   },
   progressFill: {
     height: '100%',
     borderRadius: 5,
+  },
+  progressGlow: {
+    shadowColor: '#c77dff',
+    shadowOpacity: 0.8,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
   },
   tag: {
     alignSelf: 'flex-start',

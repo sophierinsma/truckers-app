@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentProps, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Card, Screen } from '../components/ui';
+import { Card, Glass, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { TranslationKey } from '../i18n/translations';
-import { colors } from '../theme';
+import { colors, glow } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -24,30 +25,44 @@ export default function CabinScreen() {
 
   return (
     <Screen title={t('myCabin')}>
-      {/* Where the 3D cabin will be. For now a warm, dark card. */}
+      {/* The view from your cabin: a retro sunset over the highway, through the
+          windshield. Later the real 3D cabin goes here. */}
       <Card style={styles.cabinView}>
-        <View style={styles.window} />
-        <MaterialCommunityIcons name="bed-outline" size={90} color={colors.amber} />
-        <View style={styles.hint}>
-          <Text style={styles.hintText}>{t('tapToCustomise')}</Text>
+        <LinearGradient
+          colors={['#1a0b3d', '#5b2a86', '#ff4878', '#ffa046']}
+          locations={[0, 0.45, 0.78, 1]}
+          style={styles.sky}
+        />
+        {/* The sun, half below the horizon. */}
+        <View style={styles.sun} />
+        {/* The dark land below the horizon, with the road in the middle. */}
+        <View style={styles.land}>
+          <View style={styles.road} />
         </View>
+        {/* The dashboard at the bottom, with your bed glowing warm. */}
+        <LinearGradient colors={['rgba(9,18,36,0)', colors.background]} style={styles.dashboard}>
+          <View style={styles.bedGlow}>
+            <MaterialCommunityIcons name="bed-outline" size={56} color={colors.amber} />
+          </View>
+        </LinearGradient>
+        <Glass style={styles.hint}>
+          <Text style={styles.hintText}>{t('tapToCustomise')}</Text>
+        </Glass>
       </Card>
 
       <View style={styles.grid}>
         {ITEMS.map(([icon, label], index) => {
           const active = index === selected;
           return (
-            <Pressable
-              key={label}
-              style={[styles.item, active && styles.itemActive]}
-              onPress={() => setSelected(index)}
-            >
-              <MaterialCommunityIcons
-                name={icon}
-                size={30}
-                color={active ? colors.amber : colors.textMuted}
-              />
-              <Text style={[styles.itemText, active && { color: colors.text }]}>{t(label)}</Text>
+            <Pressable key={label} style={styles.itemWrap} onPress={() => setSelected(index)}>
+              <Glass style={[styles.item, active && styles.itemActive]} radius={18}>
+                <MaterialCommunityIcons
+                  name={icon}
+                  size={30}
+                  color={active ? colors.amber : colors.textMuted}
+                />
+                <Text style={[styles.itemText, active && { color: colors.text }]}>{t(label)}</Text>
+              </Glass>
             </Pressable>
           );
         })}
@@ -59,51 +74,86 @@ export default function CabinScreen() {
 const styles = StyleSheet.create({
   cabinView: {
     height: 320,
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 0,
     overflow: 'hidden',
   },
-  // A sunset-colored "window" at the top of the cabin.
-  window: {
+  sky: {
     position: 'absolute',
-    top: 20,
-    left: 20,
-    right: 20,
-    height: 90,
-    borderRadius: 14,
-    backgroundColor: colors.purple,
-    opacity: 0.35,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '62%',
+  },
+  sun: {
+    position: 'absolute',
+    top: '50%',
+    alignSelf: 'center',
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: '#ffcf6b',
+    ...glow('#ff9a4a'),
+  },
+  land: {
+    position: 'absolute',
+    top: '62%',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#120a24',
+    alignItems: 'center',
+  },
+  // A road that gets wider towards you (a triangle made with borders).
+  road: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 90,
+    borderRightWidth: 90,
+    borderBottomWidth: 120,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderBottomColor: '#2a1d45',
+  },
+  dashboard: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 130,
+    alignItems: 'flex-start',
+    justifyContent: 'flex-end',
+    padding: 18,
+  },
+  bedGlow: {
+    ...glow(colors.amber),
   },
   hint: {
     position: 'absolute',
     bottom: 16,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    paddingHorizontal: 16,
+    right: 16,
+    paddingHorizontal: 14,
     paddingVertical: 8,
   },
   hintText: {
     color: colors.text,
-    fontSize: 14,
+    fontSize: 13,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
   },
-  item: {
+  itemWrap: {
     width: '31%',
+  },
+  item: {
     alignItems: 'center',
     paddingVertical: 16,
-    backgroundColor: colors.panel,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
   },
   itemActive: {
     borderColor: colors.amber,
+    borderWidth: 2,
+    ...glow(colors.amber),
   },
   itemText: {
     color: colors.textMuted,

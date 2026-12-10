@@ -3,10 +3,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../components/GradientButton';
-import { Card, ProgressBar, Screen, Segmented } from '../components/ui';
+import { Card, Glass, ProgressBar, Screen, Segmented } from '../components/ui';
 import { t } from '../i18n';
 import { previewDriver, previewRewards, previewSeason } from '../mock/previewData';
-import { colors, gradients } from '../theme';
+import { colors, glow, gradients } from '../theme';
 
 // PREVIEW: the monthly battle pass. Nothing can be unlocked or bought yet.
 export default function SeasonScreen() {
@@ -15,21 +15,36 @@ export default function SeasonScreen() {
 
   return (
     <Screen title={t('tabSeason')}>
-      {/* Season banner */}
-      <LinearGradient colors={['#3b2a7a', '#1b2138']} style={styles.banner}>
-        <View style={styles.daysLeft}>
+      {/* Season banner: a retro sunset with a neon grid on the ground (synthwave style). */}
+      <View style={styles.banner}>
+        <LinearGradient
+          colors={['#1a0b3d', '#5b2a86', '#ff4878', '#ffa046']}
+          locations={[0, 0.4, 0.8, 1]}
+          style={styles.bannerSky}
+        />
+        <View style={styles.bannerSun} />
+        <View style={styles.bannerGround}>
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i} style={[styles.gridLine, { top: 6 + i * i * 6 }]} />
+          ))}
+        </View>
+        <LinearGradient
+          colors={['rgba(9,18,36,0)', 'rgba(9,18,36,0.85)']}
+          style={StyleSheet.absoluteFill}
+        />
+        <Glass style={styles.daysLeft}>
           <MaterialCommunityIcons name="clock-outline" size={14} color={colors.text} />
           <Text style={styles.daysLeftText}>{t('daysLeft', { days: previewSeason.daysLeft })}</Text>
-        </View>
+        </Glass>
         <Text style={styles.seasonNumber}>{t('season', { number: previewSeason.number })}</Text>
         <Text style={styles.seasonTheme}>{previewSeason.theme}</Text>
-      </LinearGradient>
+      </View>
 
       <Segmented options={[t('battlePass'), t('challenges')]} selected={tab} onSelect={setTab} />
 
       {/* Your level and XP */}
       <View style={styles.levelRow}>
-        <View style={styles.levelBadge}>
+        <View style={[styles.levelBadge, glow(colors.amber)]}>
           <Text style={styles.levelSmall}>{t('levelShort')}</Text>
           <Text style={styles.levelBig}>{driver.level}</Text>
         </View>
@@ -42,7 +57,7 @@ export default function SeasonScreen() {
       </View>
 
       {/* The reward track: a column per level, free reward on top, premium below. */}
-      <Card>
+      <Card sunset>
         <View style={styles.track}>
           <View style={styles.trackLabels}>
             <Text style={styles.trackLabel}>{t('freeTrack')}</Text>
@@ -52,7 +67,9 @@ export default function SeasonScreen() {
             const current = reward.level === driver.level;
             return (
               <View key={reward.level} style={styles.column}>
-                <View style={[styles.levelDot, current && styles.levelDotCurrent]}>
+                <View
+                  style={[styles.levelDot, current && styles.levelDotCurrent, current && glow(colors.amber)]}
+                >
                   <Text style={[styles.levelDotText, current && { color: colors.textOnAccent }]}>
                     {reward.level}
                   </Text>
@@ -78,10 +95,12 @@ export default function SeasonScreen() {
 // One reward in the track: a check if you have it, a lock if you don't.
 function RewardTile(props: { name: string; unlocked: boolean; premium?: boolean; current: boolean }) {
   return (
-    <View
+    <Glass
+      radius={12}
       style={[
         styles.tile,
-        props.current && { borderColor: props.premium ? colors.amber : colors.cyan },
+        props.current && { borderColor: props.premium ? colors.amber : colors.cyan, borderWidth: 2 },
+        props.current && glow(props.premium ? colors.amber : colors.cyan),
       ]}
     >
       <MaterialCommunityIcons
@@ -92,16 +111,52 @@ function RewardTile(props: { name: string; unlocked: boolean; premium?: boolean;
       <Text style={styles.tileText} numberOfLines={2}>
         {props.name}
       </Text>
-    </View>
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
   banner: {
-    borderRadius: 20,
+    borderRadius: 22,
+    overflow: 'hidden',
     padding: 20,
-    minHeight: 140,
+    minHeight: 170,
     justifyContent: 'flex-end',
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+  },
+  bannerSky: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '65%',
+  },
+  bannerSun: {
+    position: 'absolute',
+    top: '30%',
+    right: 40,
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: '#ffcf6b',
+    ...glow('#ff9a4a'),
+  },
+  bannerGround: {
+    position: 'absolute',
+    top: '65%',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#140a2a',
+  },
+  // Horizontal neon lines on the ground, further apart closer to you.
+  gridLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(255,72,120,0.6)',
   },
   daysLeft: {
     position: 'absolute',
@@ -110,10 +165,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    borderRadius: 12,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
   daysLeftText: {
     color: colors.text,
@@ -121,9 +174,12 @@ const styles = StyleSheet.create({
   },
   seasonNumber: {
     color: colors.text,
-    fontSize: 34,
+    fontSize: 36,
     fontWeight: '800',
     fontStyle: 'italic',
+    textShadowColor: '#ff4878',
+    textShadowRadius: 12,
+    textShadowOffset: { width: 0, height: 0 },
   },
   seasonTheme: {
     color: colors.text,
@@ -141,6 +197,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 3,
     borderColor: colors.amber,
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -204,10 +261,6 @@ const styles = StyleSheet.create({
   tile: {
     width: '100%',
     height: 80,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.input,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 6,
