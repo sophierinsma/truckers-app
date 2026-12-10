@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Truck3D from '../components/Truck3D';
 import { Card, Screen, Segmented, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { TranslationKey } from '../i18n/translations';
@@ -22,21 +23,23 @@ const CATEGORIES: [IconName, TranslationKey][] = [
 export default function GarageScreen() {
   const [part, setPart] = useState(0); // 0 = truck, 1 = trailer
   const [category, setCategory] = useState(0);
-  const [paint, setPaint] = useState(0);
+  // The chosen paint for the cab and for the trailer (a number in the list of paints).
+  const [cabPaint, setCabPaint] = useState(0);
+  const [trailerPaint, setTrailerPaint] = useState(1);
+  const paint = part === 0 ? cabPaint : trailerPaint;
+  const setPaint = part === 0 ? setCabPaint : setTrailerPaint;
   const chosen = previewPaints[paint];
 
   return (
     <Screen title={t('tabGarage')}>
       <Segmented options={[t('truck'), t('trailer')]} selected={part} onSelect={setPart} />
 
-      {/* Where your 3D truck will stand. For now a big icon in your chosen color. */}
+      {/* Your truck in 3D, in the colors you picked. */}
       <Card style={styles.showroom}>
-        <MaterialCommunityIcons
-          name={part === 0 ? 'truck' : 'truck-trailer'}
-          size={140}
-          color={chosen.color}
+        <Truck3D
+          cabColor={previewPaints[cabPaint].color}
+          trailerColor={previewPaints[trailerPaint].color}
         />
-        <View style={styles.floorLight} />
       </Card>
 
       {/* Categories: paint, livery, accessories, lights, wheels */}
@@ -83,18 +86,9 @@ export default function GarageScreen() {
 
 const styles = StyleSheet.create({
   showroom: {
-    height: 240,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  floorLight: {
-    position: 'absolute',
-    bottom: 30,
-    width: 200,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.cyan,
-    opacity: 0.4,
+    height: 280,
+    padding: 0,
+    overflow: 'hidden',
   },
   categories: {
     flexDirection: 'row',
