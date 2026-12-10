@@ -2,27 +2,47 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { AvatarBackgroundKind } from '../components/AvatarBackground';
 
-// Your profile settings, saved on the phone (later also on the server).
-const KEY = 'profile-background';
+// Your profile, saved on the phone (later also on the server, so friends see it).
+export type Profile = {
+  name: string;
+  bio: string;
+  background: AvatarBackgroundKind; // the sky behind your profile picture
+};
 
-const listeners = new Set<(kind: AvatarBackgroundKind) => void>();
+export const defaultProfile: Profile = {
+  name: 'Driver',
+  bio: '',
+  background: 'sunset',
+};
 
-export async function saveAvatarBackground(kind: AvatarBackgroundKind): Promise<void> {
-  await AsyncStorage.setItem(KEY, kind);
-  listeners.forEach((listener) => listener(kind));
+const KEY = 'profile';
+
+// Parts of the app that want to know when the profile changes.
+const listeners = new Set<(profile: Profile) => void>();
+
+export async function loadProfile(): Promise<Profile> {
+  try {
+    const saved = await AsyncStorage.getItem(KEY);
+    return saved ? { ...defaultProfile, ...JSON.parse(saved) } : defaultProfile;
+  } catch {
+    return defaultProfile;
+  }
 }
 
-// The chosen background for your profile picture; updates by itself after saving.
-export function useAvatarBackground(): AvatarBackgroundKind {
-  const [kind, setKind] = useState<AvatarBackgroundKind>('sunset');
+export async function saveProfile(profile: Profile): Promise<void> {
+  await AsyncStorage.setItem(KEY, JSON.stringify(profile));
+  listeners.forEach((listener) => listener(profile));
+}
+
+// Use your profile in a component; it updates by itself after saving.
+export function useProfile(): Profile {
+  const [profile, setProfile] = useState(defaultProfile);
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((saved) => saved && setKind(saved as AvatarBackgroundKind))
-      .catch(() => {});
-    listeners.add(setKind);
+    loadProfile().then(setProfile);
+    listeners.add(setProfile);
     return () => {
-      listeners.delete(setKind);
+      listeners.delete(setProfile);
     };
   }, []);
-  return kind;
+  return profile;
 }

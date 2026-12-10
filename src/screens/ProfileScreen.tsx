@@ -1,31 +1,18 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import AvatarBackground, {
-  AVATAR_BACKGROUNDS,
-  AvatarBackgroundKind,
-} from '../components/AvatarBackground';
+import { ComponentProps, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import AvatarBackground, { AvatarBackgroundKind } from '../components/AvatarBackground';
 import { Card, ProgressBar, Screen, Tag } from '../components/ui';
 import { t } from '../i18n';
-import { TranslationKey } from '../i18n/translations';
-import { previewDriver } from '../mock/previewData';
 import { useSavedGarageChoices } from '../storage/garage';
-import { saveAvatarBackground, useAvatarBackground } from '../storage/profile';
+import { useProfile } from '../storage/profile';
+import SettingsScreen from './SettingsScreen';
 import TruckPicture from '../components/TruckPicture';
-import { previewPaints } from '../mock/previewData';
+import { previewDriver, previewPaints } from '../mock/previewData';
 import { colors, type } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-const BACKGROUND_NAMES: Record<AvatarBackgroundKind, TranslationKey> = {
-  sunset: 'bgSunset',
-  sunny: 'bgSunny',
-  morning: 'bgMorning',
-  clear: 'bgClear',
-  rainy: 'bgRainy',
-  autumn: 'bgAutumn',
-  winter: 'bgWinter',
-};
 
 // Example friends: the color of their truck and their background.
 const FRIENDS: [string, AvatarBackgroundKind][] = [
@@ -39,10 +26,21 @@ const FRIENDS: [string, AvatarBackgroundKind][] = [
 export default function ProfileScreen() {
   const driver = previewDriver;
   const { cabPaint } = useSavedGarageChoices();
-  const background = useAvatarBackground();
+  const profile = useProfile();
+  const background = profile.background;
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
-    <Screen title={t('driverProfile')} dusk>
+    <>
+    <Screen
+      title={t('driverProfile')}
+      dusk
+      headerRight={
+        <Pressable onPress={() => setSettingsOpen(true)} hitSlop={10}>
+          <MaterialCommunityIcons name="cog-outline" size={26} color={colors.text} />
+        </Pressable>
+      }
+    >
       {/* Name, level and XP */}
       <Card style={styles.headerCard}>
         {/* Your profile picture: your own truck in your saved garage color,
@@ -57,33 +55,15 @@ export default function ProfileScreen() {
           />
         </View>
         <View style={styles.headerInfo}>
-          <Text style={styles.name}>{driver.name}</Text>
+          <Text style={styles.name} numberOfLines={1}>
+            {profile.name}
+          </Text>
           <Tag text={t('level', { level: driver.level })} color={colors.purple} />
           <Text style={styles.xp}>
             {driver.xp.toLocaleString()} / {driver.xpForNextLevel.toLocaleString()} XP
           </Text>
           <ProgressBar progress={driver.xp / driver.xpForNextLevel} />
         </View>
-      </Card>
-
-      {/* Choose the sky behind your truck. Tap one and it's saved right away. */}
-      <Card>
-        <Text style={styles.cardTitle}>{t('background')}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.backgrounds}>
-          {AVATAR_BACKGROUNDS.map((kind) => {
-            const active = kind === background;
-            return (
-              <Pressable key={kind} style={styles.bgOption} onPress={() => saveAvatarBackground(kind)}>
-                <View style={[styles.bgTile, active && styles.bgTileActive]}>
-                  <AvatarBackground kind={kind} />
-                </View>
-                <Text style={[styles.bgLabel, active && { color: colors.text }]} numberOfLines={1}>
-                  {t(BACKGROUND_NAMES[kind])}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       </Card>
 
       {/* Statistics */}
@@ -110,7 +90,9 @@ export default function ProfileScreen() {
         <Text style={styles.cardTitle}>{t('about')}</Text>
         <View style={styles.aboutRow}>
           <MaterialCommunityIcons name="truck-outline" size={20} color={colors.textMuted} />
-          <Text style={styles.aboutText}>{t('longHaul')} • EU</Text>
+          <Text style={[styles.aboutText, !profile.bio && styles.aboutEmpty]}>
+            {profile.bio || t('noBio')}
+          </Text>
         </View>
       </Card>
 
@@ -135,6 +117,9 @@ export default function ProfileScreen() {
         </View>
       </Card>
     </Screen>
+    {/* Settings open on top of the profile. */}
+    {settingsOpen && <SettingsScreen onClose={() => setSettingsOpen(false)} />}
+    </>
   );
 }
 
@@ -161,29 +146,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.glassBorder,
     overflow: 'hidden',
-  },
-  backgrounds: {
-    gap: 12,
-  },
-  bgOption: {
-    width: 64,
-    alignItems: 'center',
-    gap: 6,
-  },
-  bgTile: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  bgTileActive: {
-    borderColor: colors.cyan,
-  },
-  bgLabel: {
-    color: colors.textMuted,
-    fontSize: 11,
   },
   avatarImage: {
     width: '100%',
@@ -228,6 +190,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  aboutEmpty: {
+    color: colors.textMuted,
   },
   aboutText: {
     color: colors.text,
