@@ -1,45 +1,96 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ComponentProps, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ComponentProps, ReactNode, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Truck3D from '../components/Truck3D';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Glass, Screen, Segmented, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { TranslationKey } from '../i18n/translations';
-import { previewPaints } from '../mock/previewData';
+import { previewLightColors, previewPaints, previewStripeColors } from '../mock/previewData';
+import { TruckLook } from '../three/loadTruck';
+import { Accessory, Livery } from '../three/truckExtras';
 import { colors } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
+type Category = 'paint' | 'livery' | 'accessories' | 'lights' | 'wheels';
+
 // The categories of parts you can change, with their icons.
-const CATEGORIES: [IconName, TranslationKey][] = [
-  ['spray', 'paint'],
-  ['palette-swatch-outline', 'livery'],
-  ['star-four-points-outline', 'accessories'],
-  ['lightbulb-outline', 'lights'],
-  ['tire', 'wheels'],
+const CATEGORIES: [Category, IconName][] = [
+  ['paint', 'spray'],
+  ['livery', 'palette-swatch-outline'],
+  ['accessories', 'star-four-points-outline'],
+  ['lights', 'lightbulb-outline'],
+  ['wheels', 'tire'],
 ];
 
-// PREVIEW: the garage, where you'll customize your truck. Nothing is saved yet.
+const LIVERIES: [Livery, TranslationKey][] = [
+  ['none', 'liveryNone'],
+  ['side', 'sideStripe'],
+  ['double', 'doubleStripe'],
+];
+
+const ACCESSORIES: [Accessory, IconName, TranslationKey][] = [
+  ['horns', 'bullhorn-outline', 'horns'],
+  ['beacon', 'alarm-light-outline', 'beacon'],
+  ['lightBar', 'car-light-high', 'lightBar'],
+];
+
+const LIGHT_NAMES: Record<string, TranslationKey> = {
+  warm: 'lightWarm',
+  cold: 'lightCold',
+  white: 'lightWhite',
+  blue: 'lightBlue',
+};
+
+// PREVIEW: the garage, where you customize your truck. Nothing is saved yet.
 export default function GarageScreen() {
   const [part, setPart] = useState(0); // 0 = truck, 1 = trailer
-  const [category, setCategory] = useState(0);
-  // The chosen paint for the cab and for the trailer (a number in the list of paints).
+  const [category, setCategory] = useState<Category>('paint');
+
+  // Everything you can choose (numbers point into the lists in previewData).
   const [cabPaint, setCabPaint] = useState(0);
   const [trailerPaint, setTrailerPaint] = useState(1);
+  const [livery, setLivery] = useState<Livery>('none');
+  const [stripeColor, setStripeColor] = useState(0);
+  const [accessories, setAccessories] = useState<Accessory[]>([]);
+  const [light, setLight] = useState<number | null>(0); // null = lights off
+
   const paint = part === 0 ? cabPaint : trailerPaint;
   const setPaint = part === 0 ? setCabPaint : setTrailerPaint;
   const chosen = previewPaints[paint];
+
+  // All choices together, for the 3D truck.
+  const look: TruckLook = useMemo(
+    () => ({
+      cab: { color: previewPaints[cabPaint].color, metallic: previewPaints[cabPaint].rare },
+      trailer: {
+        color: previewPaints[trailerPaint].color,
+        metallic: previewPaints[trailerPaint].rare,
+      },
+      livery,
+      liveryColor: previewStripeColors[stripeColor],
+      accessories,
+      lights: light === null ? null : previewLightColors[light].color,
+    }),
+    [cabPaint, trailerPaint, livery, stripeColor, accessories, light],
+  );
+
+  // Accessories: tap to add, tap again to remove. You can have several at once.
+  function toggleAccessory(accessory: Accessory) {
+    setAccessories((current) =>
+      current.includes(accessory)
+        ? current.filter((a) => a !== accessory)
+        : [...current, accessory],
+    );
+  }
 
   return (
     <Screen title={t('tabGarage')}>
       {/* The 3D garage fills the whole width and fades into the background at the
           top and bottom, like in the design. The truck/trailer switch floats on top. */}
       <View style={styles.showroom}>
-        <Truck3D
-          cabColor={previewPaints[cabPaint].color}
-          trailerColor={previewPaints[trailerPaint].color}
-        />
+        <Truck3D look={look} />
         <LinearGradient
           colors={[colors.background, 'rgba(9,18,36,0)']}
           style={styles.fadeTop}
@@ -57,58 +108,217 @@ export default function GarageScreen() {
 
       {/* Categories: paint, livery, accessories, lights, wheels, in a glass bar */}
       <Glass style={styles.categories} radius={22}>
-        {CATEGORIES.map(([icon, label], index) => {
-          const active = index === category;
+        {CATEGORIES.map(([key, icon]) => {
+          const active = key === category;
           const color = active ? colors.cyan : colors.textMuted;
           return (
             <Pressable
-              key={label}
+              key={key}
               style={[styles.category, active && styles.categoryActive]}
-              onPress={() => setCategory(index)}
+              onPress={() => setCategory(key)}
             >
               <MaterialCommunityIcons name={icon} size={24} color={color} />
               <Text style={[styles.categoryText, { color }]} numberOfLines={1}>
-                {t(label)}
+                {t(key)}
               </Text>
             </Pressable>
           );
         })}
       </Glass>
 
-      {/* Color swatches, slightly tilted like in the design */}
-      <View style={styles.swatches}>
-        {previewPaints.map((p, index) => {
-          const active = index === paint;
-          return (
-            <Pressable
-              key={p.name}
-              style={[styles.swatch, active && styles.swatchActive]}
-              onPress={() => setPaint(index)}
-            >
-              {/* A metallic look: light in the top left, darker in the bottom right,
-                  with a bright shine across the middle. */}
-              <LinearGradient
-                colors={[shade(p.color, 0.45), p.color, shade(p.color, -0.15), shade(p.color, 0.25), shade(p.color, -0.4)]}
-                locations={[0, 0.35, 0.55, 0.65, 1]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.swatchPaint}
+      {/* ----- Paint ----- */}
+      {category === 'paint' && (
+        <>
+          <View style={styles.swatches}>
+            {previewPaints.map((p, index) => (
+              <Swatch
+                key={p.name}
+                color={p.color}
+                metallic={p.rare}
+                active={index === paint}
+                onPress={() => setPaint(index)}
               />
-              {active && (
-                // Tilt the check mark back, so it stands up straight.
-                <View style={styles.untilt}>
-                  <MaterialCommunityIcons name="check-bold" size={22} color={colors.text} />
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={styles.nameRow}>
-        <Text style={styles.paintName}>{chosen.name}</Text>
-        {chosen.rare && <Tag text={t('rare')} color={colors.purple} />}
-      </View>
+            ))}
+          </View>
+          <View style={styles.nameRow}>
+            <Text style={styles.paintName}>{chosen.name}</Text>
+            {chosen.rare && <Tag text={t('rare')} color={colors.purple} />}
+            {chosen.rare && <Text style={styles.hint}>{t('metallic')}</Text>}
+          </View>
+        </>
+      )}
+
+      {/* ----- Livery: no stripes, one side stripe or a double stripe, in a color ----- */}
+      {category === 'livery' && (
+        <>
+          <View style={styles.options}>
+            {LIVERIES.map(([key, label]) => (
+              <OptionTile
+                key={key}
+                active={livery === key}
+                label={t(label)}
+                onPress={() => setLivery(key)}
+              >
+                <StripePreview livery={key} color={previewStripeColors[stripeColor]} />
+              </OptionTile>
+            ))}
+          </View>
+          {livery !== 'none' && (
+            <>
+              <Text style={styles.label}>{t('stripeColor')}</Text>
+              <View style={styles.swatches}>
+                {previewStripeColors.map((color, index) => (
+                  <Swatch
+                    key={color}
+                    color={color}
+                    active={index === stripeColor}
+                    onPress={() => setStripeColor(index)}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+        </>
+      )}
+
+      {/* ----- Accessories: you can choose more than one ----- */}
+      {category === 'accessories' && (
+        <>
+          <View style={styles.options}>
+            {ACCESSORIES.map(([key, icon, label]) => {
+              const active = accessories.includes(key);
+              return (
+                <OptionTile
+                  key={key}
+                  active={active}
+                  label={t(label)}
+                  onPress={() => toggleAccessory(key)}
+                  checked={active}
+                >
+                  <MaterialCommunityIcons
+                    name={icon}
+                    size={30}
+                    color={active ? colors.cyan : colors.textMuted}
+                  />
+                </OptionTile>
+              );
+            })}
+          </View>
+          <Text style={styles.hint}>{t('chooseMore')}</Text>
+        </>
+      )}
+
+      {/* ----- Lights: the color of the headlights, or off ----- */}
+      {category === 'lights' && (
+        <View style={styles.options}>
+          <OptionTile active={light === null} label={t('lightsOff')} onPress={() => setLight(null)}>
+            <MaterialCommunityIcons name="lightbulb-off-outline" size={28} color={colors.textMuted} />
+          </OptionTile>
+          {previewLightColors.map((option, index) => (
+            <OptionTile
+              key={option.key}
+              active={light === index}
+              label={t(LIGHT_NAMES[option.key])}
+              onPress={() => setLight(index)}
+            >
+              <View
+                style={[
+                  styles.lightDot,
+                  { backgroundColor: option.color, shadowColor: option.color },
+                ]}
+              />
+            </OptionTile>
+          ))}
+        </View>
+      )}
+
+      {/* ----- Wheels: later ----- */}
+      {category === 'wheels' && <Text style={styles.hint}>{t('wheelsSoon')}</Text>}
     </Screen>
+  );
+}
+
+// ----- Building blocks -----
+
+// A tilted color swatch. Metallic ones get a shiny gradient; normal ones are flat.
+function Swatch(props: {
+  color: string;
+  metallic?: boolean;
+  active: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      style={[styles.swatch, { backgroundColor: props.color }, props.active && styles.swatchActive]}
+      onPress={props.onPress}
+    >
+      {props.metallic && (
+        // Light in the top left, a shine across the middle, darker in the bottom right.
+        <LinearGradient
+          colors={[
+            shade(props.color, 0.45),
+            props.color,
+            shade(props.color, -0.15),
+            shade(props.color, 0.25),
+            shade(props.color, -0.4),
+          ]}
+          locations={[0, 0.35, 0.55, 0.65, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.swatchPaint}
+        />
+      )}
+      {props.active && (
+        // Tilt the check mark back, so it stands up straight.
+        <View style={styles.untilt}>
+          <MaterialCommunityIcons
+            name="check-bold"
+            size={22}
+            color={isLight(props.color) ? colors.textOnAccent : colors.text}
+          />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+// A square glass tile with something on top and a label below.
+function OptionTile(props: {
+  active: boolean;
+  label: string;
+  onPress: () => void;
+  checked?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Pressable style={styles.optionWrap} onPress={props.onPress}>
+      <Glass style={[styles.option, props.active && styles.optionActive]} radius={18}>
+        {props.children}
+        {props.checked && (
+          <View style={styles.checkBadge}>
+            <MaterialCommunityIcons name="check-bold" size={12} color={colors.textOnAccent} />
+          </View>
+        )}
+      </Glass>
+      <Text style={[styles.optionText, props.active && { color: colors.text }]} numberOfLines={1}>
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+// A small picture of a truck side with the stripes, for the livery tiles.
+function StripePreview({ livery, color }: { livery: Livery; color: string }) {
+  return (
+    <View style={styles.stripeBox}>
+      {livery === 'side' && <View style={[styles.stripeWide, { backgroundColor: color }]} />}
+      {livery === 'double' && (
+        <>
+          <View style={[styles.stripeThin, { backgroundColor: color, top: 14 }]} />
+          <View style={[styles.stripeThin, { backgroundColor: color, top: 22 }]} />
+        </>
+      )}
+    </View>
   );
 }
 
@@ -120,6 +330,13 @@ function shade(hex: string, amount: number): string {
   const target = amount > 0 ? 255 : 0;
   const mixed = channels.map((c) => Math.round(c + (target - c) * Math.abs(amount)));
   return `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Is this a light color? Then a dark check mark is easier to see on it.
+function isLight(hex: string): boolean {
+  const value = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  return r * 0.3 + g * 0.6 + b * 0.1 > 180;
 }
 
 // How much the color swatches lean over.
@@ -173,6 +390,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
   },
+  label: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
+  },
+  hint: {
+    fontSize: 14,
+    color: colors.textMuted,
+  },
   swatches: {
     flexDirection: 'row',
     gap: 12,
@@ -210,5 +438,67 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 18,
     fontWeight: '600',
+  },
+  options: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  optionWrap: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  option: {
+    width: '100%',
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionActive: {
+    borderColor: colors.cyan,
+    borderWidth: 2,
+  },
+  optionText: {
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  checkBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.cyan,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stripeBox: {
+    width: 48,
+    height: 36,
+    borderRadius: 4,
+    backgroundColor: '#dfe5ee',
+    overflow: 'hidden',
+  },
+  stripeWide: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 15,
+    height: 8,
+  },
+  stripeThin: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 4,
+  },
+  lightDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    shadowOpacity: 1,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
   },
 });

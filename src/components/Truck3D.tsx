@@ -3,29 +3,27 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
 import { buildGarage, garageCamera } from '../three/garageScene';
-import { loadTruck, PaintableTruck } from '../three/loadTruck';
+import { applyLook, loadTruck, PaintableTruck, TruckLook } from '../three/loadTruck';
 import { colors } from '../theme';
 
 type Props = {
-  cabColor: string;
-  trailerColor: string;
+  look: TruckLook;
 };
 
 // Your truck in 3D in a garage, slowly turning around on a turntable.
-export default function Truck3D({ cabColor, trailerColor }: Props) {
+export default function Truck3D({ look }: Props) {
   const truck = useRef<PaintableTruck | null>(null);
   const [loaded, setLoaded] = useState(false);
   const frame = useRef<number | null>(null);
 
-  // Keep the latest colors, so they're used as soon as the model has loaded.
-  const latestColors = useRef({ cabColor, trailerColor });
-  latestColors.current = { cabColor, trailerColor };
+  // Keep the latest look, so it's used as soon as the model has loaded.
+  const latestLook = useRef(look);
+  latestLook.current = look;
 
-  // When you pick a new color, paint the model.
+  // When you change something in the garage, update the model.
   useEffect(() => {
-    truck.current?.setCabColor(cabColor);
-    truck.current?.setTrailerColor(trailerColor);
-  }, [cabColor, trailerColor]);
+    if (truck.current) applyLook(truck.current, look);
+  }, [look]);
 
   // Stop drawing when the screen closes.
   useEffect(() => {
@@ -68,8 +66,7 @@ export default function Truck3D({ cabColor, trailerColor }: Props) {
     try {
       const loadedTruck = await loadTruck();
       truck.current = loadedTruck;
-      loadedTruck.setCabColor(latestColors.current.cabColor);
-      loadedTruck.setTrailerColor(latestColors.current.trailerColor);
+      applyLook(loadedTruck, latestLook.current);
       turntable.add(loadedTruck.model);
       setLoaded(true);
     } catch (error) {
@@ -80,6 +77,7 @@ export default function Truck3D({ cabColor, trailerColor }: Props) {
     const render = () => {
       frame.current = requestAnimationFrame(render);
       turntable.rotation.y += 0.004;
+      truck.current?.animate(Date.now() / 1000);
       renderer.render(scene, camera);
       gl.endFrameEXP();
     };

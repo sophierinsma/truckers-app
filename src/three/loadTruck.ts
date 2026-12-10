@@ -1,13 +1,23 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Accessory, addExtras, Livery, TruckExtras } from './truckExtras';
 import { truckModelBase64 } from './truckModel';
 
 // The parts of the truck whose color you can change.
-export type PaintableTruck = {
+// The truck with everything you can change in the garage.
+export type PaintableTruck = TruckExtras & {
   model: THREE.Object3D;
-  setCabColor: (color: string) => void;
-  setTrailerColor: (color: string) => void;
+  // `metallic`: shiny metallic paint (for rare colors) instead of normal paint.
+  setCabPaint: (color: string, metallic: boolean) => void;
+  setTrailerPaint: (color: string, metallic: boolean) => void;
 };
+
+// Normal paint is a bit matte; metallic paint reflects more light.
+function setFinish(material: THREE.MeshStandardMaterial | null, metallic: boolean) {
+  if (!material) return;
+  material.metalness = metallic ? 0.65 : 0.1;
+  material.roughness = metallic ? 0.28 : 0.6;
+}
 
 // The 3D loader needs TextDecoder to read the model. Not every phone's JavaScript engine
 // has it, so we add a simple version if it's missing.
@@ -108,18 +118,46 @@ export function loadTruck(): Promise<PaintableTruck> {
           trailerMesh.material = trailer;
         }
 
+        // Put the model and our extra parts (stripes, horns, lights...) together in one group.
+        const root = new THREE.Group();
+        root.add(model);
+        const extras = addExtras(root, model);
+
         resolve({
-          model,
-          setCabColor: (color) => {
+          ...extras,
+          model: root,
+          setCabPaint: (color, metallic) => {
             cabMain?.color.set(color);
             cabDark?.color.set(color).multiplyScalar(0.6);
+            setFinish(cabMain, metallic);
+            setFinish(cabDark, metallic);
           },
-          setTrailerColor: (color) => {
+          setTrailerPaint: (color, metallic) => {
             trailer?.color.set(color);
+            setFinish(trailer, metallic);
           },
         });
       },
       reject,
     );
   });
+}
+
+// Everything about how your truck looks, chosen in the garage.
+export type TruckLook = {
+  cab: { color: string; metallic: boolean };
+  trailer: { color: string; metallic: boolean };
+  livery: Livery;
+  liveryColor: string;
+  accessories: Accessory[];
+  lights: string | null; // a color, or null for lights off
+};
+
+// Make the 3D truck look the way you chose.
+export function applyLook(truck: PaintableTruck, look: TruckLook) {
+  truck.setCabPaint(look.cab.color, look.cab.metallic);
+  truck.setTrailerPaint(look.trailer.color, look.trailer.metallic);
+  truck.setLivery(look.livery, look.liveryColor);
+  truck.setAccessories(look.accessories);
+  truck.setLights(look.lights);
 }

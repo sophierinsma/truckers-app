@@ -34,3 +34,14 @@ export const previewRewards = [
   { level: 24, unlocked: true, free: 'Orange stripe', premium: 'Retro livery' },
   { level: 25, unlocked: false, free: 'Steel rims', premium: 'Gold rims' },
 ];
+
+// Colors for the stripes of a livery.
+export const previewStripeColors = ['#ff2a6d', '#33e3fc', '#f5b54a', '#ffffff', '#111827'];
+
+// Headlight colors: warm, cold, white and blue.
+export const previewLightColors = [
+  { key: 'warm', color: '#ffc985' },
+  { key: 'cold', color: '#cfe6ff' },
+  { key: 'white', color: '#ffffff' },
+  { key: 'blue', color: '#5f9bff' },
+] as const;
