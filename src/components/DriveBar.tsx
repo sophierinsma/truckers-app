@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
-import { colors, glow } from '../theme';
+import { colors } from '../theme';
 
 type Props = {
   remainingKm: number;
@@ -72,7 +72,15 @@ const styles = StyleSheet.create({
     color: colors.cyan,
     fontSize: 30,
     fontWeight: '800',
-    ...glow(colors.cyan),
+    // A glow made of a soft text shadow in the same color.
+    textShadowColor: colors.cyan,
+    textShadowRadius: 10,
+    textShadowOffset: { width: 0, height: 0 },
+    // Extra room around the text, so the glow isn't cut off at the edges.
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginHorizontal: -10,
+    marginVertical: -6,
   },
   small: {
     color: colors.textMuted,
