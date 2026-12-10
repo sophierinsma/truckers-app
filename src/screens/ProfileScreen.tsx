@@ -16,7 +16,7 @@ export default function ProfileScreen() {
   const driver = previewDriver;
 
   return (
-    <Screen title={t('driverProfile')}>
+    <Screen title={t('driverProfile')} dusk>
       {/* Name, level and XP */}
       <Card style={styles.headerCard}>
         <View style={styles.avatar}>

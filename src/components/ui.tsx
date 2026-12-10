@@ -26,15 +26,6 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* A soft dusk glow at the top: purple fading into the night. */}
-      {dusk && (
-        <LinearGradient
-          colors={['rgba(123,44,191,0.28)', 'rgba(255,72,120,0.08)', 'rgba(9,18,36,0)']}
-          locations={[0, 0.45, 1]}
-          style={styles.dusk}
-          pointerEvents="none"
-        />
-      )}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{title}</Text>
         {/* A label that shows this screen is only a design preview for now. */}
@@ -46,6 +37,16 @@ export function Screen({
         {children}
       </ScrollView>
       {footer && <View style={styles.footer}>{footer}</View>}
+      {/* A soft dusk glow at the top: purple fading into the night. It lies on top of
+          everything (but lets taps through), so it also blends over a 3D garage. */}
+      {dusk && (
+        <LinearGradient
+          colors={['rgba(123,44,191,0.28)', 'rgba(255,72,120,0.08)', 'rgba(9,18,36,0)']}
+          locations={[0, 0.45, 1]}
+          style={styles.dusk}
+          pointerEvents="none"
+        />
+      )}
     </View>
   );
 }

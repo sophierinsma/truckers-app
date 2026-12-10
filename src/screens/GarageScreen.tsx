@@ -122,6 +122,7 @@ export default function GarageScreen() {
   return (
     <Screen
       title={t('tabGarage')}
+      dusk
       footer={
         // Save: always visible at the bottom. Bright when there are changes,
         // a check mark right after saving, quiet glass otherwise.
