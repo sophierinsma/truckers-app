@@ -4,7 +4,6 @@ import { garageReflections } from './garageReflections';
 import { Accessory, addExtras, Livery, TruckExtras } from './truckExtras';
 import { truckModelBase64 } from './truckModel';
 
-// The parts of the truck whose color you can change.
 // The truck with everything you can change in the garage.
 export type PaintableTruck = TruckExtras & {
   model: THREE.Object3D;
@@ -58,10 +57,9 @@ function paintSlot(root: THREE.Object3D, normal: THREE.MeshStandardMaterial | nu
   return { normal, metal, tint, meshes };
 }
 
-// `shade` makes the paint darker (1 = the color itself).
-function setPaint(slot: PaintSlot | null, color: string, metallic: boolean, shade = 1) {
+function setPaint(slot: PaintSlot | null, color: string, metallic: boolean) {
   if (!slot) return;
-  const paint = new THREE.Color(color).multiplyScalar(shade);
+  const paint = new THREE.Color(color);
   if (metallic) {
     // A darker base color, colored highlights from the lamps, and tinted reflections.
     slot.metal.color.copy(paint).multiplyScalar(0.45);
@@ -153,26 +151,11 @@ export function loadTruck(): Promise<PaintableTruck> {
       (gltf) => {
         const model = gltf.scene;
 
-        // The model was made with Z as "up", apps use Y: turn it upright.
-        model.rotation.x = -Math.PI / 2;
-        model.updateMatrixWorld(true);
+        // The model file is already the right size, facing -z and standing on y = 0
+        // (see assets/models/trucky-tractor.glb). Each material is one part, named after it.
 
-        // Put it in the middle, standing on the ground (y = 0).
-        const box = new THREE.Box3().setFromObject(model);
-        const center = box.getCenter(new THREE.Vector3());
-        model.position.set(-center.x, -box.min.y, -center.z);
-
-        // The cab has a main color and a darker one (sleeper and doors).
-        const cabMain = paintSlot(model, materialOf(model, 'cab_lower'));
-        const cabDark = paintSlot(model, materialOf(model, 'cab_sleeper'));
-
-        // The trailer shares its material with the headlights, so give it its own copy.
-        const trailerMesh = model.getObjectByName('trailer_body');
-        let trailer: PaintSlot | null = null;
-        if (trailerMesh instanceof THREE.Mesh) {
-          trailerMesh.material = (trailerMesh.material as THREE.MeshStandardMaterial).clone();
-          trailer = paintSlot(trailerMesh, trailerMesh.material as THREE.MeshStandardMaterial);
-        }
+        // The cab paint. It's a tractor without a trailer, so there's no trailer paint (yet).
+        const cab = paintSlot(model, materialOf(model, 'head_paint'));
 
         // Put the model and our extra parts (stripes, horns, lights...) together in one group.
         const root = new THREE.Group();
@@ -183,12 +166,10 @@ export function loadTruck(): Promise<PaintableTruck> {
           ...extras,
           model: root,
           setCabPaint: (color, metallic) => {
-            setPaint(cabMain, color, metallic);
-            setPaint(cabDark, color, metallic, 0.6);
+            setPaint(cab, color, metallic);
           },
-          setTrailerPaint: (color, metallic) => {
-            setPaint(trailer, color, metallic);
-          },
+          // Nothing to paint until we add a trailer.
+          setTrailerPaint: () => {},
         });
       },
       reject,

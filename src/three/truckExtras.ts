@@ -3,8 +3,9 @@ import * as THREE from 'three';
 // Extra parts we add to the truck model ourselves: stripes (livery), accessories
 // on the roof, and headlights with light beams.
 //
-// The positions are measured from the model: the front of the truck points to -z,
-// the roof of the cab is at about y = 3.25, the headlights at z = -3.87.
+// The positions are measured from the model (assets/models/trucky-tractor.glb): the
+// front of the truck points to -z, the cab's sides are at x = +-1.31, its roof at
+// about y = 3.5, and the headlights low in the bumper at z = -3.7.
 
 export type Livery = 'none' | 'side' | 'double';
 export type Accessory = 'horns' | 'beacon' | 'lightBar';
@@ -18,35 +19,34 @@ export type TruckExtras = {
   animate: (time: number) => void;
 };
 
-// The sides of the trailer and the cab where the stripes go: [x, bottom y, top y, front z, back z].
-const STRIPE_AREAS = [
-  { x: 1.255, z1: -1.8, z2: 3.25 }, // trailer
-  { x: 1.145, z1: -3.7, z2: -2.05 }, // cab
-];
+// Where the stripes go on both sides of the cab: how far out (x), how high (y),
+// and from front to back (z1 to z2).
+const STRIPES = { x: 1.33, y: 1.95, z1: -2.85, z2: -1.15 };
+
+// Accessories stand on the roof.
+const ROOF = 3.5;
 
 const HEADLIGHTS = [
-  new THREE.Vector3(0.72, 1.29, -3.88),
-  new THREE.Vector3(-0.72, 1.29, -3.88),
+  new THREE.Vector3(1.0, 0.82, -3.72),
+  new THREE.Vector3(-1.0, 0.82, -3.72),
 ];
 
 export function addExtras(root: THREE.Object3D, model: THREE.Object3D): TruckExtras {
-  // ----- Livery: stripes on both sides of the trailer and the cab -----
+  // ----- Livery: stripes on both sides of the cab -----
   const stripeMaterial = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.2 });
   const stripes = { side: new THREE.Group(), double: new THREE.Group() };
-  for (const area of STRIPE_AREAS) {
-    const length = area.z2 - area.z1;
-    const z = (area.z1 + area.z2) / 2;
-    for (const side of [1, -1]) {
-      // One wide stripe...
-      const wide = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.32, length), stripeMaterial);
-      wide.position.set(side * area.x, 1.55, z);
-      stripes.side.add(wide);
-      // ...or two thin ones.
-      for (const y of [1.42, 1.72]) {
-        const thin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.13, length), stripeMaterial);
-        thin.position.set(side * area.x, y, z);
-        stripes.double.add(thin);
-      }
+  const length = STRIPES.z2 - STRIPES.z1;
+  const z = (STRIPES.z1 + STRIPES.z2) / 2;
+  for (const side of [1, -1]) {
+    // One wide stripe...
+    const wide = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.32, length), stripeMaterial);
+    wide.position.set(side * STRIPES.x, STRIPES.y, z);
+    stripes.side.add(wide);
+    // ...or two thin ones.
+    for (const y of [STRIPES.y - 0.15, STRIPES.y + 0.15]) {
+      const thin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.13, length), stripeMaterial);
+      thin.position.set(side * STRIPES.x, y, z);
+      stripes.double.add(thin);
     }
   }
   root.add(stripes.side, stripes.double);
@@ -60,17 +60,17 @@ export function addExtras(root: THREE.Object3D, model: THREE.Object3D): TruckExt
   for (const x of [0.32, -0.32]) {
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 16), chrome);
     tube.rotation.x = Math.PI / 2;
-    tube.position.set(x, 3.38, -2.8);
+    tube.position.set(x, ROOF + 0.13, -2.4);
     const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.17, 0.26, 16, 1, true), chrome);
     bell.rotation.x = -Math.PI / 2;
-    bell.position.set(x, 3.38, -3.22);
+    bell.position.set(x, ROOF + 0.13, -2.82);
     horns.add(tube, bell);
   }
 
   // Beacon light: an amber dome that pulses.
   const beacon = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.08, 20), darkPart);
-  base.position.set(0, 3.29, -2.45);
+  base.position.set(0, ROOF + 0.04, -1.7);
   const domeMaterial = new THREE.MeshStandardMaterial({
     color: 0xffa62b,
     emissive: 0xff9a1a,
@@ -82,20 +82,20 @@ export function addExtras(root: THREE.Object3D, model: THREE.Object3D): TruckExt
     new THREE.SphereGeometry(0.15, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
     domeMaterial,
   );
-  dome.position.set(0, 3.33, -2.45);
+  dome.position.set(0, ROOF + 0.08, -1.7);
   const beaconLight = new THREE.PointLight(0xff9a1a, 0, 6);
-  beaconLight.position.set(0, 3.5, -2.45);
+  beaconLight.position.set(0, ROOF + 0.25, -1.7);
   beacon.add(base, dome, beaconLight);
 
   // Light bar: a dark bar with a row of lamps, on the front of the roof.
   const lightBar = new THREE.Group();
   const bar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 0.16), darkPart);
-  bar.position.set(0, 3.33, -3.2);
+  bar.position.set(0, ROOF + 0.08, -3.1);
   lightBar.add(bar);
   const barLampMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff });
   for (let i = 0; i < 6; i++) {
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.02), barLampMaterial);
-    lamp.position.set(-0.7 + i * 0.28, 3.33, -3.29);
+    lamp.position.set(-0.7 + i * 0.28, ROOF + 0.08, -3.19);
     lightBar.add(lamp);
   }
 
@@ -103,7 +103,7 @@ export function addExtras(root: THREE.Object3D, model: THREE.Object3D): TruckExt
   for (const group of Object.values(accessories)) root.add(group);
 
   // ----- Headlights with light beams -----
-  const headlightMaterial = (model.getObjectByName('headlight_1') as THREE.Mesh | undefined)
+  const headlightMaterial = (model.getObjectByName('light_emit') as THREE.Mesh | undefined)
     ?.material as THREE.MeshStandardMaterial | undefined;
 
   const beamMaterial = new THREE.ShaderMaterial({

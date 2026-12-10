@@ -50,7 +50,6 @@ export default function ProfileScreen() {
           <TruckPicture
             view="avatar"
             cabColor={(previewPaints[cabPaint] ?? previewPaints[0]).color}
-            trailerColor="#f2f4f8"
             style={styles.avatarImage}
           />
         </View>
@@ -106,8 +105,7 @@ export default function ProfileScreen() {
               <TruckPicture
                 view="avatar"
                 cabColor={color}
-                trailerColor="#f2f4f8"
-                style={styles.avatarImage}
+                    style={styles.avatarImage}
               />
             </View>
           ))}

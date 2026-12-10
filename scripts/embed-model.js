@@ -7,13 +7,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const source = path.join(__dirname, '..', 'assets', 'models', 'stylized-european-truck.glb');
+const source = path.join(__dirname, '..', 'assets', 'models', 'trucky-tractor.glb');
 const target = path.join(__dirname, '..', 'src', 'three', 'truckModel.ts');
 
 const base64 = fs.readFileSync(source).toString('base64');
 fs.writeFileSync(
   target,
-  `// Made by scripts/embed-model.js from assets/models/stylized-european-truck.glb.\n` +
+  `// Made by scripts/embed-model.js from assets/models/trucky-tractor.glb.\n` +
     `// Don't edit this file by hand: change the model and run the script again.\n` +
     `export const truckModelBase64 =\n  '${base64}';\n`,
 );

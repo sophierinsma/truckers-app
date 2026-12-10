@@ -4,7 +4,7 @@ import { ComponentProps, ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../components/GradientButton';
 import Truck3D from '../components/Truck3D';
-import { Glass, Screen, Segmented, Tag } from '../components/ui';
+import { Glass, Screen, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { TranslationKey } from '../i18n/translations';
 import { previewLightColors, previewPaints, previewStripeColors } from '../mock/previewData';
@@ -52,7 +52,6 @@ const LIGHT_NAMES: Record<string, TranslationKey> = {
 
 // PREVIEW: the garage, where you customize your truck. Nothing is saved yet.
 export default function GarageScreen() {
-  const [part, setPart] = useState(0); // 0 = truck, 1 = trailer
   const [category, setCategory] = useState<Category>('paint');
 
   // Everything you can choose (numbers point into the lists in previewData).
@@ -77,7 +76,6 @@ export default function GarageScreen() {
   }
 
   const setCabPaint = (index: number) => change({ cabPaint: index });
-  const setTrailerPaint = (index: number) => change({ trailerPaint: index });
   const setLivery = (value: Livery) => change({ livery: value });
   const setStripeColor = (index: number) => change({ stripeColor: index });
   const setLight = (value: number | null) => change({ light: value });
@@ -90,8 +88,10 @@ export default function GarageScreen() {
     setJustSaved(true);
   }
 
-  const paint = part === 0 ? cabPaint : trailerPaint;
-  const setPaint = part === 0 ? setCabPaint : setTrailerPaint;
+  // For now there's only the tractor to paint. When we add a trailer, the garage
+  // gets a Truck/Trailer switch again (trailerPaint is already saved for that).
+  const paint = cabPaint;
+  const setPaint = setCabPaint;
   const chosen = previewPaints[paint];
 
   // All choices together, for the 3D truck.
@@ -144,7 +144,7 @@ export default function GarageScreen() {
       }
     >
       {/* The garage picture with the 3D truck fills the whole width and fades into the background at the
-          top and bottom, like in the design. The truck/trailer switch floats on top. */}
+          top and bottom, like in the design. */}
       <View style={styles.showroom}>
         <Truck3D look={look} />
         <LinearGradient
@@ -157,9 +157,6 @@ export default function GarageScreen() {
           style={styles.fadeBottom}
           pointerEvents="none"
         />
-        <View style={styles.switch}>
-          <Segmented options={[t('truck'), t('trailer')]} selected={part} onSelect={setPart} />
-        </View>
       </View>
 
       {/* Categories: paint, livery, accessories, lights, wheels, in a glass bar */}
@@ -430,12 +427,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: '12%',
-  },
-  switch: {
-    position: 'absolute',
-    top: 8,
-    left: 16,
-    right: 16,
   },
   categories: {
     flexDirection: 'row',
