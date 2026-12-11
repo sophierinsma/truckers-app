@@ -1,27 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
-import { AVATAR_BACKGROUNDS, AvatarBackgroundKind } from '../components/AvatarBackground';
-import AvatarFrame from '../components/AvatarFrame';
+import { Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import GradientButton from '../components/GradientButton';
 import { Card, Screen } from '../components/ui';
 import { t } from '../i18n';
-import { TranslationKey } from '../i18n/translations';
 import { defaultProfile, loadProfile, Profile, saveProfile } from '../storage/profile';
 import { colors, gradients, sizes, type } from '../theme';
 
-const BACKGROUND_NAMES: Record<AvatarBackgroundKind, TranslationKey> = {
-  sunset: 'bgSunset',
-  sunny: 'bgSunny',
-  morning: 'bgMorning',
-  clear: 'bgClear',
-  rainy: 'bgRainy',
-  autumn: 'bgAutumn',
-  winter: 'bgWinter',
-};
-
-// The profile settings: your name, a short text about you, and the sky behind
-// your profile picture. Opens on top of the profile screen.
+// The profile settings: your name and a short text about you. Opens on top of the
+// profile screen. (The sky behind your profile picture is chosen with your character.)
 export default function SettingsScreen({ onClose }: { onClose: () => void }) {
   // A draft: changes only count once you tap Save.
   const [draft, setDraft] = useState<Profile>(defaultProfile);
@@ -82,32 +69,6 @@ export default function SettingsScreen({ onClose }: { onClose: () => void }) {
         />
       </Card>
 
-      {/* The sky behind your character in your profile picture. */}
-      <Card>
-        <Text style={styles.label}>{t('background')}</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.backgrounds}
-        >
-          {AVATAR_BACKGROUNDS.map((kind) => {
-            const active = kind === draft.background;
-            return (
-              <Pressable key={kind} style={styles.bgOption} onPress={() => change({ background: kind })}>
-                <AvatarFrame
-                  size={56}
-                  radius={14}
-                  background={kind}
-                  borderColor={active ? colors.cyan : 'transparent'}
-                />
-                <Text style={[styles.bgLabel, active && { color: colors.text }]} numberOfLines={1}>
-                  {t(BACKGROUND_NAMES[kind])}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </Card>
     </Screen>
   );
 }
@@ -134,17 +95,5 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 14,
     textAlignVertical: 'top',
-  },
-  backgrounds: {
-    gap: 12,
-  },
-  bgOption: {
-    width: 64,
-    alignItems: 'center',
-    gap: 6,
-  },
-  bgLabel: {
-    color: colors.textMuted,
-    fontSize: 11,
   },
 });

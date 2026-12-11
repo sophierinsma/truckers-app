@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
+import { TranslationKey } from '../i18n/translations';
 
 // The backgrounds you can choose for your profile picture: a sky behind your character.
 export const AVATAR_BACKGROUNDS = [
@@ -12,6 +13,17 @@ export const AVATAR_BACKGROUNDS = [
   'winter',
 ] as const;
 export type AvatarBackgroundKind = (typeof AVATAR_BACKGROUNDS)[number];
+
+// The name of each background, in the translations.
+export const BACKGROUND_NAMES: Record<AvatarBackgroundKind, TranslationKey> = {
+  sunset: 'bgSunset',
+  sunny: 'bgSunny',
+  morning: 'bgMorning',
+  clear: 'bgClear',
+  rainy: 'bgRainy',
+  autumn: 'bgAutumn',
+  winter: 'bgWinter',
+};
 
 // The colors of each sky, from top to bottom.
 const SKIES: Record<AvatarBackgroundKind, readonly [string, string, ...string[]]> = {
