@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import AvatarBackground, { AvatarBackgroundKind } from '../components/AvatarBackground';
+import { AvatarBackgroundKind } from '../components/AvatarBackground';
+import AvatarFrame from '../components/AvatarFrame';
 import { Card, ProgressBar, Screen, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { useProfile } from '../storage/profile';
@@ -46,10 +47,9 @@ export default function ProfileScreen() {
         {/* Your profile picture: your character, against the sky you chose.
             Tap it to choose another character. */}
         <Pressable onPress={() => setAvatarOpen(true)}>
-          <View style={styles.avatar}>
-            <AvatarBackground kind={background} />
-            <Image source={avatarImage(profile.avatar)} style={styles.avatarImage} />
-          </View>
+          <AvatarFrame size={96} radius={20} background={background}>
+            <Image source={avatarImage(profile.avatar)} style={styles.fill} />
+          </AvatarFrame>
           <View style={styles.editBadge}>
             <MaterialCommunityIcons name="pencil" size={14} color={colors.textOnAccent} />
           </View>
@@ -101,10 +101,9 @@ export default function ProfileScreen() {
         <Text style={styles.cardTitle}>{t('friends', { count: driver.friendCount })}</Text>
         <View style={styles.friends}>
           {FRIENDS.map(([friend, sky]) => (
-            <View key={sky} style={styles.friend}>
-              <AvatarBackground kind={sky} />
-              <Image source={avatarImage(friend)} style={styles.friendImage} />
-            </View>
+            <AvatarFrame key={sky} size={52} radius={26} background={sky}>
+              <Image source={avatarImage(friend)} style={styles.fill} />
+            </AvatarFrame>
           ))}
           <View style={[styles.friend, styles.addFriend]}>
             <MaterialCommunityIcons name="plus" size={28} color={colors.text} />
@@ -135,23 +134,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
   },
-  avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: colors.glassBorder,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarImage: {
-    width: 84,
-    height: 84,
-  },
-  friendImage: {
-    width: 44,
-    height: 44,
+  // The character pictures have room around the head built in, so they fill the frame.
+  fill: {
+    width: '100%',
+    height: '100%',
   },
   // A small pencil in the corner, to show you can change your character.
   editBadge: {

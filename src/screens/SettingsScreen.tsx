@@ -1,10 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import AvatarBackground, {
-  AVATAR_BACKGROUNDS,
-  AvatarBackgroundKind,
-} from '../components/AvatarBackground';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { AVATAR_BACKGROUNDS, AvatarBackgroundKind } from '../components/AvatarBackground';
+import AvatarFrame from '../components/AvatarFrame';
 import GradientButton from '../components/GradientButton';
 import { Card, Screen } from '../components/ui';
 import { t } from '../i18n';
@@ -96,9 +94,12 @@ export default function SettingsScreen({ onClose }: { onClose: () => void }) {
             const active = kind === draft.background;
             return (
               <Pressable key={kind} style={styles.bgOption} onPress={() => change({ background: kind })}>
-                <View style={[styles.bgTile, active && styles.bgTileActive]}>
-                  <AvatarBackground kind={kind} />
-                </View>
+                <AvatarFrame
+                  size={56}
+                  radius={14}
+                  background={kind}
+                  borderColor={active ? colors.cyan : 'transparent'}
+                />
                 <Text style={[styles.bgLabel, active && { color: colors.text }]} numberOfLines={1}>
                   {t(BACKGROUND_NAMES[kind])}
                 </Text>
@@ -141,17 +142,6 @@ const styles = StyleSheet.create({
     width: 64,
     alignItems: 'center',
     gap: 6,
-  },
-  bgTile: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  bgTileActive: {
-    borderColor: colors.cyan,
   },
   bgLabel: {
     color: colors.textMuted,

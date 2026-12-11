@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { AVATARS, avatarImage } from '../avatar/avatars';
-import AvatarBackground from '../components/AvatarBackground';
+import AvatarFrame from '../components/AvatarFrame';
 import GradientButton from '../components/GradientButton';
 import { OptionTile, TileGrid } from '../components/options';
 import { Screen } from '../components/ui';
@@ -44,8 +44,9 @@ export default function AvatarPickerScreen({ onClose }: { onClose: () => void })
     >
       {/* The chosen character, big, against the sky you chose in the settings. */}
       <View style={styles.preview}>
-        <AvatarBackground kind={draft.background} />
-        <Image source={avatarImage(draft.avatar)} style={styles.previewImage} />
+        <AvatarFrame size={180} radius={90} background={draft.background}>
+          <Image source={avatarImage(draft.avatar)} style={styles.fill} />
+        </AvatarFrame>
       </View>
 
       {/* All characters, four in a row. Scroll down to see them all. */}
@@ -56,7 +57,7 @@ export default function AvatarPickerScreen({ onClose }: { onClose: () => void })
             active={index === draft.avatar}
             onPress={() => setDraft((current) => ({ ...current, avatar: index }))}
           >
-            <Image source={source} style={styles.tileImage} />
+            <Image source={source} style={styles.fill} />
           </OptionTile>
         ))}
       </TileGrid>
@@ -67,21 +68,10 @@ export default function AvatarPickerScreen({ onClose }: { onClose: () => void })
 const styles = StyleSheet.create({
   preview: {
     alignSelf: 'center',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    borderWidth: 2,
-    borderColor: colors.glassBorder,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  previewImage: {
-    width: 160,
-    height: 160,
-  },
-  tileImage: {
-    width: '88%',
-    height: '88%',
+  // The character pictures have room around the head built in, so they fill the space.
+  fill: {
+    width: '100%',
+    height: '100%',
   },
 });
