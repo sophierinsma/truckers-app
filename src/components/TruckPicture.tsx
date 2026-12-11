@@ -13,12 +13,6 @@ const LAYERS = {
     cab: require('../../assets/truck-layers/cab.png'),
     shade: require('../../assets/truck-layers/shade.png'),
   },
-  // Close up, seen from below on the right, for profile pictures.
-  avatar: {
-    base: require('../../assets/avatar-layers/base.png'),
-    cab: require('../../assets/avatar-layers/cab.png'),
-    shade: require('../../assets/avatar-layers/shade.png'),
-  },
 };
 
 type Props = {

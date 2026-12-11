@@ -1,10 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ComponentProps, Fragment, ReactNode, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ComponentProps, Fragment, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../components/GradientButton';
+import {
+  CategoryBar,
+  OptionLabel,
+  OptionTile,
+  SwatchRow,
+  TileGrid,
+} from '../components/options';
 import Truck3D from '../components/Truck3D';
-import { Glass, Screen, Tag } from '../components/ui';
+import { Screen, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { TranslationKey } from '../i18n/translations';
 import { previewLightColors, previewPaints, previewStripeColors } from '../mock/previewData';
@@ -50,6 +57,13 @@ const ACCESSORIES: [Accessory, IconName, TranslationKey][] = [
   ['bullBar', 'shield-car', 'bullBar'],
   ['spoiler', 'weather-windy', 'spoiler'],
 ];
+
+// The normal or the metallic paints, each with its place in the full list (that's what's saved).
+function paintsOf(metallic: boolean) {
+  return previewPaints
+    .map((p, index) => ({ ...p, index }))
+    .filter((p) => p.rare === metallic);
+}
 
 const RIM_NAMES: Record<Rim, TranslationKey> = {
   steel: 'rimSteel',
@@ -170,24 +184,12 @@ export default function GarageScreen() {
       </View>
 
       {/* Categories: paint, livery, accessories, lights, wheels, in a glass bar */}
-      <Glass style={styles.categories} radius={22}>
-        {CATEGORIES.map(([key, icon]) => {
-          const active = key === category;
-          const color = active ? colors.cyan : colors.textMuted;
-          return (
-            <Pressable
-              key={key}
-              style={[styles.category, active && styles.categoryActive]}
-              onPress={() => setCategory(key)}
-            >
-              <MaterialCommunityIcons name={icon} size={24} color={color} />
-              <Text style={[styles.categoryText, { color }]} numberOfLines={1}>
-                {t(key)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </Glass>
+      <CategoryBar
+        categories={CATEGORIES}
+        active={category}
+        onChange={setCategory}
+        label={(key) => t(key)}
+      />
 
       {/* ----- Paint ----- */}
       {category === 'paint' && (
@@ -195,25 +197,13 @@ export default function GarageScreen() {
           {/* Two rows: normal paint and shiny metallic paint. Swipe sideways to see all colors. */}
           {([false, true] as const).map((metallic) => (
             <Fragment key={String(metallic)}>
-              <Text style={styles.label}>{t(metallic ? 'metallic' : 'paintNormal')}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.swatchScroll}
-                contentContainerStyle={styles.swatches}
-              >
-                {previewPaints.map((p, index) =>
-                  p.rare === metallic ? (
-                    <Swatch
-                      key={p.name}
-                      color={p.color}
-                      metallic={p.rare}
-                      active={index === paint}
-                      onPress={() => setPaint(index)}
-                    />
-                  ) : null,
-                )}
-              </ScrollView>
+              <OptionLabel>{t(metallic ? 'metallic' : 'paintNormal')}</OptionLabel>
+              <SwatchRow
+                colors={paintsOf(metallic).map((p) => p.color)}
+                metallic={() => metallic}
+                active={paintsOf(metallic).findIndex((p) => p.index === paint)}
+                onChange={(i) => setPaint(paintsOf(metallic)[i].index)}
+              />
             </Fragment>
           ))}
           <View style={styles.nameRow}>
@@ -245,22 +235,8 @@ export default function GarageScreen() {
           </View>
           {livery !== 'none' && (
             <>
-              <Text style={styles.label}>{t('patternColor')}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.swatchScroll}
-                contentContainerStyle={styles.swatches}
-              >
-                {previewStripeColors.map((color, index) => (
-                  <Swatch
-                    key={color}
-                    color={color}
-                    active={index === stripeColor}
-                    onPress={() => setStripeColor(index)}
-                  />
-                ))}
-              </ScrollView>
+              <OptionLabel>{t('patternColor')}</OptionLabel>
+              <SwatchRow colors={previewStripeColors} active={stripeColor} onChange={setStripeColor} />
             </>
           )}
         </>
@@ -321,7 +297,7 @@ export default function GarageScreen() {
       {/* ----- Wheels: the rims and the tires ----- */}
       {category === 'wheels' && (
         <>
-          <Text style={styles.label}>{t('rims')}</Text>
+          <OptionLabel>{t('rims')}</OptionLabel>
           <TileGrid>
             {RIMS.map((rim) => (
               <OptionTile
@@ -337,7 +313,7 @@ export default function GarageScreen() {
               </OptionTile>
             ))}
           </TileGrid>
-          <Text style={styles.label}>{t('tires')}</Text>
+          <OptionLabel>{t('tires')}</OptionLabel>
           <TileGrid>
             {TIRES.map((tire) => (
               <OptionTile
@@ -362,92 +338,6 @@ export default function GarageScreen() {
 }
 
 // ----- Building blocks -----
-
-// A tilted color swatch. Metallic ones get a shiny gradient; normal ones are flat.
-function Swatch(props: {
-  color: string;
-  metallic?: boolean;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      style={[styles.swatch, { backgroundColor: props.color }, props.active && styles.swatchActive]}
-      onPress={props.onPress}
-    >
-      {props.metallic && (
-        // Light in the top left, a shine across the middle, darker in the bottom right.
-        <LinearGradient
-          colors={[
-            shade(props.color, 0.45),
-            props.color,
-            shade(props.color, -0.15),
-            shade(props.color, 0.25),
-            shade(props.color, -0.4),
-          ]}
-          locations={[0, 0.35, 0.55, 0.65, 1]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.swatchPaint}
-        />
-      )}
-      {props.active && (
-        // Tilt the check mark back, so it stands up straight.
-        <View style={styles.untilt}>
-          <MaterialCommunityIcons
-            name="check-bold"
-            size={22}
-            color={isLight(props.color) ? colors.textOnAccent : colors.text}
-          />
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
-// A square glass tile with something on top and a label below.
-function OptionTile(props: {
-  active: boolean;
-  label: string;
-  onPress: () => void;
-  checked?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Pressable style={styles.optionWrap} onPress={props.onPress}>
-      <Glass style={[styles.option, props.active && styles.optionActive]} radius={18}>
-        {props.children}
-        {props.checked && (
-          <View style={styles.checkBadge}>
-            <MaterialCommunityIcons name="check-bold" size={12} color={colors.textOnAccent} />
-          </View>
-        )}
-      </Glass>
-      <Text style={[styles.optionText, props.active && { color: colors.text }]} numberOfLines={1}>
-        {props.label}
-      </Text>
-    </Pressable>
-  );
-}
-
-// Tiles in rows of four, so the names still fit under them. A shorter last row
-// gets empty spaces, so all tiles are the same size.
-function TileGrid({ children }: { children: ReactNode[] }) {
-  const rows: ReactNode[][] = [];
-  for (let i = 0; i < children.length; i += 4) rows.push(children.slice(i, i + 4));
-  return (
-    <>
-      {rows.map((row, rowIndex) => (
-        <View key={rowIndex} style={styles.options}>
-          {row}
-          {Array.from({ length: 4 - row.length }, (_, i) => (
-            <View key={`empty${i}`} style={styles.optionWrap} />
-          ))}
-        </View>
-      ))}
-    </>
-  );
-}
 
 // A small wheel seen from the side: the tire, the line on it and the rim.
 function WheelPreview({ rim, line, glow }: { rim: string; line: string; glow?: boolean }) {
@@ -502,26 +392,6 @@ const BLOTCHES = [
   [36, 26, 10],
 ];
 
-// Make a color lighter (amount > 0, towards white) or darker (amount < 0, towards black).
-// Example: shade('#2f6bff', 0.5) is halfway between that blue and white.
-function shade(hex: string, amount: number): string {
-  const value = parseInt(hex.slice(1), 16);
-  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  const target = amount > 0 ? 255 : 0;
-  const mixed = channels.map((c) => Math.round(c + (target - c) * Math.abs(amount)));
-  return `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-}
-
-// Is this a light color? Then a dark check mark is easier to see on it.
-function isLight(hex: string): boolean {
-  const value = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  return r * 0.3 + g * 0.6 + b * 0.1 > 180;
-}
-
-// How much the color swatches lean over.
-const TILT = '-12deg';
-
 const styles = StyleSheet.create({
   showroom: {
     height: 350,
@@ -543,65 +413,8 @@ const styles = StyleSheet.create({
     right: 0,
     height: '12%',
   },
-  categories: {
-    flexDirection: 'row',
-    padding: 6,
-    gap: 4,
-  },
-  category: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  categoryActive: {
-    borderColor: colors.cyan,
-    backgroundColor: 'rgba(51,227,252,0.08)',
-  },
-  categoryText: {
-    fontSize: 11,
-    marginTop: 4,
-  },
-  label: {
-    ...type.label,
-  },
   hint: {
     ...type.hint,
-  },
-  // The swatches run to the screen edges, so you can see there's more to swipe to.
-  swatchScroll: {
-    marginHorizontal: -16,
-  },
-  swatches: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 22,
-    paddingVertical: 8, // room for the glow of the chosen swatch
-  },
-  swatch: {
-    width: 58,
-    height: 52,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ skewX: TILT }],
-  },
-  swatchPaint: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 10,
-  },
-  swatchActive: {
-    borderWidth: 3,
-    borderColor: colors.cyan,
-    shadowColor: colors.cyan,
-    shadowOpacity: 0.8,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 0 },
-  },
-  untilt: {
-    transform: [{ skewX: '12deg' }],
   },
   nameRow: {
     flexDirection: 'row',
@@ -616,36 +429,6 @@ const styles = StyleSheet.create({
   options: {
     flexDirection: 'row',
     gap: 10,
-  },
-  optionWrap: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 6,
-  },
-  option: {
-    width: '100%',
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  optionActive: {
-    borderColor: colors.cyan,
-    borderWidth: 2,
-  },
-  optionText: {
-    color: colors.textMuted,
-    fontSize: 12,
-  },
-  checkBadge: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.cyan,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   wheelTire: {
     width: 38,

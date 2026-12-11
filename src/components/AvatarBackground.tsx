@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 
-// The backgrounds you can choose for your profile picture: a sky behind your truck.
+// The backgrounds you can choose for your profile picture: a sky behind your character.
 export const AVATAR_BACKGROUNDS = [
   'sunset',
   'sunny',

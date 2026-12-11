@@ -84,7 +84,7 @@ export default function SettingsScreen({ onClose }: { onClose: () => void }) {
         />
       </Card>
 
-      {/* The sky behind your truck in your profile picture. */}
+      {/* The sky behind your character in your profile picture. */}
       <Card>
         <Text style={styles.label}>{t('background')}</Text>
         <ScrollView
