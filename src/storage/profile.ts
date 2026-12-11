@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { AvatarLook, defaultAvatarLook } from '../avatar/avatarLook';
 import { AvatarBackgroundKind } from '../components/AvatarBackground';
 
 // Your profile, saved on the phone (later also on the server, so friends see it).
@@ -8,14 +7,14 @@ export type Profile = {
   name: string;
   bio: string;
   background: AvatarBackgroundKind; // the sky behind your profile picture
-  avatar: AvatarLook; // your character: the face in your profile picture
+  avatar: number; // your character in your profile picture (see src/avatar/avatars.ts)
 };
 
 export const defaultProfile: Profile = {
   name: 'Driver',
   bio: '',
   background: 'sunset',
-  avatar: defaultAvatarLook,
+  avatar: 0,
 };
 
 const KEY = 'profile';
@@ -32,7 +31,8 @@ export async function loadProfile(): Promise<Profile> {
     return {
       ...defaultProfile,
       ...profile,
-      avatar: { ...defaultAvatarLook, ...profile.avatar },
+      // A test version saved a built character here instead of a number.
+      avatar: typeof profile.avatar === 'number' ? profile.avatar : 0,
     };
   } catch {
     return defaultProfile;

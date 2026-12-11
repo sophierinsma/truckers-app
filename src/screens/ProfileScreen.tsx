@@ -1,26 +1,25 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import AvatarBackground, { AvatarBackgroundKind } from '../components/AvatarBackground';
 import { Card, ProgressBar, Screen, Tag } from '../components/ui';
 import { t } from '../i18n';
 import { useProfile } from '../storage/profile';
 import SettingsScreen from './SettingsScreen';
-import AvatarEditorScreen from './AvatarEditorScreen';
-import Avatar from '../components/Avatar';
-import { AvatarLook, defaultAvatarLook } from '../avatar/avatarLook';
+import AvatarPickerScreen from './AvatarPickerScreen';
+import { avatarImage } from '../avatar/avatars';
 import { previewDriver } from '../mock/previewData';
 import { colors, type } from '../theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 
-// Example friends: their character and their background.
-const FRIENDS: [Partial<AvatarLook>, AvatarBackgroundKind][] = [
-  [{ skin: 6, hair: 'afro', hairColor: 0, headwear: 'none', facialHair: 'beard', clothesColor: 3 }, 'sunny'],
-  [{ skin: 0, hair: 'long', hairColor: 5, headwear: 'none', eyeColor: 3, glasses: 'round', clothesColor: 1 }, 'clear'],
-  [{ skin: 4, hair: 'none', facialHair: 'goatee', headwear: 'none', glasses: 'aviators', clothesColor: 6 }, 'winter'],
-  [{ skin: 2, hair: 'bun', hairColor: 4, headwear: 'none', eyeColor: 5, clothesColor: 5 }, 'autumn'],
+// Example friends: their character (a number in src/avatar/avatars.ts) and their background.
+const FRIENDS: [number, AvatarBackgroundKind][] = [
+  [11, 'sunny'],
+  [21, 'clear'],
+  [30, 'winter'],
+  [41, 'autumn'],
 ];
 
 // PREVIEW: your driver profile, with example numbers.
@@ -45,11 +44,11 @@ export default function ProfileScreen() {
       {/* Name, level and XP */}
       <Card style={styles.headerCard}>
         {/* Your profile picture: your character, against the sky you chose.
-            Tap it to change your character. */}
+            Tap it to choose another character. */}
         <Pressable onPress={() => setAvatarOpen(true)}>
           <View style={styles.avatar}>
             <AvatarBackground kind={background} />
-            <Avatar look={profile.avatar} size={92} crop="portrait" />
+            <Image source={avatarImage(profile.avatar)} style={styles.avatarImage} />
           </View>
           <View style={styles.editBadge}>
             <MaterialCommunityIcons name="pencil" size={14} color={colors.textOnAccent} />
@@ -104,7 +103,7 @@ export default function ProfileScreen() {
           {FRIENDS.map(([friend, sky]) => (
             <View key={sky} style={styles.friend}>
               <AvatarBackground kind={sky} />
-              <Avatar look={{ ...defaultAvatarLook, ...friend }} size={48} crop="portrait" />
+              <Image source={avatarImage(friend)} style={styles.friendImage} />
             </View>
           ))}
           <View style={[styles.friend, styles.addFriend]}>
@@ -115,7 +114,7 @@ export default function ProfileScreen() {
     </Screen>
     {/* Settings open on top of the profile. */}
     {settingsOpen && <SettingsScreen onClose={() => setSettingsOpen(false)} />}
-    {avatarOpen && <AvatarEditorScreen onClose={() => setAvatarOpen(false)} />}
+    {avatarOpen && <AvatarPickerScreen onClose={() => setAvatarOpen(false)} />}
     </>
   );
 }
@@ -145,6 +144,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarImage: {
+    width: 84,
+    height: 84,
+  },
+  friendImage: {
+    width: 44,
+    height: 44,
   },
   // A small pencil in the corner, to show you can change your character.
   editBadge: {

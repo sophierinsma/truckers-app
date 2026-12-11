@@ -111,10 +111,10 @@ export function Swatch(props: {
   );
 }
 
-// A square glass tile with something on top and a label below.
+// A square glass tile with something on top and (optionally) a label below.
 export function OptionTile(props: {
   active: boolean;
-  label: string;
+  label?: string;
   onPress: () => void;
   checked?: boolean;
   children: ReactNode;
@@ -129,9 +129,11 @@ export function OptionTile(props: {
           </View>
         )}
       </Glass>
-      <Text style={[styles.optionText, props.active && { color: colors.text }]} numberOfLines={1}>
-        {props.label}
-      </Text>
+      {props.label !== undefined && (
+        <Text style={[styles.optionText, props.active && { color: colors.text }]} numberOfLines={1}>
+          {props.label}
+        </Text>
+      )}
     </Pressable>
   );
 }
