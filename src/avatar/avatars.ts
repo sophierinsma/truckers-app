@@ -46,9 +46,6 @@ export const AVATARS: ImageSourcePropType[] = [
   require('../../assets/avatars/40.webp'),
   require('../../assets/avatars/41.webp'),
   require('../../assets/avatars/42.webp'),
-  require('../../assets/avatars/43.webp'),
-  require('../../assets/avatars/44.webp'),
-  require('../../assets/avatars/45.webp'),
 ];
 
 // The picture for a saved choice (the first one if the number isn't valid).

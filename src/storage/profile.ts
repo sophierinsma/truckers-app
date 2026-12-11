@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
+import { AVATARS } from '../avatar/avatars';
 import { AvatarBackgroundKind } from '../components/AvatarBackground';
 
 // Your profile, saved on the phone (later also on the server, so friends see it).
@@ -31,8 +32,10 @@ export async function loadProfile(): Promise<Profile> {
     return {
       ...defaultProfile,
       ...profile,
-      // A test version saved a built character here instead of a number.
-      avatar: typeof profile.avatar === 'number' ? profile.avatar : 0,
+      // A test version saved a built character here instead of a number, and
+      // a few characters were removed later: use the first one then.
+      avatar:
+        Number.isInteger(profile.avatar) && profile.avatar < AVATARS.length ? profile.avatar : 0,
     };
   } catch {
     return defaultProfile;
