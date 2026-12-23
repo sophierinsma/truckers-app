@@ -289,7 +289,8 @@ The texts in four languages move from `translations.ts` to one Xcode String Cata
 one-time script so nothing gets mistyped. The phone's language decides, with English as the
 fallback.
 
-- Of the 120 texts, 116 move. `remove`, `truck`, `trailer` and `longHaul` are not used anywhere.
+- Of the 120 texts, 117 move. `truck`, `trailer` and `longHaul` are not used anywhere. `remove` is
+  not used either, but becomes the screen reader label of the remove button.
 - Two texts sit outside the translations today and are added in all four languages: the default
   name "Driver" and the season theme "Retro Trucks".
 - Paint names stay English, as they are now.
