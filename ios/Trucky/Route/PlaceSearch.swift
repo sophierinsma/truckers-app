@@ -1,0 +1,147 @@
+import CoreLocation
+
+/// Apple's address search, or nothing in the captures.
+protocol Geocoder: Sendable {
+  /// Nil when there is no such address.
+  func find(_ text: String) async throws -> Place?
+}
+
+/// Finds a place by name or address.
+struct PlaceSearch {
+  private let http: any HTTP
+  private let geocoder: any Geocoder
+
+  init(http: any HTTP, geocoder: any Geocoder) {
+    self.http = http
+    self.geocoder = geocoder
+  }
+
+  /// Tries Photon with the text as typed, then with a space between letters and numbers
+  /// ("eetcafe55" → "eetcafe 55"), then Apple. Nil when nothing was found.
+  func find(_ text: String, near: Coordinate?) async -> Place? {
+    let spaced = text.replacing(/([a-zA-Z])([0-9])/.matchingSemantics(.unicodeScalar)) {
+      "\($0.1) \($0.2)"
+    }
+    var attempts: [() async throws -> Place?] = [{ try await photon(text, near: near) }]
+    if spaced != text { attempts.append({ try await photon(spaced, near: near) }) }
+    attempts.append({ try await geocoder.find(text) })
+
+    for attempt in attempts {
+      // Also after a step that failed because the search was cancelled.
+      if Task.isCancelled { return nil }
+      // A failed step is not logged: the error holds the address.
+      if let place = try? await attempt() { return place }
+    }
+    return nil
+  }
+
+  /// Photon is a free search service built on OpenStreetMap. It also finds businesses by
+  /// name, and copes with small typos.
+  private func photon(_ text: String, near: Coordinate?) async throws -> Place? {
+    var query = "q=\(encodeURIComponent(text))&limit=1"
+    // Prefer results close to the driver.
+    if let near { query += "&lat=\(plain(near.latitude))&lon=\(plain(near.longitude))" }
+    var request = URLRequest(
+      service: URL(string: "https://photon.komoot.io/api/?\(query)")!, timeout: 10)
+    request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+    let answer = try JSONDecoder().decode(PhotonAnswer.self, from: try await http.data(for: request))
+    guard let feature = answer.features.first else { return nil }
+    let lonLat = feature.geometry.coordinates
+    guard lonLat.count >= 2 else { throw BadAnswer() }
+    let properties = feature.properties
+    let milliseconds = Int(Date().timeIntervalSince1970 * 1000)
+    return Place(
+      id: "\(properties.osm_type ?? "")/\(properties.osm_id ?? 0)/\(milliseconds)",
+      name: properties.name(typed: text),
+      coordinate: Coordinate(latitude: lonLat[1], longitude: lonLat[0]),
+      kind: .stop)
+  }
+}
+
+/// What Photon sends back (only the parts we use).
+private struct PhotonAnswer: Decodable {
+  struct Feature: Decodable {
+    struct Geometry: Decodable { var coordinates: [Double] }  // longitude, latitude
+    var geometry: Geometry
+    var properties: Properties
+  }
+
+  struct Properties: Decodable {
+    var osm_type: String?
+    var osm_id: Int?
+    var name: String?
+    var street: String?
+    var housenumber: String?
+    var city: String?
+
+    /// A readable name, e.g. "Eetcafé 55, Bolsward" or "Stationsweg 1, Utrecht".
+    func name(typed: String) -> String {
+      let address = joined(street, housenumber)
+      let main = name ?? (address.isEmpty ? fixCapitals(typed) : address)
+      guard let city, !city.isEmpty, city != main else { return main }
+      return "\(main), \(city)"
+    }
+  }
+
+  var features: [Feature]
+}
+
+/// "Markt 5", or whichever of the two there is.
+private func joined(_ street: String?, _ number: String?) -> String {
+  [street, number].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+}
+
+/// Escapes the same characters as the function of this name in JavaScript.
+func encodeURIComponent(_ text: String) -> String {
+  let kept = CharacterSet(
+    charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
+  return text.addingPercentEncoding(withAllowedCharacters: kept) ?? ""
+}
+
+/// The phone's own map service. Good at plain addresses, not at business names.
+struct AppleGeocoder: Geocoder {
+  func find(_ text: String) async throws -> Place? {
+    let lookup = await AppleLookup()
+    return try await withTaskCancellationHandler {
+      try await lookup.find(text)
+    } onCancel: {
+      Task { await lookup.cancel() }
+    }
+  }
+}
+
+/// One search with `CLGeocoder`, which takes only one request at a time. Apple has
+/// deprecated it in iOS 26; its replacement is missing on iOS 18.
+@MainActor private final class AppleLookup {
+  private let geocoder = CLGeocoder()
+
+  func find(_ text: String) async throws -> Place? {
+    // Cancelling before this leaves `cancel()` nothing to stop.
+    try Task.checkCancellation()
+    let found = try await geocoder.geocodeAddressString(text)
+    guard let location = found.first?.location else { return nil }
+
+    // Ask for the official address at that spot, so the name is written correctly.
+    var name = fixCapitals(text)
+    // Without that answer the typed text stays.
+    if !Task.isCancelled,
+      let address = try? await geocoder.reverseGeocodeLocation(location).first,
+      let street = address.thoroughfare, !street.isEmpty
+    {
+      name = joined(street, address.subThoroughfare)
+      if let city = address.locality, !city.isEmpty { name += ", \(city)" }
+    }
+    try Task.checkCancellation()
+    return Place(
+      id: "\(Int(Date().timeIntervalSince1970 * 1000))",
+      name: name,
+      coordinate: Coordinate(
+        latitude: location.coordinate.latitude, longitude: location.coordinate.longitude),
+      kind: .stop)
+  }
+
+  func cancel() {
+    geocoder.cancelGeocode()
+  }
+}
