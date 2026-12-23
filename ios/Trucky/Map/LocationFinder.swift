@@ -24,7 +24,7 @@ struct DeviceLocationFinder: LocationFinder {
 
 /// One question to Core Location, which answers on the main thread.
 @MainActor private final class LocationRequest: NSObject {
-  private let manager = CLLocationManager()
+  private var manager: CLLocationManager?
   /// Nil once answered, so that it gets one answer only.
   private var continuation: CheckedContinuation<Coordinate, any Error>?
   private var asked = false
@@ -34,18 +34,23 @@ struct DeviceLocationFinder: LocationFinder {
     try Task.checkCancellation()
     return try await withCheckedThrowingContinuation { continuation in
       self.continuation = continuation
+      // Made and given its delegate in one go: a manager tells the permission soon after
+      // it is made, and a delegate that is set a moment later may never hear of it.
+      let manager = CLLocationManager()
       // The accuracy that expo-location asks for by default.
       manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
       // Core Location now tells the permission, also when that was settled long ago.
       manager.delegate = self
+      self.manager = manager
     }
   }
 
   func finish(_ result: Result<Coordinate, any Error>) {
     continuation?.resume(with: result)
     continuation = nil
-    manager.delegate = nil
-    manager.stopUpdatingLocation()
+    manager?.delegate = nil
+    manager?.stopUpdatingLocation()
+    manager = nil
   }
 }
 

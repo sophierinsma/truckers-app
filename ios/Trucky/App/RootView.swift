@@ -7,9 +7,9 @@ struct RootView: View {
   private static let longestLoading = 6.0
 
   @State private var tab = Tab.map
-  /// While driving only the map is shown: no tab bar (safety first).
-  @State private var driving = false
-  @State private var mapReady = false
+  /// Lives as long as the app, so the route is kept.
+  @State private var map = RootView.makeMap()
+  @State private var tookTooLong = false
   @State private var loading = true
 
   var body: some View {
@@ -18,10 +18,11 @@ struct RootView: View {
         VStack(spacing: 0) {
           ZStack {
             // The map always stays alive, so the route is kept when you switch tabs.
-            MapSlot { mapReady = true }
+            MapScreen(model: map)
             tabScreen
           }
-          if !driving {
+          // While driving only the map is shown: no tab bar (safety first).
+          if !map.isDriving {
             TabBar(
               active: tab, width: screen.size.width, bottomInset: screen.safeAreaInsets.bottom
             ) { tab = $0 }
@@ -30,7 +31,7 @@ struct RootView: View {
         .ignoresSafeArea(edges: .bottom)
       }
       if loading {
-        LoadingScreen(ready: mapReady) { loading = false }
+        LoadingScreen(ready: map.status != .loading || tookTooLong) { loading = false }
       }
     }
     .background(Theme.colors.background.ignoresSafeArea())
@@ -38,8 +39,16 @@ struct RootView: View {
     .ignoresSafeArea(.keyboard)
     .task {
       try? await Task.sleep(for: .seconds(Self.longestLoading))
-      mapReady = true
+      tookTooLong = true
     }
+  }
+
+  private static func makeMap() -> MapModel {
+    let services = Services.forApp()
+    return MapModel(
+      search: PlaceSearch(http: services.http, geocoder: services.geocoder),
+      router: Router(http: services.http, server: services.server),
+      locationFinder: Services.locationFinder())
   }
 
   /// The other tabs lie on top of the map.
@@ -51,22 +60,5 @@ struct RootView: View {
     case .season: Screen(title: t(.tabSeason)) {}
     case .profile: Screen(title: t(.driverProfile), dusk: true) {}
     }
-  }
-}
-
-/// The place of the map, which comes later. It is ready at once, except in a capture
-/// where the location never comes.
-private struct MapSlot: View {
-  let onReady: () -> Void
-
-  var body: some View {
-    Theme.colors.background
-      .ignoresSafeArea()
-      .onAppear {
-        #if DEBUG
-          if CaptureMode.current.slow.contains("location") { return }
-        #endif
-        onReady()
-      }
   }
 }

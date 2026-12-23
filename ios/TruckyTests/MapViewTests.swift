@@ -1,0 +1,375 @@
+import MapKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Trucky
+
+// What src/screens/MapScreen.tsx shows on the map, and how react-native-maps puts it on
+// MKMapView.
+
+private let home = Coordinate(latitude: 52.0894, longitude: 5.11)
+
+private func place(_ id: String, latitude: Double, kind: Place.Kind = .stop) -> Place {
+  Place(
+    id: id, name: "name \(id)", coordinate: Coordinate(latitude: latitude, longitude: 5.3),
+    kind: kind)
+}
+
+private struct Finder: LocationFinder {
+  func find() async throws -> Coordinate { home }
+}
+
+@MainActor private func model() -> MapModel {
+  let http = FakeHTTP { _ in
+    json(
+      #"{"routes":[{"distance":1,"duration":60,"geometry":{"coordinates":[[5.11,52.0894],[5.11,52.2]]}}]}"#
+    )
+  }
+  return MapModel(
+    search: PlaceSearch(http: http, geocoder: FakeGeocoder()),
+    router: Router(http: http, server: nil), locationFinder: Finder())
+}
+
+/// Remembers the moves instead of only making them.
+private final class RecordingMapView: TruckMapView {
+  var regions: [(MKCoordinateRegion, Bool)] = []
+  var rects: [(MKMapRect, UIEdgeInsets, Bool)] = []
+
+  override func setRegion(_ region: MKCoordinateRegion, animated: Bool) {
+    regions.append((region, animated))
+    super.setRegion(region, animated: animated)
+  }
+
+  override func setVisibleMapRect(_ rect: MKMapRect, edgePadding: UIEdgeInsets, animated: Bool) {
+    rects.append((rect, edgePadding, animated))
+    super.setVisibleMapRect(rect, edgePadding: edgePadding, animated: animated)
+  }
+}
+
+@MainActor private func mapView() -> RecordingMapView {
+  let view = RecordingMapView(frame: CGRect(x: 0, y: 0, width: 393, height: 756))
+  view.layoutIfNeeded()
+  view.regions = []
+  view.rects = []
+  return view
+}
+
+@MainActor private func show(_ content: MapLayers, on view: TruckMapView) {
+  view.show(content, truck: nil, cabColor: .blue, textSize: .large, displayScale: 3)
+}
+
+private func content(
+  stops: [Place] = [], destination: Place? = nil, route: [Coordinate]? = nil,
+  truck: Coordinate? = home
+) -> MapLayers {
+  let points = (truck.map { [$0] } ?? []) + (stops + [destination].compactMap { $0 }).map(\.coordinate)
+  return MapLayers(
+    stops: stops, destination: destination, route: route, routePoints: points, truck: truck)
+}
+
+@MainActor private func pins(_ view: MKMapView) -> [PinAnnotation] {
+  view.annotations.compactMap { $0 as? PinAnnotation }.sorted { $0.pin.id < $1.pin.id }
+}
+
+// MARK: - What is on the map
+
+@Test func stopsGetTheirNumberBreaksAPauseAndTheEndACup() {
+  let stops = [
+    place("a", latitude: 52.2), place("b", latitude: 52.3, kind: .rest),
+    place("c", latitude: 52.4),
+  ]
+  let shown = content(stops: stops, destination: place("d", latitude: 52.5))
+  #expect(shown.pins.map(\.look) == [.stop(1), .rest, .stop(2), .destination])
+  #expect(shown.pins.map(\.name) == ["name a", "name b", "name c", "name d"])
+  // The same place as a stop and as the end is two pins.
+  let twice = content(stops: [stops[0]], destination: stops[0])
+  #expect(Set(twice.pins.map(\.id)).count == 2)
+}
+
+@Test func aDashedLineBeforeTheStartAndTheRouteWhileDriving() {
+  #expect(content().line == nil)
+  #expect(content(truck: nil).line == nil)
+  let a = place("a", latitude: 52.2)
+  #expect(content(stops: [a]).line == .planned([home, a.coordinate]))
+  let path = [home, a.coordinate, home]
+  #expect(content(stops: [a], route: path).line == .driving(path))
+}
+
+@MainActor @Test func theLinesLookAsInTheOriginal() throws {
+  let view = mapView()
+  show(content(stops: [place("a", latitude: 52.2)]), on: view)
+  let dashed = try #require(view.overlays.first as? RouteLine)
+  #expect(view.overlays.count == 1)
+  let renderer = try #require(
+    view.mapView(view, rendererFor: dashed) as? MKPolylineRenderer)
+  #expect(renderer.lineWidth == 4)
+  #expect(renderer.lineDashPattern == [10, 8])
+  #expect(renderer.lineCap == .round && renderer.lineJoin == .round)
+
+  show(content(route: [home, place("a", latitude: 52.2).coordinate]), on: view)
+  // The wide soft line lies under the sharp one.
+  let lines = view.overlays.compactMap { $0 as? RouteLine }
+  #expect(lines.map(\.style) == [.glow, .sharp])
+  let renderers = lines.compactMap { view.mapView(view, rendererFor: $0) as? MKPolylineRenderer }
+  #expect(renderers.map(\.lineWidth) == [14, 5])
+  #expect(renderers.allSatisfy { $0.lineDashPattern == nil })
+  #expect(renderers.map { $0.strokeColor?.cgColor.alpha } == [0.3, 1])
+}
+
+@MainActor @Test func onlyTheTruckMovesWhenOnlyTheTruckMoved() throws {
+  let view = mapView()
+  let route = [home, place("a", latitude: 52.2).coordinate]
+  let stops = [place("a", latitude: 52.2)]
+  show(content(stops: stops, route: route), on: view)
+  let annotations = view.annotations.map { ObjectIdentifier($0) }
+  let overlays = view.overlays.map { ObjectIdentifier($0) }
+
+  let further = Coordinate(latitude: 52.1, longitude: 5.11)
+  show(content(stops: stops, route: route, truck: further), on: view)
+  #expect(Set(view.annotations.map { ObjectIdentifier($0) }) == Set(annotations))
+  #expect(view.overlays.map { ObjectIdentifier($0) } == overlays)
+  let truck = try #require(view.annotations.compactMap { $0 as? TruckAnnotation }.first)
+  #expect(truck.coordinate.latitude == 52.1)
+}
+
+@MainActor @Test func pinsFollowTheStops() {
+  let view = mapView()
+  let a = place("a", latitude: 52.2)
+  let b = place("b", latitude: 52.3)
+  show(content(stops: [a, b]), on: view)
+  let second = pins(view)[1]
+  show(content(stops: [b]), on: view)
+  // The same pin, with another number.
+  #expect(pins(view).count == 1)
+  #expect(pins(view).first === second)
+  #expect(second.pin.look == .stop(1))
+}
+
+// MARK: - Pins and truck
+
+@MainActor @Test func aPinStandsAsInTheOriginal() throws {
+  let view = mapView()
+  show(content(stops: [place("a", latitude: 52.2)]), on: view)
+  let pin = try #require(pins(view).first)
+  let marker = try #require(view.mapView(view, viewFor: pin) as? MarkerView)
+  // The original's MapKit view is as large as the circle, so the circle is on the place.
+  #expect(marker.bounds.size == CGSize(width: 34, height: 34))
+  #expect(marker.picture.frame == CGRect(x: 0, y: 0, width: 34, height: 43))
+  #expect(marker.picture.image?.size == CGSize(width: 34, height: 43))
+  #expect(marker.picture.image?.scale == 3)
+  #expect(marker.centerOffset == .zero)
+  #expect(marker.canShowCallout)
+  #expect(marker.accessibilityLabel == "name a")
+  #expect(pin.title == "name a")
+  #expect(marker.displayPriority == .required)
+}
+
+@MainActor @Test func theTruckStandsUnderThePinsAsInTheOriginal() throws {
+  let view = mapView()
+  show(content(stops: [place("a", latitude: 52.2)]), on: view)
+  let truck = try #require(view.annotations.compactMap { $0 as? TruckAnnotation }.first)
+  let marker = try #require(view.mapView(view, viewFor: truck) as? MarkerView)
+  // As large as the ring, which is on the place; the truck stands above and beside it.
+  #expect(marker.bounds.size == CGSize(width: 172.0 / 3, height: 23))
+  let margin = TruckMarker.glowRoom
+  #expect(
+    marker.picture.frame
+      == CGRect(x: -margin, y: -margin, width: 72 + 2 * margin, height: 72 + 2 * margin))
+  #expect(!marker.canShowCallout)
+  let pin = try #require(view.mapView(view, viewFor: pins(view)[0]) as? MarkerView)
+  #expect(marker.zPriority.rawValue < pin.zPriority.rawValue)
+}
+
+@MainActor @Test func theCabGetsItsColor() throws {
+  let red = try #require(
+    markerPicture(TruckMarker(picture: nil, cabColor: .red), textSize: .large, displayScale: 3))
+  let green = try #require(
+    markerPicture(TruckMarker(picture: nil, cabColor: .green), textSize: .large, displayScale: 3))
+  #expect(red.pngData() != green.pngData())
+}
+
+// MARK: - Camera
+
+@MainActor @Test func aMapStartsOverTheNetherlandsAndIsDark() throws {
+  let view = RecordingMapView(frame: CGRect(x: 0, y: 0, width: 393, height: 756))
+  // MapKit makes moves of its own while it is created.
+  view.regions = []
+  view.setNeedsLayout()
+  view.layoutIfNeeded()
+  #expect(view.overrideUserInterfaceStyle == .dark)
+  let start = try #require(view.regions.first)
+  #expect(start.0.center.latitude == 52.1)
+  #expect(start.0.center.longitude == 5.3)
+  #expect(start.0.span.latitudeDelta == 3 && start.0.span.longitudeDelta == 3)
+  #expect(!start.1)
+}
+
+@MainActor @Test func eachNewMoveIsMadeOnce() throws {
+  let view = mapView()
+  view.move(.zoom(home, span: 0.02), number: 1)
+  view.move(.zoom(home, span: 0.02), number: 1)
+  #expect(view.regions.count == 1)
+  #expect(view.regions[0].0.span.longitudeDelta == 0.02)
+  #expect(view.regions[0].1)
+  // The same move again is a new one.
+  view.move(.zoom(home, span: 0.02), number: 2)
+  #expect(view.regions.count == 2)
+
+  view.move(.follow(home), number: 3)
+  #expect(view.regions.last?.0.span.latitudeDelta == 0.012)
+  #expect(view.regions.last?.1 == true)
+
+  let far = Coordinate(latitude: 52.3, longitude: 5.3)
+  view.move(.fit([home, far], bottom: 240), number: 4)
+  let fit = try #require(view.rects.last)
+  #expect(fit.1 == UIEdgeInsets(top: 100, left: 50, bottom: 240, right: 50))
+  #expect(fit.0.contains(MKMapPoint(far.location)) || fit.0.maxX == MKMapPoint(far.location).x)
+  #expect(abs(fit.0.minX - MKMapPoint(home.location).x) < 1)
+  #expect(fit.2)
+}
+
+// A move that is there before the map has a size is made when it gets one.
+@MainActor @Test func aMoveWaitsForTheMapToHaveASize() {
+  let view = RecordingMapView(frame: .zero)
+  view.regions = []
+  view.move(.zoom(home, span: 0.02), number: 1)
+  #expect(view.regions.isEmpty)
+  view.frame = CGRect(x: 0, y: 0, width: 393, height: 756)
+  view.layoutIfNeeded()
+  // Without the moves MapKit makes itself: the start first, then the waiting move.
+  let spans = view.regions.map { $0.0.span.latitudeDelta }.filter { [3, 0.02].contains($0) }
+  #expect(spans == [3, 0.02])
+}
+
+@MainActor @Test func theSameMoveTwiceCountsTwice() async {
+  let map = model()
+  await map.findLocation()
+  map.addBreak(place("a", latitude: 52.2))
+  map.addBreak(place("a", latitude: 52.2))
+  let move = map.camera
+  let moves = map.cameraMoves
+  map.moveStopUp(id: map.stops[1].id)
+  #expect(map.camera == move)
+  #expect(map.cameraMoves == moves + 1)
+}
+
+// The map changes size when the tab bar goes or comes back.
+@MainActor @Test func aNewSizeMakesAMoveThatStillHoldsAgain() {
+  func resize(_ view: RecordingMapView) {
+    view.regions = []
+    view.rects = []
+    view.frame.size.height += 100
+    view.layoutIfNeeded()
+  }
+  func follows(_ view: RecordingMapView) -> Int {
+    view.regions.filter { $0.0.span.latitudeDelta == 0.012 }.count
+  }
+  let view = mapView()
+  show(content(route: [home, place("a", latitude: 52.2).coordinate]), on: view)
+  view.move(.follow(home), number: 1)
+  resize(view)
+  #expect(follows(view) == 1)
+
+  // Stopped without anything to keep in view: the map stays where it is.
+  show(content(), on: view)
+  resize(view)
+  #expect(follows(view) == 0)
+
+  view.move(.fit([home, place("a", latitude: 52.2).coordinate], bottom: 40), number: 2)
+  resize(view)
+  #expect(view.rects.count == 1)
+
+  // The driver may have moved the map since a zoom.
+  view.move(.zoom(home, span: 0.02), number: 3)
+  resize(view)
+  #expect(view.regions.allSatisfy { $0.0.span.latitudeDelta != 0.02 })
+  #expect(view.rects.isEmpty)
+}
+
+// MARK: - The blur while typing
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theBlurIsThereOnlyWhileTyping() async throws {
+  let view = TypingBlurView(frame: CGRect(x: 0, y: 0, width: 393, height: 756))
+  let middle = CGPoint(x: 100, y: 100)
+  #expect(view.blur == nil)
+  #expect(view.alpha == 0)
+  #expect(view.hitTest(middle, with: nil) == nil)
+
+  NotificationCenter.default.post(name: UIResponder.keyboardWillShowNotification, object: nil)
+  #expect(view.blur?.intensity == 30)
+  #expect(view.blur?.frame == view.bounds)
+  #expect(view.alpha == 1)
+  #expect(view.hitTest(middle, with: nil) === view)
+  let fade = try #require(view.layer.animation(forKey: "fade"))
+  #expect(fade.duration == 0.25)
+
+  NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+  // No taps from the start of the fade.
+  #expect(view.hitTest(middle, with: nil) == nil)
+  while view.blur != nil { try await Task.sleep(for: .milliseconds(20)) }
+  #expect(view.alpha == 0)
+}
+
+// Without the keyboard a tap anywhere reaches the map.
+@MainActor @Test(.timeLimit(.minutes(1))) func tapsReachTheMap() async throws {
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  window.rootViewController = UIHostingController(rootView: MapScreen(model: model()))
+  window.isHidden = false
+  defer { window.isHidden = true }
+  try await Task.sleep(for: .milliseconds(200))
+  window.layoutIfNeeded()
+  var hit = window.hitTest(CGPoint(x: window.bounds.midX, y: 150), with: nil)
+  while let view = hit, !(view is TruckMapView) { hit = view.superview }
+  #expect(hit is TruckMapView)
+}
+
+// MARK: - In SwiftUI
+
+/// As the app lays it out: what lies under the map goes while driving.
+private struct Frame: View {
+  let model: MapModel
+
+  var body: some View {
+    VStack(spacing: 0) {
+      MapCanvas(model: model, truck: nil, cabColor: .blue)
+      if !model.isDriving { Color.clear.frame(height: 100) }
+    }
+  }
+}
+
+// The tab bar goes in the same update as the move to the truck. A region set on the old
+// size comes out closer by as much as the map grows.
+@MainActor @Test(.timeLimit(.minutes(1))) func theFirstFollowFitsTheNewSizeOfTheMap() async throws {
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  let map = model()
+  await map.findLocation()
+  window.rootViewController = UIHostingController(rootView: Frame(model: map))
+  window.isHidden = false
+  defer { window.isHidden = true }
+  try await Task.sleep(for: .seconds(1))
+  var queue: [UIView] = [window]
+  var canvas: TruckMapView?
+  while let view = queue.popLast() {
+    canvas = canvas ?? view as? TruckMapView
+    queue += view.subviews
+  }
+  let view = try #require(canvas)
+  let before = view.bounds.height
+
+  #expect(await map.startRoute())
+  try await Task.sleep(for: .seconds(2))
+  #expect(view.bounds.height == before + 100)
+  // 0.012 degrees across the width, which is the narrow side.
+  #expect(abs(view.region.span.longitudeDelta - 0.012) < 0.0004)
+}
+
+@MainActor @Test func theTextOnAPinGrowsWithTheTextSizeButNotTheCircle() throws {
+  let normal = try #require(
+    markerPicture(MapPin(look: .stop(1)), textSize: .large, displayScale: 3))
+  let large = try #require(
+    markerPicture(MapPin(look: .stop(1)), textSize: .accessibility1, displayScale: 3))
+  #expect(normal.size == large.size)
+  #expect(normal.pngData() != large.pngData())
+}

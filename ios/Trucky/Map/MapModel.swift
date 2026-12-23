@@ -23,7 +23,9 @@ final class MapModel {
   private(set) var destination: Place? { didSet { if destination != oldValue { fit() } } }
   private(set) var drivenKm = 0.0
   /// The last move the map must make.
-  private(set) var camera: CameraMove?
+  private(set) var camera: CameraMove? { didSet { cameraMoves += 1 } }
+  /// Tells a new move from the one before, also when both are the same.
+  private(set) var cameraMoves = 0
   var panelHeight: CGFloat = 0 { didSet { if panelHeight != oldValue { fit() } } }
 
   /// Only while driving.

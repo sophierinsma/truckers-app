@@ -1,0 +1,365 @@
+import MapKit
+import SwiftUI
+
+extension Coordinate {
+  var location: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+}
+
+/// What lies on the map. Compared part by part, so only what changed is made again.
+struct MapLayers: Equatable {
+  struct Pin: Equatable {
+    var id: String
+    var name: String
+    var coordinate: Coordinate
+    var look: PinLook
+  }
+
+  /// The dashed line before the start, or the route over the roads.
+  enum Line: Equatable { case planned([Coordinate]), driving([Coordinate]) }
+
+  var pins: [Pin]
+  var line: Line?
+  var truck: Coordinate?
+
+  init(
+    stops: [Place], destination: Place?, route: [Coordinate]?, routePoints: [Coordinate],
+    truck: Coordinate?
+  ) {
+    pins = zip(stops, stopNumbers(stops)).map { stop, number in
+      Pin(
+        id: "stop:\(stop.id)", name: stop.name, coordinate: stop.coordinate,
+        look: number.map(PinLook.stop) ?? .rest)
+    }
+    if let destination {
+      pins.append(
+        Pin(
+          id: "end:\(destination.id)", name: destination.name,
+          coordinate: destination.coordinate, look: .destination))
+    }
+    if let route {
+      line = .driving(route)
+    } else if routePoints.count >= 2 {
+      line = .planned(routePoints)
+    }
+    self.truck = truck
+  }
+}
+
+extension MapLayers {
+  @MainActor init(_ map: MapModel) {
+    self.init(
+      stops: map.stops, destination: map.destination, route: map.route?.path,
+      routePoints: map.routePoints, truck: map.truckPosition)
+  }
+}
+
+final class PinAnnotation: NSObject, MKAnnotation {
+  var pin: MapLayers.Pin
+  @objc dynamic var coordinate: CLLocationCoordinate2D
+  @objc dynamic var title: String?
+
+  init(_ pin: MapLayers.Pin) {
+    self.pin = pin
+    coordinate = pin.coordinate.location
+    title = pin.name
+  }
+}
+
+final class TruckAnnotation: NSObject, MKAnnotation {
+  @objc dynamic var coordinate: CLLocationCoordinate2D
+
+  init(_ coordinate: Coordinate) {
+    self.coordinate = coordinate.location
+  }
+}
+
+final class RouteLine: MKPolyline {
+  /// The dashed line, and the wide soft and the sharp line of the route.
+  enum Style { case planned, glow, sharp }
+  var style = Style.planned
+
+  static func make(_ points: [Coordinate], _ style: Style) -> RouteLine {
+    let locations = points.map(\.location)
+    let line = RouteLine(coordinates: locations, count: locations.count)
+    line.style = style
+    return line
+  }
+}
+
+/// A picture on the map, placed as react-native-maps places a marker: the view MapKit
+/// knows is only as large as the first part of the picture (the circle of a pin, the
+/// ring under the truck). That part is centred on the place; the rest hangs out of it.
+final class MarkerView: MKAnnotationView {
+  let picture = UIImageView()
+
+  override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+    super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+    addSubview(picture)
+    displayPriority = .required
+  }
+
+  required init?(coder: NSCoder) { nil }
+}
+
+/// Apple's map with the pins, the lines and the truck. It is set up as react-native-maps
+/// sets it up, which changes nothing of MapKit but the dark look.
+class TruckMapView: MKMapView, MKMapViewDelegate {
+  /// Where the map starts before we know your location: the Netherlands.
+  private static let start = MKCoordinateRegion(
+    center: CLLocationCoordinate2D(latitude: 52.1, longitude: 5.3),
+    span: MKCoordinateSpan(latitudeDelta: 3, longitudeDelta: 3))
+
+  private var line: MapLayers.Line?
+  private var pins: [String: PinAnnotation] = [:]
+  private var truck: TruckAnnotation?
+
+  private var cab: (picture: UIImage?, color: Color) = (nil, .clear)
+  private var textSize = DynamicTypeSize.large
+  private var scale: CGFloat = 3
+  /// Each look is drawn once.
+  private var pinPictures: [PinLook: UIImage] = [:]
+  private var truckPicture: UIImage?
+
+  private var movesSeen = 0
+  private var waitingMove: CameraMove?
+  private var lastMove: CameraMove?
+  private var size = CGSize.zero
+  private var started = false
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    delegate = self
+    overrideUserInterfaceStyle = .dark
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  // MARK: - What lies on the map
+
+  func show(
+    _ layers: MapLayers, truck picture: UIImage?, cabColor: Color, textSize: DynamicTypeSize,
+    displayScale: CGFloat
+  ) {
+    let resized = textSize != self.textSize || displayScale != scale
+    if resized || picture !== cab.picture || cabColor != cab.color {
+      cab = (picture, cabColor)
+      truckPicture = nil
+      if let truck, let view = view(for: truck) as? MarkerView { dress(view) }
+    }
+    if resized {
+      self.textSize = textSize
+      scale = displayScale
+      pinPictures = [:]
+      truckPicture = nil
+      for pin in pins.values {
+        if let view = view(for: pin) as? MarkerView { dress(view, pin.pin.look) }
+      }
+    }
+    show(layers.line)
+    // The truck comes first, as in the original: it lies under the pins.
+    show(truck: layers.truck)
+    show(layers.pins)
+  }
+
+  private func show(_ new: MapLayers.Line?) {
+    guard new != line else { return }
+    line = new
+    removeOverlays(overlays)
+    switch new {
+    case .planned(let points): addOverlay(RouteLine.make(points, .planned))
+    case .driving(let points):
+      addOverlay(RouteLine.make(points, .glow))
+      addOverlay(RouteLine.make(points, .sharp))
+    case nil: break
+    }
+  }
+
+  private func show(truck position: Coordinate?) {
+    guard let position else {
+      if let truck { removeAnnotation(truck) }
+      truck = nil
+      return
+    }
+    if let truck {
+      let new = position.location
+      if truck.coordinate.latitude != new.latitude || truck.coordinate.longitude != new.longitude {
+        truck.coordinate = new
+      }
+    } else {
+      let new = TruckAnnotation(position)
+      truck = new
+      addAnnotation(new)
+    }
+  }
+
+  private func show(_ new: [MapLayers.Pin]) {
+    for (id, annotation) in pins where !new.contains(where: { $0.id == id }) {
+      removeAnnotation(annotation)
+      pins[id] = nil
+    }
+    for pin in new {
+      guard let annotation = pins[pin.id] else {
+        let annotation = PinAnnotation(pin)
+        pins[pin.id] = annotation
+        addAnnotation(annotation)
+        continue
+      }
+      let old = annotation.pin
+      guard old != pin else { continue }
+      annotation.pin = pin
+      if old.coordinate != pin.coordinate { annotation.coordinate = pin.coordinate.location }
+      if old.name != pin.name { annotation.title = pin.name }
+      if let view = view(for: annotation) as? MarkerView {
+        view.accessibilityLabel = pin.name
+        if old.look != pin.look { dress(view, pin.look) }
+      }
+    }
+  }
+
+  private func dress(_ view: MarkerView, _ look: PinLook) {
+    let picture =
+      pinPictures[look]
+      ?? markerPicture(MapPin(look: look), textSize: textSize, displayScale: scale)
+    pinPictures[look] = picture
+    view.picture.image = picture
+    view.bounds.size = CGSize(width: MapPin.size, height: MapPin.size)
+    view.picture.frame = CGRect(origin: .zero, size: picture?.size ?? .zero)
+  }
+
+  /// The truck.
+  private func dress(_ view: MarkerView) {
+    truckPicture =
+      truckPicture
+      ?? markerPicture(
+        TruckMarker(picture: cab.picture, cabColor: cab.color), textSize: textSize,
+        displayScale: scale)
+    view.picture.image = truckPicture
+    view.bounds.size = TruckMarker.ring.size
+    let room = TruckMarker.glowRoom
+    view.picture.frame = CGRect(x: 0, y: 0, width: TruckMarker.size, height: TruckMarker.size)
+      .insetBy(dx: -room, dy: -room)
+  }
+
+  // MARK: - Camera
+
+  /// Makes a move that was not made yet. `number` tells a new move from the one before,
+  /// also when both are the same: any other update must leave a panned map alone.
+  func move(_ camera: CameraMove?, number: Int) {
+    guard number != movesSeen else { return }
+    movesSeen = number
+    waitingMove = camera
+    lastMove = camera
+    makeMoves()
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    if bounds.size != size, !bounds.isEmpty {
+      size = bounds.size
+      // MapKit keeps the height of its camera when the map grows or shrinks, so a move made
+      // for the old size is off. The tab bar goes and comes back in the same update as the
+      // move of a start or stop, and the new size may come after it.
+      if moveStillHolds { waitingMove = lastMove }
+    }
+    makeMoves()
+  }
+
+  /// Following while driving, and keeping all in view. A zoom is not made again: the
+  /// driver may have moved the map since.
+  private var moveStillHolds: Bool {
+    switch (lastMove, line) {
+    case (.follow, .driving), (.fit, _): true
+    default: false
+    }
+  }
+
+  /// A region only comes out right once the map has a size.
+  private func makeMoves() {
+    guard !bounds.isEmpty else { return }
+    if !started {
+      started = true
+      setRegion(Self.start, animated: false)
+    }
+    guard let move = waitingMove else { return }
+    waitingMove = nil
+    // Animated as MapKit does it: react-native-maps drops the duration it is given.
+    switch move {
+    case .zoom(let center, let span): show(center, span: span)
+    case .follow(let center): show(center, span: 0.012)
+    case .fit(let points, let bottom):
+      setVisibleMapRect(
+        RouteLine.make(points, .planned).boundingMapRect,
+        edgePadding: UIEdgeInsets(top: 100, left: 50, bottom: bottom, right: 50), animated: true)
+    }
+  }
+
+  private func show(_ center: Coordinate, span: Double) {
+    let region = MKCoordinateRegion(
+      center: center.location,
+      span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span))
+    setRegion(region, animated: true)
+  }
+
+  // MARK: - MKMapViewDelegate
+
+  func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
+    guard let line = overlay as? RouteLine else { return MKOverlayRenderer(overlay: overlay) }
+    let renderer = MKPolylineRenderer(polyline: line)
+    let cyan = UIColor(Theme.colors.cyan)
+    renderer.lineCap = .round
+    renderer.lineJoin = .round
+    switch line.style {
+    case .planned:
+      renderer.strokeColor = cyan
+      renderer.lineWidth = 4
+      renderer.lineDashPattern = [10, 8]
+    case .glow:
+      renderer.strokeColor = cyan.withAlphaComponent(0.3)
+      renderer.lineWidth = 14
+    case .sharp:
+      renderer.strokeColor = cyan
+      renderer.lineWidth = 5
+    }
+    return renderer
+  }
+
+  func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
+    let view = MarkerView(annotation: annotation, reuseIdentifier: nil)
+    // With equal priorities MapKit chooses the order itself; the original has the pins
+    // over the truck.
+    if let pin = annotation as? PinAnnotation {
+      dress(view, pin.pin.look)
+      view.canShowCallout = true
+      view.accessibilityLabel = pin.pin.name
+      view.zPriority = MKAnnotationViewZPriority(rawValue: 1)
+    } else if annotation is TruckAnnotation {
+      dress(view)
+      view.isEnabled = false
+      view.isAccessibilityElement = false
+      view.zPriority = .min
+    } else {
+      return nil
+    }
+    return view
+  }
+}
+
+/// The map in SwiftUI.
+struct MapCanvas: UIViewRepresentable {
+  let model: MapModel
+  /// The truck as drawn from the 3D model, or nil for the layered picture.
+  let truck: UIImage?
+  let cabColor: Color
+
+  func makeUIView(context: Context) -> TruckMapView {
+    TruckMapView()
+  }
+
+  func updateUIView(_ view: TruckMapView, context: Context) {
+    view.show(
+      MapLayers(model), truck: truck, cabColor: cabColor,
+      textSize: context.environment.dynamicTypeSize,
+      displayScale: context.environment.displayScale)
+    view.move(model.camera, number: model.cameraMoves)
+  }
+}
