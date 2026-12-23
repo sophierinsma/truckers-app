@@ -27,7 +27,7 @@ import UIKit
 @MainActor @Test(arguments: [DynamicTypeSize.large, .accessibility5])
 func anIconKeepsItsSize(textSize: DynamicTypeSize) {
   let icon = Icon(.close, size: 26, color: .white).dynamicTypeSize(textSize)
-  #expect(size(of: icon) == CGSize(width: 26, height: 26))
+  #expect(size(of: icon) == size(of: Icon(.close, size: 26, color: .white)))
 }
 
 @Test func theStartScreenHasTheLogoOnTheBackgroundColor() throws {

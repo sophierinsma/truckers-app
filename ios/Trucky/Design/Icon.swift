@@ -114,6 +114,7 @@ struct Icon: View {
   private let size: CGFloat
   private let color: Color
   private let label: String?
+  @Environment(\.displayScale) private var displayScale
 
   init(_ name: Name, size: CGFloat, color: Color, label: String? = nil) {
     self.name = name
@@ -127,6 +128,11 @@ struct Icon: View {
     Text(verbatim: name.glyph ?? "")
       .font(.custom("MaterialDesignIcons", fixedSize: size))
       .foregroundStyle(color)
+      // The box of the original is one pixel wider and higher than the glyph (it rounds
+      // up after adding a little), which moves what lies around it.
+      .frame(
+        width: size + 1 / displayScale, height: size + 1 / displayScale, alignment: .topLeading
+      )
       .accessibilityLabel(label ?? "")
       .accessibilityHidden(label == nil)
   }

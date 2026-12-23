@@ -4,7 +4,7 @@ import SwiftUI
 struct TruckyApp: App {
   var body: some Scene {
     WindowGroup {
-      Color("Background").ignoresSafeArea()
+      RootView()
     }
   }
 }

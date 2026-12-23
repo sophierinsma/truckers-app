@@ -1,0 +1,70 @@
+import SwiftUI
+
+/// The frame of the app: the screens on top, the tab bar at the bottom, and the loading
+/// screen over everything until the map is ready.
+struct RootView: View {
+  /// If finding your location takes very long, the loading screen does not stay forever.
+  private static let longestLoading = 6.0
+
+  @State private var tab = Tab.map
+  /// While driving only the map is shown: no tab bar (safety first).
+  @State private var driving = false
+  @State private var mapReady = false
+  @State private var loading = true
+
+  var body: some View {
+    ZStack {
+      GeometryReader { screen in
+        VStack(spacing: 0) {
+          ZStack {
+            // The map always stays alive, so the route is kept when you switch tabs.
+            MapSlot { mapReady = true }
+            tabScreen
+          }
+          if !driving {
+            TabBar(active: tab, bottomInset: screen.safeAreaInsets.bottom) { tab = $0 }
+          }
+        }
+        .ignoresSafeArea(edges: .bottom)
+      }
+      if loading {
+        LoadingScreen(ready: mapReady) { loading = false }
+      }
+    }
+    .background(Theme.colors.background.ignoresSafeArea())
+    // The keyboard moves nothing, as in the original: what must move does so itself.
+    .ignoresSafeArea(.keyboard)
+    .task {
+      try? await Task.sleep(for: .seconds(Self.longestLoading))
+      mapReady = true
+    }
+  }
+
+  /// The other tabs lie on top of the map.
+  @ViewBuilder private var tabScreen: some View {
+    switch tab {
+    case .map: EmptyView()
+    case .garage: Screen(title: t(.tabGarage), dusk: true) {}
+    case .cabin: Screen(title: t(.myCabin), dusk: true) {}
+    case .season: Screen(title: t(.tabSeason)) {}
+    case .profile: Screen(title: t(.driverProfile), dusk: true) {}
+    }
+  }
+}
+
+/// The place of the map, which comes later. It is ready at once, except in a capture
+/// where the location never comes.
+private struct MapSlot: View {
+  let onReady: () -> Void
+
+  var body: some View {
+    Theme.colors.background
+      .ignoresSafeArea()
+      .onAppear {
+        #if DEBUG
+          if CaptureMode.current.slow.contains("location") { return }
+        #endif
+        onReady()
+      }
+  }
+}
