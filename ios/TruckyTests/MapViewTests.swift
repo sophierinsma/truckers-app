@@ -421,20 +421,54 @@ private struct Frame: View {
     .ignoresSafeArea(.keyboard))
   window.makeKeyAndVisible()
   defer { window.isHidden = true }
-  try await Task.sleep(for: .seconds(1))
-  var queue: [UIView] = [window]
   var canvas: TruckMapView?
-  while let view = queue.popLast() {
-    canvas = canvas ?? view as? TruckMapView
-    queue += view.subviews
+  while canvas?.bounds.isEmpty ?? true {
+    try await Task.sleep(for: .milliseconds(20))
+    var queue: [UIView] = [window]
+    while let view = queue.popLast() {
+      canvas = canvas ?? view as? TruckMapView
+      queue += view.subviews
+    }
   }
   let view = try #require(canvas)
   let before = view.bounds.height
 
+  // With a hardware keyboard connected none comes up, and nothing would be tested.
+  let keyboard = KeyboardWatch()
   let field = UITextField(frame: CGRect(x: 0, y: 100, width: 100, height: 40))
   window.addSubview(field)
   #expect(field.becomeFirstResponder())
-  try await Task.sleep(for: .seconds(1.5))
+  defer { field.resignFirstResponder() }
+  let deadline = ContinuousClock.now + .seconds(20)
+  while !keyboard.shown && ContinuousClock.now < deadline {
+    try await Task.sleep(for: .milliseconds(20))
+  }
+  let frame = try #require(keyboard.frame, "no keyboard came up")
+  try #require(frame.height > 0 && frame.minY < window.bounds.maxY, "no keyboard on screen")
+  try #require(keyboard.shown)
+  window.layoutIfNeeded()
   #expect(view.bounds.height == before)
-  field.resignFirstResponder()
+}
+
+/// What the keyboard says when it comes up.
+@MainActor private final class KeyboardWatch: NSObject {
+  private(set) var frame: CGRect?
+  private(set) var shown = false
+
+  override init() {
+    super.init()
+    let center = NotificationCenter.default
+    center.addObserver(
+      self, selector: #selector(willShow), name: UIResponder.keyboardWillShowNotification,
+      object: nil)
+    center.addObserver(
+      self, selector: #selector(didShow), name: UIResponder.keyboardDidShowNotification,
+      object: nil)
+  }
+
+  @objc private func willShow(_ note: Notification) {
+    frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+  }
+
+  @objc private func didShow() { shown = true }
 }

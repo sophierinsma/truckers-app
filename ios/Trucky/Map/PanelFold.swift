@@ -14,6 +14,12 @@ final class PanelFold {
   /// How far below its place the card starts when it slides in.
   private static let cardSlide: CGFloat = 140
 
+  /// Whether a finger that has moved this far takes hold of the card: up or down more
+  /// than 8 points. Sideways it stays a tap, as in the original.
+  static func takesCard(_ translation: CGSize) -> Bool {
+    abs(translation.height) > 8
+  }
+
   /// Folded down: only the small card.
   private(set) var folded = true
   /// How far the panel and the card are moved down from their place.
@@ -108,8 +114,7 @@ final class PanelFold {
         width: translation.width - last.from.width, height: translation.height - last.from.height)
       now.time = time
     } else if folded {
-      // The card takes over once the finger has gone up or down more than 8 points.
-      guard abs(translation.height) > 8 else { return }
+      guard Self.takesCard(translation) else { return }
       now = Finger(from: translation, moved: .zero, time: time)
     } else {
       now = Finger(from: .zero, moved: translation, time: time)
@@ -123,8 +128,14 @@ final class PanelFold {
     }
   }
 
-  func release() {
-    guard let finger else { return }
+  /// `onCard`: whether the finger is still on the card.
+  func release(onCard: Bool = false) {
+    guard let finger else {
+      // The gesture also takes a finger that only slid sideways, which cancels the tap on
+      // the card's buttons. The original only takes over up or down, so it is still a tap.
+      if onCard { unfold() }
+      return
+    }
     self.finger = nil
     let (moved, speed) = (finger.moved, finger.speed)
     if folded {

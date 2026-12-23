@@ -408,3 +408,22 @@ private func answer(_ names: [String]) -> Data {
   #expect(height(rows: 2, cap: 400) == 200)
   #expect(height(rows: 20, cap: 400) == 400)
 }
+
+// A finger that only slides sideways never takes the card: it is still a tap on it.
+@MainActor @Test(arguments: [(true, 140.0), (false, 0.0)])
+func aSidewaysSlideOnTheCardIsATap(inside: Bool, offset: Double) {
+  let (fold, animator) = foldedCard()
+  drag(fold, [CGSize(width: 14, height: 2), CGSize(width: -40, height: 8)])
+  fold.release(onCard: inside)
+  #expect(fold.cardOffset == CGFloat(offset))
+  #expect(animator.animations.count == (inside ? 1 : 0))
+}
+
+// Let go on the card after a swipe that was too short: it springs back and stays folded.
+@MainActor @Test func aShortSwipeThatEndsOnTheCardDoesNotOpenIt() {
+  let (fold, animator) = foldedCard()
+  drag(fold, [y(-10), y(-30), y(-30)])
+  fold.release(onCard: true)
+  #expect(fold.cardOffset == 0)
+  #expect(animator.animations == [PanelFold.spring])
+}

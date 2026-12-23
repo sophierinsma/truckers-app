@@ -95,12 +95,15 @@ private struct FoldedCard: View {
   let fold: PanelFold
 
   @GestureState private var touched = false
+  /// Where the card is on screen, without its margins.
+  @State private var card = CGRect.zero
 
   private var hasRoute: Bool { !model.stops.isEmpty || model.destination != nil }
 
   var body: some View {
+    // In the original the glass has the top corners of the big panel, inside an edge of 24.
     Glass(
-      radius: 24, blur: 30, shine: [.white.opacity(0.14), .white.opacity(0)]
+      radius: 24, topRadius: 28, blur: 30, shine: [.white.opacity(0.14), .white.opacity(0)]
     ) {
       HStack(spacing: 12) {
         Button(action: fold.unfold) {
@@ -117,6 +120,7 @@ private struct FoldedCard: View {
       }
       .padding(EdgeInsets(top: 12, leading: 18, bottom: 12, trailing: 12))
     }
+    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
     .padding(.horizontal, 12)
     .padding(.bottom, 12)
     .contentShape(Rectangle())
@@ -124,7 +128,7 @@ private struct FoldedCard: View {
       DragGesture(minimumDistance: 8, coordinateSpace: .global)
         .updating($touched) { _, touched, _ in touched = true }
         .onChanged { fold.drag(translation: $0.translation, at: $0.time) }
-        .onEnded { _ in fold.release() }
+        .onEnded { fold.release(onCard: card.contains($0.location)) }
     )
     .onChange(of: touched) { if !touched { fold.cancelDrag() } }
   }

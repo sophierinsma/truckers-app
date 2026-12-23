@@ -5,6 +5,8 @@ import SwiftUI
 /// content lies inside it.
 struct Glass<Content: View>: View {
   var radius: CGFloat = 999
+  /// Another rounding for the top of the glass itself; the edge keeps `radius`.
+  var topRadius: CGFloat?
   var borderColor = Theme.colors.glassBorder
   var borderWidth: CGFloat = 1
   var blur: Double = 25
@@ -17,11 +19,14 @@ struct Glass<Content: View>: View {
       .padding(borderWidth)
       .background {
         let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
+        let glass = UnevenRoundedRectangle(
+          topLeadingRadius: topRadius ?? radius, bottomLeadingRadius: radius,
+          bottomTrailingRadius: radius, topTrailingRadius: topRadius ?? radius, style: .circular)
         ZStack {
           Group {
-            BlurView(intensity: blur, cornerRadius: radius)
-            Color(hex: 0x0b1325, opacity: 0.35).clipShape(shape)
-            LinearFill(colors: shine).clipShape(shape)
+            BlurView(intensity: blur, cornerRadius: radius, topRadius: topRadius)
+            Color(hex: 0x0b1325, opacity: 0.35).clipShape(glass)
+            LinearFill(colors: shine).clipShape(glass)
           }
           .padding(borderWidth)
           // The edge lies under the content, as in the original.

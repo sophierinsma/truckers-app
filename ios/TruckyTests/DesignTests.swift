@@ -73,6 +73,21 @@ import Testing
   view.removeFromSuperview()
 }
 
+// The light glass of the folded card is rounder above than below, as in the original.
+@MainActor @Test func theBlurCanBeRounderAbove() throws {
+  let view = PausedBlurView()
+  view.frame = CGRect(x: 0, y: 0, width: 200, height: 70)
+  view.cornerRadius = 24
+  view.topRadius = 28
+  view.layoutIfNeeded()
+  let mask = try #require(view.mask?.layer as? CAShapeLayer)
+  let shape = try #require(mask.path)
+  // Inside a corner of 24, outside one of 28.
+  #expect(!shape.contains(CGPoint(x: 7.5, y: 7.5)))
+  #expect(shape.contains(CGPoint(x: 7.5, y: 70 - 7.5)))
+  #expect(view.layer.cornerRadius == 0)
+}
+
 // A paused animation finishes while the app is away: the blur has to be made again.
 @MainActor @Test func theBlurIsHeldPartWayAgainWhenTheAppReturns() throws {
   let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))

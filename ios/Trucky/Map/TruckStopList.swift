@@ -66,6 +66,9 @@ struct TruckStopList: View {
           }
         }
         .padding(.horizontal, 12)
+        // With the keyboard open a tap between or beside the rows closes it too.
+        .contentShape(Rectangle())
+        .onTapGesture { typing = false }
       }
       .scrollDismissesKeyboard(.never)
       .padding(.horizontal, -12)
@@ -82,10 +85,11 @@ struct TruckStopList: View {
         Icon(.chevronLeft, size: 22, color: Theme.colors.cyan)
         LinkText(key: .back)
       }
+      // The whole row reacts, as in the original.
+      .frame(maxWidth: .infinity, alignment: .leading)
       .hitSlop(8)
     }
     .buttonStyle(StillButtonStyle())
-    .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.bottom, 8)
   }
 
@@ -96,11 +100,13 @@ struct TruckStopList: View {
       Button {
         attempt += 1
       } label: {
-        LinkText(key: .tryAgain).hitSlop(8)
+        // The margin above belongs to the button in the original.
+        LinkText(key: .tryAgain)
+          .padding(.top, 8)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .hitSlop(8)
       }
       .buttonStyle(StillButtonStyle())
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.top, 8)
     case .searching:
       HStack(spacing: 10) {
         ProgressView().tint(Theme.colors.cyan)

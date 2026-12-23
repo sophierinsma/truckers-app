@@ -8,6 +8,8 @@ struct BlurView: UIViewRepresentable {
   var cornerRadius: CGFloat = 0
   /// Which corners are round.
   var corners = Corners.all
+  /// Another rounding for the two top corners.
+  var topRadius: CGFloat?
 
   enum Corners {
     case all, top
@@ -25,6 +27,7 @@ struct BlurView: UIViewRepresentable {
   func updateUIView(_ view: PausedBlurView, context: Context) {
     view.cornerRadius = cornerRadius
     view.layer.maskedCorners = corners.mask
+    view.topRadius = topRadius
     view.intensity = intensity
   }
 }
@@ -34,6 +37,9 @@ final class PausedBlurView: UIVisualEffectView {
     didSet { if intensity != oldValue { restart() } }
   }
   var cornerRadius: CGFloat = 0 {
+    didSet { setNeedsLayout() }
+  }
+  var topRadius: CGFloat? {
     didSet { setNeedsLayout() }
   }
   private(set) var animator: UIViewPropertyAnimator?
@@ -52,7 +58,20 @@ final class PausedBlurView: UIVisualEffectView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    layer.cornerRadius = min(cornerRadius, bounds.width / 2, bounds.height / 2)
+    guard let topRadius else {
+      layer.cornerRadius = min(cornerRadius, bounds.width / 2, bounds.height / 2)
+      return
+    }
+    // A layer has one radius only: two of them take a mask. UIKit allows one on the
+    // effect view itself.
+    layer.cornerRadius = 0
+    let mask = ShapeView(frame: bounds)
+    mask.shape.path =
+      UnevenRoundedRectangle(
+        topLeadingRadius: topRadius, bottomLeadingRadius: cornerRadius,
+        bottomTrailingRadius: cornerRadius, topTrailingRadius: topRadius, style: .circular
+      ).path(in: bounds).cgPath
+    self.mask = mask
   }
 
   override func didMoveToWindow() {
@@ -78,4 +97,9 @@ final class PausedBlurView: UIVisualEffectView {
     animator.fractionComplete = min(max(intensity / 100, 0.01), 1)
     self.animator = animator
   }
+}
+
+private final class ShapeView: UIView {
+  override class var layerClass: AnyClass { CAShapeLayer.self }
+  var shape: CAShapeLayer { layer as! CAShapeLayer }
 }
