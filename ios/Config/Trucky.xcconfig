@@ -1,0 +1,6 @@
+// The route server. Two settings, because // starts a comment in this file.
+ROUTING_SCHEME = http
+ROUTING_HOST = localhost:8003
+
+// Your own values, not in git. See Local.example.xcconfig.
+#include? "Local.xcconfig"

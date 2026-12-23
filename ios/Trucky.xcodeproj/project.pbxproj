@@ -1,0 +1,285 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		000000000000000000000001 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Trucky;
+			sourceTree = "<group>";
+		};
+		00000000000000000000000A = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TruckyTests;
+			sourceTree = "<group>";
+		};
+		000000000000000000000002 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Trucky.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		00000000000000000000000B = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = TruckyTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		000000000000000000000015 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Config/Trucky.xcconfig;
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+		};
+		000000000000000000000004 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+		};
+		000000000000000000000005 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+		};
+		00000000000000000000000C = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+		};
+		00000000000000000000000D = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+		};
+		00000000000000000000000E = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+		};
+		000000000000000000000006 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000007;
+			buildPhases = (
+				000000000000000000000003,
+				000000000000000000000004,
+				000000000000000000000005,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				000000000000000000000001,
+			);
+			name = Trucky;
+			productName = Trucky;
+			productReference = 000000000000000000000002;
+			productType = "com.apple.product-type.application";
+		};
+		000000000000000000000011 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000012;
+			buildPhases = (
+				00000000000000000000000C,
+				00000000000000000000000D,
+				00000000000000000000000E,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				000000000000000000000010,
+			);
+			fileSystemSynchronizedGroups = (
+				00000000000000000000000A,
+			);
+			name = TruckyTests;
+			productName = TruckyTests;
+			productReference = 00000000000000000000000B;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		00000000000000000000000F = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000018;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000000000006;
+			remoteInfo = Trucky;
+		};
+		000000000000000000000010 = {
+			isa = PBXTargetDependency;
+			target = 000000000000000000000006;
+			targetProxy = 00000000000000000000000F;
+		};
+		000000000000000000000008 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = nl.lekkerontwerp.truckapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		000000000000000000000009 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = nl.lekkerontwerp.truckapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		000000000000000000000013 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = nl.lekkerontwerp.truckapp.TruckyTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Trucky.app/Trucky";
+			};
+			name = Debug;
+		};
+		000000000000000000000014 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = nl.lekkerontwerp.truckapp.TruckyTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Trucky.app/Trucky";
+			};
+			name = Release;
+		};
+		00000000000000000000001A = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 000000000000000000000015;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.0;
+				MTL_LANGUAGE_REVISION = Metal31;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		00000000000000000000001B = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 000000000000000000000015;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.0;
+				MTL_LANGUAGE_REVISION = Metal31;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		000000000000000000000007 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000008,
+				000000000000000000000009,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000012 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000013,
+				000000000000000000000014,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000019 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000001A,
+				00000000000000000000001B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000016 = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000002,
+				00000000000000000000000B,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		000000000000000000000017 = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000001,
+				00000000000000000000000A,
+				000000000000000000000015,
+				000000000000000000000016,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000018 = {
+			isa = PBXProject;
+			buildConfigurationList = 000000000000000000000019;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				nl,
+				de,
+				fr,
+				Base,
+			);
+			mainGroup = 000000000000000000000017;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 000000000000000000000016;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000006,
+				000000000000000000000011,
+			);
+		};
+	};
+	rootObject = 000000000000000000000018;
+}

@@ -1,0 +1,13 @@
+// Copy this file to Local.xcconfig (not in git) and fill in what you need.
+// The simulator builds and runs without it.
+
+// To run on a phone: the ID of your Apple developer team.
+DEVELOPMENT_TEAM =
+
+// The route server. "localhost" is the phone itself, so on a phone use the address of
+// the Mac on the same Wi-Fi, for example 192.168.1.20:8003. The app may use plain http
+// for local addresses only (NSAllowsLocalNetworking: IP addresses, .local names and
+// names without a dot). The phone asks once if the app may use the local network.
+// A server on the internet needs https.
+ROUTING_SCHEME = http
+ROUTING_HOST = localhost:8003
