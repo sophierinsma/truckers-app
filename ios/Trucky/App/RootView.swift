@@ -20,7 +20,7 @@ struct RootView: View {
         VStack(spacing: 0) {
           ZStack {
             // The map always stays alive, so the route is kept when you switch tabs.
-            MapScreen(model: map)
+            MapScreen(model: map, truckStops: Self.parts.truckStops)
             tabScreen
           }
           // While driving only the map is shown: no tab bar (safety first).
@@ -31,6 +31,9 @@ struct RootView: View {
           }
         }
         .ignoresSafeArea(edges: .bottom)
+        .environment(
+          \.windowHeight,
+          screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom)
       }
       if loading {
         LoadingScreen(ready: map.status != .loading || tookTooLong) { loading = false }

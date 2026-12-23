@@ -331,7 +331,9 @@ private func content(
 @MainActor @Test(.timeLimit(.minutes(1))) func tapsReachTheMap() async throws {
   let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
   let window = UIWindow(windowScene: scene)
-  window.rootViewController = UIHostingController(rootView: MapScreen(model: model()))
+  let truckStops = TruckStops(http: FakeHTTP { _ in throw Down() }, server: nil)
+  window.rootViewController = UIHostingController(
+    rootView: MapScreen(model: model(), truckStops: truckStops))
   window.isHidden = false
   defer { window.isHidden = true }
   try await Task.sleep(for: .milliseconds(200))
@@ -389,4 +391,38 @@ private struct Frame: View {
     markerPicture(MapPin(look: .stop(1)), textSize: .accessibility1, displayScale: 3))
   #expect(normal.size == large.size)
   #expect(normal.pngData() != large.pngData())
+}
+
+// The tab bar stays where it is when the keyboard opens, and so must the map: a map that
+// grows and shrinks again ends up zoomed out.
+@MainActor @Test(.timeLimit(.minutes(1))) func theKeyboardDoesNotResizeTheMap() async throws {
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  let truckStops = TruckStops(http: FakeHTTP { _ in throw Down() }, server: nil)
+  // As the app lays it out: the tab bar below, and nothing moves for the keyboard.
+  window.rootViewController = UIHostingController(
+    rootView: VStack(spacing: 0) {
+      MapScreen(model: model(), truckStops: truckStops)
+      Color.clear.frame(height: 100)
+    }
+    .ignoresSafeArea(edges: .bottom)
+    .ignoresSafeArea(.keyboard))
+  window.makeKeyAndVisible()
+  defer { window.isHidden = true }
+  try await Task.sleep(for: .seconds(1))
+  var queue: [UIView] = [window]
+  var canvas: TruckMapView?
+  while let view = queue.popLast() {
+    canvas = canvas ?? view as? TruckMapView
+    queue += view.subviews
+  }
+  let view = try #require(canvas)
+  let before = view.bounds.height
+
+  let field = UITextField(frame: CGRect(x: 0, y: 100, width: 100, height: 40))
+  window.addSubview(field)
+  #expect(field.becomeFirstResponder())
+  try await Task.sleep(for: .seconds(1.5))
+  #expect(view.bounds.height == before)
+  field.resignFirstResponder()
 }

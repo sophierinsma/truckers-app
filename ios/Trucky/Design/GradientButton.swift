@@ -13,6 +13,7 @@ struct GradientButton: View {
   var small = false
   /// Shows a spinner instead of the icon.
   var busy = false
+  var minWidth: CGFloat?
   let action: () -> Void
 
   private var contentColor: Color {
@@ -33,6 +34,7 @@ struct GradientButton: View {
           .lineLimit(1)
       }
       .padding(.horizontal, small ? 14 : 20)
+      .frame(minWidth: minWidth)
       .frame(maxWidth: .infinity)
       .frame(height: small ? Theme.sizes.smallButtonHeight : Theme.sizes.buttonHeight)
       .background {

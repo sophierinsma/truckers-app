@@ -3,17 +3,24 @@ import SwiftUI
 /// The map with what lies over it.
 struct MapScreen: View {
   let model: MapModel
+  let truckStops: TruckStops
   /// The first paint of the original (`previewPaints[0]`), until the garage saves a choice.
   var cabColor = Color(hex: 0x2f6bff)
 
   var body: some View {
     ZStack(alignment: .bottom) {
+      // Only the container's safe area: ignoring the keyboard's too would stretch the map
+      // under the tab bar while you type, and MapKit zooms out when it shrinks back.
       MapCanvas(model: model, truck: nil, cabColor: cabColor)
-        .ignoresSafeArea()
+        .ignoresSafeArea(.container)
       banner
       TypingBlur()
-        .ignoresSafeArea()
-      // Task 9: the route panel, here, when `model.status == .ready && !model.isDriving`.
+        .ignoresSafeArea(.container)
+      // Made anew after a drive, so it comes back folded.
+      if model.status == .ready && !model.isDriving {
+        RoutePanel(model: model, truckStops: truckStops) { model.panelHeight = $0 }
+          .aboveKeyboard()
+      }
       // Task 10: the drive bar, here, when `model.isDriving`.
     }
     .background(Theme.colors.background.ignoresSafeArea())

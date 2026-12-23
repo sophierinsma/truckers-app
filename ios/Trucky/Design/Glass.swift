@@ -7,6 +7,9 @@ struct Glass<Content: View>: View {
   var radius: CGFloat = 999
   var borderColor = Theme.colors.glassBorder
   var borderWidth: CGFloat = 1
+  var blur: Double = 25
+  /// The soft shine, from top to bottom.
+  var shine: [Color] = [.white.opacity(0.12), .white.opacity(0.02)]
   @ViewBuilder let content: Content
 
   var body: some View {
@@ -16,9 +19,9 @@ struct Glass<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
         ZStack {
           Group {
-            BlurView(intensity: 25, cornerRadius: radius)
+            BlurView(intensity: blur, cornerRadius: radius)
             Color(hex: 0x0b1325, opacity: 0.35).clipShape(shape)
-            LinearFill(colors: [.white.opacity(0.12), .white.opacity(0.02)]).clipShape(shape)
+            LinearFill(colors: shine).clipShape(shape)
           }
           .padding(borderWidth)
           // The edge lies under the content, as in the original.
@@ -32,6 +35,8 @@ struct Glass<Content: View>: View {
 /// diagonal fades out exactly at its edges and never looks cut off.
 struct SunsetCorner: View {
   var size: CGFloat = 180
+  /// The rounding of the corner it lies in.
+  var radius = Theme.sizes.cardRadius
 
   var body: some View {
     LinearFill(
@@ -39,7 +44,7 @@ struct SunsetCorner: View {
       end: .topTrailing
     )
     .frame(width: size, height: size)
-    .clipShape(.rect(topTrailingRadius: Theme.sizes.cardRadius, style: .circular))
+    .clipShape(.rect(topTrailingRadius: radius, style: .circular))
     .allowsHitTesting(false)
   }
 }

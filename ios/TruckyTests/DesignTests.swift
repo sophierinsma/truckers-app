@@ -54,6 +54,25 @@ import Testing
   #expect(abs(taken.height - (size + pixel)) < 0.01)
 }
 
+// SwiftUI puts views in the window with animations off. An animation made then ends at
+// once, which leaves the blur at full.
+@MainActor @Test func theBlurIsHeldPartWayAlsoWhereAnimationsAreOff() async throws {
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  window.isHidden = false
+  defer { window.isHidden = true }
+  let view = PausedBlurView()
+  view.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+  view.intensity = 25
+  UIView.performWithoutAnimation { window.addSubview(view) }
+  // It ends, if it does, when the screen is next drawn.
+  try await Task.sleep(for: .milliseconds(500))
+  let animator = try #require(view.animator)
+  #expect(animator.state == .active)
+  #expect(abs(animator.fractionComplete - 0.25) < 0.001)
+  view.removeFromSuperview()
+}
+
 // A paused animation finishes while the app is away: the blur has to be made again.
 @MainActor @Test func theBlurIsHeldPartWayAgainWhenTheAppReturns() throws {
   let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))

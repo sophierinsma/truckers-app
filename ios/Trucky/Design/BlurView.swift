@@ -6,6 +6,17 @@ struct BlurView: UIViewRepresentable {
   let intensity: Double
   /// The view clips itself: a mask of SwiftUI around it would break the blur.
   var cornerRadius: CGFloat = 0
+  /// Which corners are round.
+  var corners = Corners.all
+
+  enum Corners {
+    case all, top
+
+    var mask: CACornerMask {
+      let top: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+      return self == .top ? top : top.union([.layerMinXMaxYCorner, .layerMaxXMaxYCorner])
+    }
+  }
 
   func makeUIView(context: Context) -> PausedBlurView {
     PausedBlurView()
@@ -13,6 +24,7 @@ struct BlurView: UIViewRepresentable {
 
   func updateUIView(_ view: PausedBlurView, context: Context) {
     view.cornerRadius = cornerRadius
+    view.layer.maskedCorners = corners.mask
     view.intensity = intensity
   }
 }
@@ -54,6 +66,11 @@ final class PausedBlurView: UIVisualEffectView {
     animator = nil
     effect = nil
     guard window != nil else { return }
+    // SwiftUI puts views in the window with animations off. An animation made then ends at
+    // once: the blur would be at full.
+    let enabled = UIView.areAnimationsEnabled
+    UIView.setAnimationsEnabled(true)
+    defer { UIView.setAnimationsEnabled(enabled) }
     let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) { [unowned self] in
       effect = UIBlurEffect(style: .dark)
     }
