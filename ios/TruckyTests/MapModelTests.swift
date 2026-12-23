@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Trucky
 
@@ -37,6 +38,22 @@ private struct Finder: LocationFinder {
   var answer: Result<Coordinate, any Error> = .success(home)
 
   func find() async throws -> Coordinate { try answer.get() }
+}
+
+private struct CountingFinder: LocationFinder {
+  actor Count {
+    private(set) var value = 0
+    func add() { value += 1 }
+  }
+
+  var allowed = true
+  let count = Count()
+
+  func find() async throws -> Coordinate {
+    await count.add()
+    guard allowed else { throw LocationRefused() }
+    return home
+  }
 }
 
 private struct HeldFinder: LocationFinder {
@@ -144,14 +161,40 @@ func aCancelledLocationCallChangesNothing(succeeds: Bool) async throws {
   #expect(map.camera == nil)
 }
 
+// SwiftUI runs a `.task` again when a view comes back.
+@MainActor @Test(arguments: [true, false])
+func onceKnownTheLocationIsNotAskedAgain(allowed: Bool) async {
+  let finder = CountingFinder(allowed: allowed)
+  let map = model(finder: finder)
+  await map.findLocation()
+  let camera = map.camera
+  map.addBreak(place("a"))
+  let fitted = map.camera
+  await map.findLocation()
+  #expect(await finder.count.value == 1)
+  #expect(map.camera == fitted)
+  #expect(allowed == (camera != nil))
+}
+
 #if DEBUG
-  @Test(.timeLimit(.minutes(1))) func aSlowLocationNeverComesAndStopsWhenCancelled() async throws {
-    var finder = DeviceLocationFinder()
-    finder.capture = CaptureMode(arguments: ["-slow", "location"])
-    let find = Task { [finder] in try await finder.find() }
-    try await Task.sleep(for: .milliseconds(50))
+  // The fake answers at once, so only the waiting can keep the answer back.
+  @Test(.timeLimit(.minutes(1))) func aSlowFinderDoesNotAnswerUntilCancelled() async throws {
+    let slow = SlowLocationFinder(wrapped: Finder())
+    let answered = Mutex(false)
+    let find = Task {
+      defer { answered.withLock { $0 = true } }
+      return try await slow.find()
+    }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(!answered.withLock { $0 })
     find.cancel()
     await #expect(throws: CancellationError.self) { try await find.value }
+  }
+
+  @Test func onlyACaptureWithASlowLocationGetsTheSlowFinder() {
+    let slow = Services.locationFinder(for: CaptureMode(arguments: ["-slow", "location"]))
+    #expect(slow is SlowLocationFinder)
+    #expect(Services.locationFinder(for: CaptureMode(arguments: [])) is DeviceLocationFinder)
   }
 #endif
 
@@ -316,6 +359,19 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   #expect(await calls[1 - cancelled].value)
   #expect(map.stops.count == 1)
   #expect(await http.held.cancelled.isEmpty)
+}
+
+// Such a call changes nothing anyway, so it does not ask a service either.
+@MainActor @Test(.timeLimit(.minutes(1))) func anAlreadyCancelledCallAsksNothing() async throws {
+  let finder = CountingFinder()
+  let map = model(finder: finder)
+  // Both run on the main actor, so the task has not started when it is cancelled.
+  let call = Task { await map.findLocation() }
+  call.cancel()
+  await call.value
+  try await Task.sleep(for: .milliseconds(50))
+  #expect(await finder.count.value == 0)
+  #expect(map.status == .loading)
 }
 
 @MainActor @Test func aBreakIsAStopWithItsOwnId() {

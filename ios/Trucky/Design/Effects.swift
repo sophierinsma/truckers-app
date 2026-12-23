@@ -45,6 +45,8 @@ struct LinearFill: View {
       else { return }
       let format = UIGraphicsImageRendererFormat()
       format.scale = context.environment.displayScale
+      // All colors are sRGB: a wider range would take twice the memory.
+      format.preferredRange = .standard
       let picture = UIGraphicsImageRenderer(size: size, format: format).image { drawing in
         drawing.cgContext.drawLinearGradient(
           gradient,

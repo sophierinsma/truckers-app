@@ -7,6 +7,14 @@ struct Services {
   /// Our own route server, if there is one.
   var server: URL?
 
+  static func locationFinder() -> any LocationFinder {
+    #if DEBUG
+      return locationFinder(for: .current)
+    #else
+      return DeviceLocationFinder()
+    #endif
+  }
+
   static func forApp() -> Services {
     #if DEBUG
       if let fake = capture(.current) { return fake }

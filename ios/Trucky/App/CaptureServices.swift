@@ -2,6 +2,11 @@
   import Foundation
 
   extension Services {
+    static func locationFinder(for mode: CaptureMode) -> any LocationFinder {
+      let device = DeviceLocationFinder()
+      return mode.slow.contains("location") ? SlowLocationFinder(wrapped: device) : device
+    }
+
     /// The fake services of the captures, or nil without `-fixtures`.
     static func capture(_ mode: CaptureMode) -> Services? {
       guard let folder = mode.fixtures else { return nil }

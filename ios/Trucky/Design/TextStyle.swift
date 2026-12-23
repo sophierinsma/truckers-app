@@ -70,6 +70,8 @@ private struct TextStyleModifier: ViewModifier {
 }
 
 extension View {
+  /// For a `Text` only, not for a `TextField` or a container: it moves what is drawn and
+  /// wraps it in a box of its own.
   func textStyle(_ style: TextStyle) -> some View {
     modifier(TextStyleModifier(style: style))
   }

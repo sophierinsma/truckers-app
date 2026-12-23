@@ -10,15 +10,7 @@ struct LocationRefused: Error {}
 
 /// The phone's own position: asks for permission while the app is open, then asks once.
 struct DeviceLocationFinder: LocationFinder {
-  #if DEBUG
-    var capture = CaptureMode.current
-  #endif
-
   func find() async throws -> Coordinate {
-    #if DEBUG
-      // Never: longer than any capture takes. Cancelling ends it at once.
-      if capture.slow.contains("location") { try await Task.sleep(for: .seconds(3600)) }
-    #endif
     // Switched off for the whole phone. Not asked on the main thread, as Apple wants.
     guard CLLocationManager.locationServicesEnabled() else { throw LocationRefused() }
     let request = await LocationRequest()
@@ -81,3 +73,16 @@ extension LocationRequest: @preconcurrency CLLocationManagerDelegate {
     finish(.failure(error))
   }
 }
+
+#if DEBUG
+  /// For the captures of the loading state: asks another finder, but only after longer
+  /// than any capture takes. Cancelling ends it at once.
+  struct SlowLocationFinder: LocationFinder {
+    let wrapped: any LocationFinder
+
+    func find() async throws -> Coordinate {
+      try await Task.sleep(for: .seconds(3600))
+      return try await wrapped.find()
+    }
+  }
+#endif

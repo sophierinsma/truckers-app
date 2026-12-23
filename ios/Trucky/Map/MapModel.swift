@@ -46,9 +46,12 @@ final class MapModel {
     case destination(String)
   }
 
-  private let locating = SharedCalls<Bool, Coordinate?>()
+  /// The questions without a text: there is one of each.
+  private enum Question: Hashable, Sendable { case location, route }
+
+  private let locating = SharedCalls<Question, Coordinate?>()
   private let searching = SharedCalls<Search, Place?>()
-  private let routing = SharedCalls<Bool, Route?>()
+  private let routing = SharedCalls<Question, Route?>()
   /// Makes the id of each break differ, also for two in the same millisecond.
   private var lastBreakStamp = 0
 
@@ -87,8 +90,10 @@ final class MapModel {
     (stops + (destination.map { [$0] } ?? [])).map(\.coordinate)
   }
 
+  /// Asks once: a later call does nothing.
   func findLocation() async {
-    _ = await locating.result(for: true) { [locationFinder] in
+    guard status == .loading else { return }
+    _ = await locating.result(for: .location) { [locationFinder] in
       try? await locationFinder.find()
     } use: { found in
       guard let found else {
@@ -160,7 +165,7 @@ final class MapModel {
   func startRoute() async -> Bool {
     guard myLocation != nil else { return false }
     let points = routePoints
-    return await routing.result(for: true) { [router] in
+    return await routing.result(for: .route) { [router] in
       try? await router.route(through: points)
     } use: { route in
       guard let route else { return false }
@@ -230,6 +235,7 @@ private struct Drive {
   func result(
     for key: Key, ask: @escaping @MainActor () async -> Answer, use: (Answer) -> Bool
   ) async -> Bool {
+    guard !Task.isCancelled else { return false }
     let call = calls[key] ?? Call(Task { await ask() })
     calls[key] = call
     call.callers += 1
