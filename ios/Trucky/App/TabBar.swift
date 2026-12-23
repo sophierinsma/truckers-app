@@ -28,9 +28,25 @@ enum Tab: CaseIterable {
 /// The bar at the bottom of the screen. It is drawn by the app, as in the original.
 struct TabBar: View {
   let active: Tab
+  /// The width of the screen.
+  let width: CGFloat
   /// The room of the home bar of the iPhone.
   let bottomInset: CGFloat
   let onChange: (Tab) -> Void
+
+  @Environment(\.displayScale) private var displayScale
+
+  /// The width a label may take: from the left edge of its tab rounded down to the right
+  /// edge rounded up to whole pixels, as the original lays out a text.
+  static func labelRoom(_ index: Int, of count: Int, across width: CGFloat, displayScale: CGFloat)
+    -> CGFloat
+  {
+    let tab = width * displayScale / CGFloat(count)
+    // A little off, so a whole number stays one.
+    let left = (CGFloat(index) * tab + 0.001).rounded(.down)
+    let right = (CGFloat(index + 1) * tab - 0.001).rounded(.up)
+    return (right - left) / displayScale
+  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -55,6 +71,13 @@ struct TabBar: View {
         Icon(tab.icon, size: 28, color: color)
         Text(t(tab.text))
           .textStyle(size: 12, weight: .semibold, color: color)
+          .frame(
+            width: Self.labelRoom(
+              Tab.allCases.firstIndex(of: tab) ?? 0, of: Tab.allCases.count, across: width,
+              displayScale: displayScale)
+          )
+          // The tab stays as wide as its share.
+          .frame(minWidth: 0, maxWidth: .infinity)
           .padding(.top, 2)
       }
       .frame(maxWidth: .infinity)

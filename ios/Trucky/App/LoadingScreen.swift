@@ -59,7 +59,7 @@ struct LoadingScreen: View {
         try await Task.sleep(for: .seconds(Self.wait(after: -appeared.timeIntervalSinceNow)))
         withAnimation(Self.easeOutQuad(duration: 0.3)) { progress = 1 }
         try await Task.sleep(for: .seconds(0.3))
-        withAnimation(.easeInOut(duration: 0.45)) { fadedOut = true }
+        withAnimation(Animation(OriginalEaseInOut(duration: 0.45))) { fadedOut = true }
         try await Task.sleep(for: .seconds(0.45))
         onFinished()
       } catch {
@@ -74,7 +74,7 @@ struct LoadingScreen: View {
 
   /// A slanted glowing cyan bar and the name.
   private var logo: some View {
-    HStack(spacing: 14) {
+    YogaRow(spacing: 14) {
       RoundedRectangle(cornerRadius: 5, style: .circular)
         .fill(Theme.colors.cyan)
         .frame(width: 9, height: 56)

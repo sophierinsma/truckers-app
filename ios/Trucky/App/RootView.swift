@@ -22,7 +22,9 @@ struct RootView: View {
             tabScreen
           }
           if !driving {
-            TabBar(active: tab, bottomInset: screen.safeAreaInsets.bottom) { tab = $0 }
+            TabBar(
+              active: tab, width: screen.size.width, bottomInset: screen.safeAreaInsets.bottom
+            ) { tab = $0 }
           }
         }
         .ignoresSafeArea(edges: .bottom)

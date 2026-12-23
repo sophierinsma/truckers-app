@@ -19,6 +19,15 @@ func textScale(_ category: UIContentSizeCategory) -> CGFloat {
   }
 }
 
+/// How far below SwiftUI the original draws a line of text in this font. The box is the
+/// same, but TextKit (React Native) puts the baseline at the ascender rounded up to a
+/// whole pixel and SwiftUI at the nearest one: a pixel apart, or nothing.
+func baselineShift(_ font: UIFont, displayScale: CGFloat) -> CGFloat {
+  let ascender = font.ascender * displayScale
+  // A little off, so a whole number stays one.
+  return ((ascender - 0.001).rounded(.up) - ascender.rounded()) / displayScale
+}
+
 /// A text of the original: its values from the `StyleSheet`.
 struct TextStyle: Sendable {
   var size: CGFloat
@@ -34,21 +43,28 @@ struct TextStyle: Sendable {
 private struct TextStyleModifier: ViewModifier {
   let style: TextStyle
   @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.displayScale) private var displayScale
+  @Environment(\.multilineTextAlignment) private var alignment
 
   func body(content: Content) -> some View {
     // A font with a size of its own: SwiftUI does not scale it a second time.
-    let font = Font.system(
-      size: style.size * textScale(UIContentSizeCategory(textSize)), weight: style.weight)
+    let size = style.size * textScale(UIContentSizeCategory(textSize))
+    let font = Font.system(size: size, weight: style.weight)
     let text =
       content
       .font(style.italic ? font.italic() : font)
       .kerning(style.tracking)
       .textCase(style.uppercase ? .uppercase : nil)
+      // The ascender of the system font does not depend on the weight. An offset moves
+      // only what is drawn: the box stays as it is.
+      .offset(y: baselineShift(.systemFont(ofSize: size), displayScale: displayScale))
+    // The original never cuts a text off because its box is low.
+    let box = TextBox(alignment: alignment) { text.fixedSize(horizontal: false, vertical: true) }
     // Without a color of its own the text must not set one at all.
     if let color = style.color {
-      text.foregroundStyle(color)
+      box.foregroundStyle(color)
     } else {
-      text
+      box
     }
   }
 }

@@ -123,11 +123,19 @@ struct Icon: View {
     self.label = label
   }
 
+  /// Icons are texts in the original: they stand where its texts stand.
+  private var shift: CGFloat {
+    UIFont(name: "MaterialDesignIcons", size: size).map {
+      baselineShift($0, displayScale: displayScale)
+    } ?? 0
+  }
+
   var body: some View {
     // The font file of the original calls itself MaterialDesignIcons.
     Text(verbatim: name.glyph ?? "")
       .font(.custom("MaterialDesignIcons", fixedSize: size))
       .foregroundStyle(color)
+      .offset(y: shift)
       // The box of the original is one pixel wider and higher than the glyph (it rounds
       // up after adding a little), which moves what lies around it.
       .frame(

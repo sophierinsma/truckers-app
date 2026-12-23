@@ -23,8 +23,9 @@ extension View {
   }
 }
 
-/// A linear gradient drawn as the original draws it (expo-linear-gradient uses Core
-/// Graphics): SwiftUI mixes see-through colors differently.
+/// A linear gradient drawn as the original draws it (expo-linear-gradient): into a picture
+/// with Core Graphics. SwiftUI's own gradients, and Core Graphics straight into a `Canvas`,
+/// mix see-through colors differently.
 struct LinearFill: View {
   let colors: [Color]
   var locations: [CGFloat]?
@@ -33,8 +34,8 @@ struct LinearFill: View {
 
   var body: some View {
     Canvas { context, size in
-      let environment = context.environment
-      let cgColors = colors.map { $0.resolve(in: environment).cgColor }
+      guard size.width > 0, size.height > 0 else { return }
+      let cgColors = colors.map { $0.resolve(in: context.environment).cgColor }
       let stops =
         locations ?? colors.indices.map { CGFloat($0) / CGFloat(max(colors.count - 1, 1)) }
       guard
@@ -42,13 +43,16 @@ struct LinearFill: View {
           colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: cgColors as CFArray,
           locations: stops)
       else { return }
-      context.withCGContext { drawing in
-        drawing.drawLinearGradient(
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = context.environment.displayScale
+      let picture = UIGraphicsImageRenderer(size: size, format: format).image { drawing in
+        drawing.cgContext.drawLinearGradient(
           gradient,
           start: CGPoint(x: start.x * size.width, y: start.y * size.height),
           end: CGPoint(x: end.x * size.width, y: end.y * size.height),
           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
       }
+      context.draw(Image(uiImage: picture), in: CGRect(origin: .zero, size: size))
     }
   }
 }

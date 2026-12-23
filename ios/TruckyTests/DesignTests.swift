@@ -71,3 +71,22 @@ import Testing
   view.removeFromSuperview()
   #expect(view.animator == nil)
 }
+
+// The original mixes the color and the opacity of two stops each by themselves: halfway
+// from half see-through red to nearly see-through blue is purple, not mostly red.
+@MainActor @Test func seeThroughColorsMixAsInTheOriginal() throws {
+  let renderer = ImageRenderer(
+    content: LinearFill(colors: [Color(hex: 0xff0000, opacity: 0.8), Color(hex: 0x0000ff, opacity: 0)])
+      .frame(width: 10, height: 100)
+      .background(.black))
+  let image = try #require(renderer.cgImage)
+  var pixel = [UInt8](repeating: 0, count: 4)
+  let context = try #require(
+    CGContext(
+      data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+  context.draw(image, in: CGRect(x: -5, y: -50, width: image.width, height: image.height))
+  // Half red and half blue, at 40%: 51 and 51. Premultiplied it would be 102 and 0.
+  #expect(abs(Int(pixel[0]) - 51) <= 4 && abs(Int(pixel[2]) - 51) <= 4, "\(pixel)")
+}

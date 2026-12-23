@@ -1,0 +1,60 @@
+import SwiftUI
+
+// How the original (React Native, laid out by Yoga) gives its texts room, where SwiftUI
+// does it another way. It shows with the larger text sizes of the phone.
+
+/// The box of a text: once it wraps, it is as wide as the room it had, so its lines start
+/// at the edge of that room and not at that of the longest line.
+struct TextBox: Layout {
+  var alignment: TextAlignment
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let text = subviews.first else { return .zero }
+    let size = text.sizeThatFits(proposal)
+    let wrapped = size.height > text.sizeThatFits(.unspecified).height + 0.5
+    guard wrapped, let room = proposal.width, room > 0, room < .infinity else { return size }
+    return CGSize(width: room, height: size.height)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    let anchor: UnitPoint =
+      switch alignment {
+      case .leading: .topLeading
+      case .center: .top
+      case .trailing: .topTrailing
+      }
+    let x = bounds.minX + bounds.width * anchor.x
+    subviews.first?.place(
+      at: CGPoint(x: x, y: bounds.minY), anchor: anchor, proposal: ProposedViewSize(bounds.size))
+  }
+}
+
+/// A row that does not squeeze what is in it: each part may be as wide as the whole row.
+/// What does not fit hangs out evenly on both sides (center the row in its room).
+struct YogaRow: Layout {
+  var spacing: CGFloat
+
+  private func sizes(_ room: ProposedViewSize, _ subviews: Subviews) -> [CGSize] {
+    subviews.map { $0.sizeThatFits(ProposedViewSize(width: room.width, height: nil)) }
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let sizes = sizes(proposal, subviews)
+    let gaps = spacing * CGFloat(max(sizes.count - 1, 0))
+    return CGSize(
+      width: sizes.reduce(gaps) { $0 + $1.width }, height: sizes.map(\.height).max() ?? 0)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    var x = bounds.minX
+    for (part, size) in zip(subviews, sizes(proposal, subviews)) {
+      part.place(
+        at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
+      x += size.width + spacing
+    }
+  }
+}

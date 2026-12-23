@@ -48,7 +48,7 @@ struct Screen<Content: View, Footer: View, HeaderRight: View>: View {
   }
 
   private var header: some View {
-    HStack(spacing: 10) {
+    YogaRow(spacing: 10) {
       // The slanted cyan bar and italic title, like the Trucky logo.
       RoundedRectangle(cornerRadius: 3, style: .circular)
         .fill(Theme.colors.cyan)
@@ -68,7 +68,8 @@ struct Screen<Content: View, Footer: View, HeaderRight: View>: View {
             .strokeBorder(Theme.colors.amber, lineWidth: 1)
         }
     }
-    .frame(maxWidth: .infinity)
+    // As wide as the screen whatever the row needs: it hangs out on both sides.
+    .frame(minWidth: 0, maxWidth: .infinity)
     .padding(.vertical, 12)
     .overlay(alignment: .trailing) { headerRight.padding(.trailing, 16) }
   }

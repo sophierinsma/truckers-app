@@ -126,21 +126,24 @@ struct OptionTile<Content: View>: View {
   let action: () -> Void
   @ViewBuilder let content: Content
 
+  private var border: CGFloat { active ? 2 : 1 }
+
   var body: some View {
     Button(action: action) {
       VStack(spacing: 6) {
         Glass(
           radius: Theme.sizes.tileRadius,
           borderColor: active ? Theme.colors.cyan : Theme.colors.glassBorder,
-          borderWidth: active ? 2 : 1
+          borderWidth: border
         ) {
           Color.clear
             .overlay { content }
             .overlay(alignment: .topTrailing) {
               if checked { checkBadge }
             }
-            // The content only: a mask around the whole tile would break its blur.
-            .clipShape(.rect(cornerRadius: Theme.sizes.tileRadius, style: .circular))
+            // As `overflow: 'hidden'` of the original: at the inside of the border. The
+            // content only: a mask around the whole tile would break its blur.
+            .clipShape(.rect(cornerRadius: Theme.sizes.tileRadius - border, style: .circular))
         }
         .aspectRatio(1, contentMode: .fit)
 
