@@ -92,6 +92,11 @@ final class RouteLine: MKPolyline {
 final class MarkerView: MKAnnotationView {
   let picture = UIImageView()
 
+  // MapKit hides its own names and icons only under a view that answers this with something
+  // else than "hidden", and whose `displayPriority` is `.required`. MapKit does not publish
+  // it for a view of one's own; the original's marker declares it, so its labels make room.
+  @objc let titleVisibility = MKFeatureVisibility.adaptive
+
   override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
     addSubview(picture)

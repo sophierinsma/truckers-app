@@ -186,6 +186,18 @@ private func content(
   #expect(marker.zPriority.rawValue < pin.zPriority.rawValue)
 }
 
+// MapKit hides its own names and icons only under a view for which this holds, as it
+// does for the original's markers. Asked by name: MapKit does not publish it.
+@MainActor @Test func theMapMakesRoomForPinsAndTruck() throws {
+  let view = mapView()
+  show(content(stops: [place("a", latitude: 52.2)]), on: view)
+  let truck = try #require(view.annotations.compactMap { $0 as? TruckAnnotation }.first)
+  for annotation in [truck, try #require(pins(view).first)] as [any MKAnnotation] {
+    let marker = try #require(view.mapView(view, viewFor: annotation) as? MarkerView)
+    #expect(marker.value(forKey: "isProvidingCustomFeature") as? Bool == true)
+  }
+}
+
 @MainActor @Test func theCabGetsItsColor() throws {
   let red = try #require(
     markerPicture(TruckMarker(picture: nil, cabColor: .red), textSize: .large, displayScale: 3))
