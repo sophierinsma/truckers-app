@@ -34,6 +34,12 @@ private struct Finder: LocationFinder {
 private final class RecordingMapView: TruckMapView {
   var regions: [(MKCoordinateRegion, Bool)] = []
   var rects: [(MKMapRect, UIEdgeInsets, Bool)] = []
+  /// Stands for the view MapKit would make of the truck.
+  var truckView: MarkerView?
+
+  override func view(for annotation: any MKAnnotation) -> MKAnnotationView? {
+    annotation is TruckAnnotation ? truckView : super.view(for: annotation)
+  }
 
   override func setRegion(_ region: MKCoordinateRegion, animated: Bool) {
     regions.append((region, animated))
@@ -186,6 +192,17 @@ private func content(
   let green = try #require(
     markerPicture(TruckMarker(picture: nil, cabColor: .green), textSize: .large, displayScale: 3))
   #expect(red.pngData() != green.pngData())
+}
+
+// The picture of the truck was drawn before the new scale was stored.
+@MainActor @Test func theTruckIsDrawnAgainForAnotherScale() throws {
+  let view = mapView()
+  show(content(), on: view)
+  let truck = try #require(view.annotations.compactMap { $0 as? TruckAnnotation }.first)
+  view.truckView = view.mapView(view, viewFor: truck) as? MarkerView
+  #expect(view.truckView?.picture.image?.scale == 3)
+  view.show(content(), truck: nil, cabColor: .blue, textSize: .large, displayScale: 2)
+  #expect(view.truckView?.picture.image?.scale == 2)
 }
 
 // MARK: - Camera

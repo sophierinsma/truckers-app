@@ -7,8 +7,10 @@ struct RootView: View {
   private static let longestLoading = 6.0
 
   @State private var tab = Tab.map
-  /// Lives as long as the app, so the route is kept.
-  @State private var map = RootView.makeMap()
+  /// Made once, and it lives as long as the app, so the route is kept. This struct is made
+  /// again and again.
+  private static let parts = makeParts()
+  var map: MapModel { Self.parts.map }
   @State private var tookTooLong = false
   @State private var loading = true
 
@@ -43,12 +45,13 @@ struct RootView: View {
     }
   }
 
-  private static func makeMap() -> MapModel {
+  private static func makeParts() -> (map: MapModel, truckStops: TruckStops) {
     let services = Services.forApp()
-    return MapModel(
+    let map = MapModel(
       search: PlaceSearch(http: services.http, geocoder: services.geocoder),
       router: Router(http: services.http, server: services.server),
       locationFinder: Services.locationFinder())
+    return (map, TruckStops(http: services.http, server: services.server))
   }
 
   /// The other tabs lie on top of the map.

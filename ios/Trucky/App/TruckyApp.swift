@@ -2,9 +2,25 @@ import SwiftUI
 
 @main
 struct TruckyApp: App {
+  #if DEBUG
+    /// The unit tests run inside the app, which then shows nothing: its map would load
+    /// tiles and ask for the location.
+    nonisolated static var runsTests: Bool {
+      ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+  #endif
+
   var body: some Scene {
     WindowGroup {
-      RootView()
+      #if DEBUG
+        if Self.runsTests {
+          Color.clear
+        } else {
+          RootView()
+        }
+      #else
+        RootView()
+      #endif
     }
   }
 }

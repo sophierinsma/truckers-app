@@ -141,19 +141,20 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     displayScale: CGFloat
   ) {
     let resized = textSize != self.textSize || displayScale != scale
-    if resized || picture !== cab.picture || cabColor != cab.color {
-      cab = (picture, cabColor)
-      truckPicture = nil
-      if let truck, let view = view(for: truck) as? MarkerView { dress(view) }
-    }
+    let repainted = picture !== cab.picture || cabColor != cab.color
+    // Stored first: what is drawn again must be drawn with the new values.
+    self.textSize = textSize
+    scale = displayScale
+    cab = (picture, cabColor)
     if resized {
-      self.textSize = textSize
-      scale = displayScale
       pinPictures = [:]
-      truckPicture = nil
       for pin in pins.values {
         if let view = view(for: pin) as? MarkerView { dress(view, pin.pin.look) }
       }
+    }
+    if resized || repainted {
+      truckPicture = nil
+      if let truck, let view = view(for: truck) as? MarkerView { dress(view) }
     }
     show(layers.line)
     // The truck comes first, as in the original: it lies under the pins.
