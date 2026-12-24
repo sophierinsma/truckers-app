@@ -121,7 +121,7 @@ extension TruckRenderer: GarageTruck {}
   }
 
   private func foreground() async throws {
-    while inBackground { try await Task.sleep(for: .milliseconds(100)) }
+    try await waitForForeground { inBackground }
   }
 
   private func fail(_ error: any Error) {

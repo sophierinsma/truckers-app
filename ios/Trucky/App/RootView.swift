@@ -20,8 +20,13 @@ struct RootView: View {
         VStack(spacing: 0) {
           ZStack {
             // The map always stays alive, so the route is kept when you switch tabs.
-            MapScreen(model: map, truckStops: Self.parts.truckStops, garage: Self.parts.garage)
+            MapScreen(
+              model: map, truckStops: Self.parts.truckStops, garage: Self.parts.garage,
+              truckPicture: Self.parts.mapTruck.picture
+            )
               .environment(\.bottomSafeArea, screen.safeAreaInsets.bottom)
+              // A screen reader must not find what lies under another tab.
+              .accessibilityHidden(tab != .map)
             tabScreen
           }
           // While driving only the map is shown: no tab bar (safety first).
@@ -37,10 +42,19 @@ struct RootView: View {
           screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom)
       }
       if loading {
-        LoadingScreen(ready: map.status != .loading || tookTooLong) { loading = false }
+        LoadingScreen(ready: map.status != .loading || tookTooLong) {
+          loading = false
+          // Only now: the first drawing stops the main thread long enough to see the
+          // loading screen's bar stand still.
+          Self.parts.mapTruck.update(Self.parts.garage.saved.look)
+        }
       }
     }
     .background(Theme.colors.background.ignoresSafeArea())
+    // The truck on the map is drawn again after every save.
+    .onChange(of: Self.parts.garage.saves) {
+      Self.parts.mapTruck.update(Self.parts.garage.saved.look)
+    }
     .onChange(of: map.isDriving) { tab = tab.after(driving: map.isDriving) }
     // The keyboard moves nothing, as in the original: what must move does so itself.
     .ignoresSafeArea(.keyboard)
@@ -50,7 +64,9 @@ struct RootView: View {
     }
   }
 
-  private static func makeParts() -> (map: MapModel, truckStops: TruckStops, garage: GarageStore) {
+  private static func makeParts() -> (
+    map: MapModel, truckStops: TruckStops, garage: GarageStore, mapTruck: MapTruck
+  ) {
     let services = Services.forApp()
     let map = MapModel(
       search: PlaceSearch(http: services.http, geocoder: services.geocoder),
@@ -58,7 +74,7 @@ struct RootView: View {
       locationFinder: Services.locationFinder())
     return (
       map, TruckStops(http: services.http, server: services.server),
-      GarageStore(defaults: .standard))
+      GarageStore(defaults: .standard), MapTruck.onThePhone())
   }
 
   /// The other tabs lie on top of the map.

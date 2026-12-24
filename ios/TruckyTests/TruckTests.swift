@@ -288,7 +288,12 @@ extension TruckSuites {
     if call == "warmUp" {
       try await renderer.warmUp()
     } else {
-      _ = try await renderer.mapPicture(look(0xd6334a, lights: 0xffffff), pixels: 144)
+      let wanted = look(0xd6334a, lights: 0xffffff)
+      let drawn = try await renderer.mapPicture(wanted, pixels: 144)
+      let dressed = try await TruckRenderer(size: size)
+      try dressed.apply(look())
+      let expected = try await dressed.mapPicture(wanted, pixels: 144)
+      #expect(try Pixels(drawn).data == Pixels(expected).data)
     }
     #expect(renderer.look == nil)
     #expect(materials() == worn)

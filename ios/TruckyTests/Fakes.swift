@@ -5,6 +5,13 @@ import Foundation
 
 struct Down: Error {}
 
+/// Defaults of their own for one test, so tests do not see each other's. `remove` takes them
+/// off the disk again.
+func scratchDefaults() -> (defaults: UserDefaults, remove: () -> Void) {
+  let name = "tests-\(UUID().uuidString)"
+  return (UserDefaults(suiteName: name)!, { UserDefaults.standard.removePersistentDomain(forName: name) })
+}
+
 /// Answers every request at once and remembers it.
 actor FakeHTTP: HTTP {
   private(set) var requests: [URLRequest] = []

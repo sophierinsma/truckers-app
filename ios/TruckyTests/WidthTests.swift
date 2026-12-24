@@ -20,11 +20,35 @@ private func texts(_ language: String) throws -> Bundle {
   return try #require(Bundle(path: path))
 }
 
+/// Notes what `t` gives while SwiftUI builds it.
+private struct Probe: View {
+  final class Seen { var text = "" }
+  let seen: Seen
+
+  var body: some View {
+    seen.text = t(.driverProfile)
+    return Text(seen.text)
+  }
+}
+
+/// The views measured here get their texts in this language, not only the test.
+@MainActor private func expectTexts(in language: String, _ textSize: DynamicTypeSize) {
+  let seen = Probe.Seen()
+  _ = width(of: Probe(seen: seen), textSize)
+  let expected = [
+    "en": "Driver profile", "nl": "Chauffeursprofiel", "de": "Fahrerprofil", "fr": "Profil chauffeur",
+  ]
+  #expect(seen.text == expected[language])
+}
+
 @MainActor struct WidthTests {
   @Test(arguments: ["en", "nl", "de", "fr"], [DynamicTypeSize.large, .xxLarge])
   func theGarageIsExactlyAsWideAsTheScreen(language: String, textSize: DynamicTypeSize) throws {
-    let store = GarageStore(defaults: try #require(UserDefaults(suiteName: "garage-never-written")))
+    let (defaults, remove) = scratchDefaults()
+    defer { remove() }
+    let store = GarageStore(defaults: defaults)
     try Texts.$bundle.withValue(texts(language)) {
+      expectTexts(in: language, textSize)
       for category in GarageScreen.Category.allCases {
         let garage = GarageScreen(store: store, category: category)
         #expect(width(of: garage, textSize) == screen.width, "\(category)")
@@ -43,8 +67,11 @@ private func texts(_ language: String) throws -> Bundle {
       router: Router(http: http, server: nil), locationFinder: Finder())
     // Without a location there is no card.
     await map.findLocation()
-    let store = GarageStore(defaults: try #require(UserDefaults(suiteName: "garage-never-written")))
+    let (defaults, remove) = scratchDefaults()
+    defer { remove() }
+    let store = GarageStore(defaults: defaults)
     try Texts.$bundle.withValue(texts(language)) {
+      expectTexts(in: language, textSize)
       let screen = MapScreen(
         model: map, truckStops: TruckStops(http: http, server: nil), garage: store)
       #expect(width(of: screen, textSize) == 393)

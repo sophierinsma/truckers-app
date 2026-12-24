@@ -35,7 +35,8 @@ struct TruckMarker: View {
       Image(uiImage: picture).resizable().scaledToFill()
     } else {
       // The whole truck with white paint, the cab in your color, and the light and
-      // shadows laid over that color.
+      // shadows laid over that color. Made from the model: after an update of the model,
+      // make them again as TruckyTests/TruckLayerTests.swift says.
       ZStack {
         Image(.truckBase).resizable()
         Image(.truckCab).renderingMode(.template).resizable().foregroundStyle(cabColor)

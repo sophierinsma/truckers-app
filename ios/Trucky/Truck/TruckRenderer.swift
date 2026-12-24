@@ -196,8 +196,8 @@ final class TruckRenderer {
 
   /// Draws what a renderer without a look may not: there is no way back to that, because
   /// RealityKit keeps some of a material that is taken off again.
-  private func standIn() async throws -> TruckRenderer {
-    try await TruckRenderer(size: viewSize, truck: description, library: library)
+  private func standIn(before: @MainActor () async throws -> Void) async throws -> TruckRenderer {
+    try await TruckRenderer(size: viewSize, truck: description, library: library, before: before)
   }
 
   /// Draws out of sight until the first picture on screen has nothing missing. The first
@@ -213,7 +213,7 @@ final class TruckRenderer {
 
   /// Draws every material once, out of sight, so the first choice of each does not wait.
   func warmUp(before: @MainActor () async throws -> Void = {}) async throws {
-    let drawer = look == nil ? try await standIn() : self
+    let drawer = look == nil ? try await standIn(before: before) : self
     let texture = drawer.makeTexture(width: 64, height: 64)
     let all = Set(TruckLook.Accessory.allCases)
     let looks = [false, true].map { metallic in
@@ -227,9 +227,13 @@ final class TruckRenderer {
     }
   }
 
-  /// The truck for the map: square, without long beams, see-through around it.
-  func mapPicture(_ look: TruckLook, pixels: Int) async throws -> UIImage {
-    let data = try await picture(width: pixels, height: pixels, angle: 0, time: nil, camera: .map, look: look)
+  /// The truck for the map: square, without long beams, see-through around it. `before` is
+  /// awaited ahead of each use of the graphics chip.
+  func mapPicture(
+    _ look: TruckLook, pixels: Int, before: @MainActor () async throws -> Void = {}
+  ) async throws -> UIImage {
+    let data = try await picture(
+      width: pixels, height: pixels, angle: 0, time: nil, camera: .map, look: look, before: before)
     guard let provider = CGDataProvider(data: data as CFData),
       let image = CGImage(
         width: pixels, height: pixels, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: pixels * 4,
@@ -253,6 +257,8 @@ final class TruckRenderer {
     _ look: TruckLook?, angle: Float, time: Float?, camera: TruckCamera, to texture: any MTLTexture
   ) async throws {
     let shown = self.look
+    // Applying takes time: not for the look that is on already.
+    let look = look == shown ? nil : look
     try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
       do {
         if let look { try apply(look) }
@@ -267,18 +273,22 @@ final class TruckRenderer {
 
   /// Premultiplied RGBA bytes, top row first. `look`: another one than the one shown.
   func picture(
-    width: Int, height: Int, angle: Float, time: Float?, camera: TruckCamera, look: TruckLook? = nil
+    width: Int, height: Int, angle: Float, time: Float?, camera: TruckCamera, look: TruckLook? = nil,
+    before: @MainActor () async throws -> Void = {}
   ) async throws -> Data {
     if let look, self.look == nil {
-      let other = try await standIn()
+      let other = try await standIn(before: before)
       try other.apply(look)
-      return try await other.picture(width: width, height: height, angle: angle, time: time, camera: camera)
+      return try await other.picture(
+        width: width, height: height, angle: angle, time: time, camera: camera, before: before)
     }
     let texture = makeTexture(width: width, height: height)
     // The first frames may still miss materials that are being prepared.
     for _ in 0..<3 {
+      try await before()
       try await draw(look, angle: angle, time: time, camera: camera, to: texture)
     }
+    try await before()
     return try bytes(of: texture)
   }
 
