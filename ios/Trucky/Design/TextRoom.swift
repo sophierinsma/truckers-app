@@ -58,3 +58,29 @@ struct YogaRow: Layout {
     }
   }
 }
+
+/// A text in the middle of its box, on the whole pixel to the top left, where the original
+/// puts it. SwiftUI takes the nearest one.
+struct MiddleText: Layout {
+  var displayScale: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    proposal.replacingUnspecifiedDimensions()
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    guard let text = subviews.first else { return }
+    let size = text.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+    // A little off, so a whole number stays one.
+    func start(_ room: CGFloat) -> CGFloat {
+      (room / 2 * displayScale + 0.001).rounded(.down) / displayScale
+    }
+    text.place(
+      at: CGPoint(
+        x: bounds.minX + start(bounds.width - size.width),
+        y: bounds.minY + start(bounds.height - size.height)),
+      proposal: ProposedViewSize(size))
+  }
+}

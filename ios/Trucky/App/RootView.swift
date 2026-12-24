@@ -83,8 +83,8 @@ struct RootView: View {
     switch tab {
     case .map: EmptyView()
     case .garage: GarageScreen(store: Self.parts.garage)
-    case .cabin: Screen(title: t(.myCabin), dusk: true) {}
-    case .season: Screen(title: t(.tabSeason)) {}
+    case .cabin: CabinScreen()
+    case .season: SeasonScreen()
     case .profile: ProfileScreen(store: Self.parts.profile)
     }
   }

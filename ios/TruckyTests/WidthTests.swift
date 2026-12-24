@@ -102,4 +102,20 @@ private struct Probe: View {
       #expect(width(of: skies, textSize) == screen.width, "skies")
     }
   }
+
+  @Test(arguments: ["en", "nl", "de", "fr"], [DynamicTypeSize.large, .xxLarge])
+  func theSeasonAndTheCabinAreExactlyAsWideAsTheScreen(
+    language: String, textSize: DynamicTypeSize
+  ) throws {
+    try Texts.$bundle.withValue(texts(language)) {
+      expectTexts(in: language, textSize)
+      #expect(width(of: SeasonScreen(), textSize) == screen.width, "season")
+      #expect(width(of: CabinScreen(), textSize) == screen.width, "cabin")
+      for item in CabinItem.allCases {
+        var choice = CabinChoice()
+        choice.tap(item)
+        #expect(width(of: CabinScreen(choice: choice), textSize) == screen.width, "\(item)")
+      }
+    }
+  }
 }
