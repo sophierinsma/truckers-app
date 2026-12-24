@@ -1,0 +1,17 @@
+{
+  "file": "kestrel",
+  "frontZ": -3.74,
+  "sideX": 1.38,
+  "roofY": 3.83,
+  "headlights": [[-1.01, 0.861, -3.825], [1.01, 0.861, -3.825]],
+  "axleY": 0.59,
+  "axleZ": [-1.98, 1.38, 2.8],
+  "tyreRadius": 0.59,
+  "bands": {
+    "standard": [0, 0],
+    "whitewall": [0.413, 0.514],
+    "redLine": [0.482, 0.507],
+    "neon": [0.478, 0.515]
+  },
+  "accessories": ["horns", "beacon", "lightBar", "sunVisor", "exhausts", "bullBar", "spoiler"]
+}
