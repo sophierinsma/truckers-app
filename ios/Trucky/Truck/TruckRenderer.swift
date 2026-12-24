@@ -206,8 +206,7 @@ final class TruckRenderer {
   func prepare(before: @MainActor () async throws -> Void) async throws {
     let texture = makeTexture(width: 64, height: 64)
     for _ in 0..<3 {
-      try await before()
-      try await draw(nil, angle: 0, time: 0, camera: .garage, to: texture)
+      try await draw(nil, angle: 0, time: 0, camera: .garage, to: texture, before: before)
     }
   }
 
@@ -222,8 +221,7 @@ final class TruckRenderer {
         lights: 0xffffff, rims: metallic ? .chrome : .steel, tires: .neon)
     }
     for look in looks {
-      try await before()
-      try await drawer.draw(look, angle: 0, time: 0, camera: .garage, to: texture)
+      try await drawer.draw(look, angle: 0, time: 0, camera: .garage, to: texture, before: before)
     }
   }
 
@@ -251,23 +249,20 @@ final class TruckRenderer {
     return device.makeTexture(descriptor: d)!
   }
 
-  /// Draws one frame and waits for it. Another look than the one shown is put back before
-  /// anything else can happen, so a view that draws meanwhile never shows it.
+  /// Draws one frame and waits for it, see `awaitDrawing`. Another look than the one shown
+  /// is put back before anything else can happen, so a view that draws meanwhile never shows it.
   private func draw(
-    _ look: TruckLook?, angle: Float, time: Float?, camera: TruckCamera, to texture: any MTLTexture
+    _ look: TruckLook?, angle: Float, time: Float?, camera: TruckCamera, to texture: any MTLTexture,
+    before: @MainActor () async throws -> Void
   ) async throws {
-    let shown = self.look
-    // Applying takes time: not for the look that is on already.
-    let look = look == shown ? nil : look
-    try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
-      do {
-        if let look { try apply(look) }
-        try render(angle: angle, time: time, camera: camera, to: texture, onComplete: { done.resume() })
-      } catch {
-        done.resume(throwing: error)
-      }
+    try await awaitDrawing(before: before) { onComplete in
+      let shown = self.look
+      // Applying takes time: not for the look that is on already.
+      let other = look == shown ? nil : look
       // It was applied before, so this works.
-      if look != nil, let shown { try? apply(shown) }
+      defer { if other != nil, let shown { try? apply(shown) } }
+      if let other { try apply(other) }
+      try render(angle: angle, time: time, camera: camera, to: texture, onComplete: onComplete)
     }
   }
 
@@ -285,8 +280,7 @@ final class TruckRenderer {
     let texture = makeTexture(width: width, height: height)
     // The first frames may still miss materials that are being prepared.
     for _ in 0..<3 {
-      try await before()
-      try await draw(look, angle: angle, time: time, camera: camera, to: texture)
+      try await draw(look, angle: angle, time: time, camera: camera, to: texture, before: before)
     }
     try await before()
     return try bytes(of: texture)

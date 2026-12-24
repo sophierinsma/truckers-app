@@ -11,6 +11,8 @@ import Testing
   private(set) var prepared = 0
   private(set) var warmed = 0
   var drawingFails = false
+  /// As RealityKit does with a drawing it gives up: the completion is let go, not called.
+  var drops = false
   /// Holds `prepare` after its first drawing, until the test lets it go.
   var preparing: Held<Int, Void>?
   /// The same for `warmUp`.
@@ -33,7 +35,7 @@ import Testing
   ) throws {
     if drawingFails { throw Down() }
     drawn.append((angle, time))
-    onComplete?()
+    if !drops { onComplete?() }
   }
 
   func warmUp(before: @MainActor () async throws -> Void) async throws {
@@ -150,6 +152,30 @@ import Testing
     await table.load(size: size)
     table.frame(to: texture, at: 10)
     #expect(table.phase == .failed && !table.isDrawable)
+  }
+
+  @Test func aDroppedPictureIsFollowedByAnother() async throws {
+    let truck = FakeTruck()
+    let table = turntable(truck)
+    await table.load(size: size)
+    truck.drops = true
+    for i in 1..<Turntable.picturesToGiveUp { table.frame(to: texture, at: 10 + Double(i) / 60) }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(table.phase == .loading && table.isDrawable)
+    truck.drops = false
+    table.frame(to: texture, at: 12)
+    try await until { table.phase == .shown }
+    #expect(table.isDrawable)
+  }
+
+  @Test func aTruckThatIsNeverDrawnCountsAsFailed() async throws {
+    let truck = FakeTruck()
+    truck.drops = true
+    let table = turntable(truck)
+    await table.load(size: size)
+    for i in 0..<Turntable.picturesToGiveUp { table.frame(to: texture, at: 10 + Double(i) / 60) }
+    try await until { table.phase == .failed }
+    #expect(!table.isDrawable)
   }
 
   @Test(arguments: [false, true])

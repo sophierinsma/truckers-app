@@ -26,6 +26,10 @@ extension TruckRenderer: GarageTruck {}
 
   /// A longer gap between two pictures was a pause, in which the truck did not turn.
   private static let longestStep = 0.25
+  /// So many pictures on screen given up in a row and the truck counts as failed: a second
+  /// of them at 60 a second. Longer than a passing fault, such as a shader that is still
+  /// being made, and short enough not to keep someone looking at a spinner.
+  static let picturesToGiveUp = 60
 
   private(set) var phase = Phase.loading
   /// Loaded and ready to be drawn on screen.
@@ -43,6 +47,8 @@ extension TruckRenderer: GarageTruck {}
   @ObservationIgnored private var angle: Float = 0
   @ObservationIgnored private var first: Double?
   @ObservationIgnored private var last: Double?
+  /// Pictures given up while loading. None was drawn yet then, so they are in a row.
+  @ObservationIgnored private var dropped = 0
   private let still: Float?
   private let make: Load
 
@@ -88,7 +94,15 @@ extension TruckRenderer: GarageTruck {}
     first = start
     var onComplete: (@Sendable () -> Void)?
     if phase == .loading {
-      onComplete = { [weak self] in _ = Task { @MainActor in self?.shown() } }
+      let end = DrawingEnd { [weak self] result in
+        _ = Task { @MainActor in
+          switch result {
+          case .success: self?.shown()
+          case .failure(let error): self?.gaveUp(error)
+          }
+        }
+      }
+      onComplete = { end(.success(())) }
     }
     do {
       try truck.render(
@@ -98,6 +112,13 @@ extension TruckRenderer: GarageTruck {}
       // Once a picture is there, a missed one does no harm.
       if phase == .loading { fail(error) }
     }
+  }
+
+  /// The next picture of the screen tries again by itself, up to a point.
+  private func gaveUp(_ error: any Error) {
+    guard phase == .loading else { return }
+    dropped += 1
+    if dropped == Self.picturesToGiveUp { fail(error) }
   }
 
   private func shown() {

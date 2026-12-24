@@ -103,6 +103,8 @@ extension TruckDescription {
 
 enum TruckError: Error, Equatable {
   case noGraphics
+  /// RealityKit gave a drawing up.
+  case notDrawn
   case noDescription
   case noFile(String)
   case noNode(String)
