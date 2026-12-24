@@ -29,6 +29,8 @@ final class TruckRenderer {
   private let renderer: RealityRenderer
   private let camera = Entity()
   private let turntable = Entity()
+  /// Where the shadow lies. Kept like the meshes of the model files.
+  private static let floor = MeshResource.generatePlane(width: 4.2, depth: 10)
   private let shadow: ModelEntity
   private let accessories: [TruckLook.Accessory: Entity]
   private let beams: [(kind: BeamKind, entity: ModelEntity)]
@@ -60,7 +62,7 @@ final class TruckRenderer {
     beaconLight = d.accessories.contains(.beacon) ? try d.beaconLight.map(point) : nil
     parts = Self.parts(of: model, d)
 
-    shadow = ModelEntity(mesh: .generatePlane(width: 4.2, depth: 10), materials: [try materials.shadow()])
+    shadow = ModelEntity(mesh: Self.floor, materials: [try materials.shadow()])
     shadow.position.y = 0.02
     beams = try truckBeams(headlights: d.headlights, bar: barLight)
     turntable.addChild(shadow)
@@ -128,7 +130,7 @@ final class TruckRenderer {
       .init(d.headlights.first ?? .zero, 0), .init(d.headlights.last ?? .zero, 0),
       .init(barLight?.middle ?? .zero, 0), .init(beaconLight ?? .zero, 0),
       [ring.x, ring.y, 0, 0],
-      [d.sideStripeFromFront.x, d.sideStripeFromFront.y, 0, 0],
+      [d.sideStripeFromFront.x, d.sideStripeFromFront.y, d.flamesFromFront, 0],
     ]
     assert(values.count == TruckMaterials.frameSize)
     let halves = values.flatMap { [Float16($0.x), Float16($0.y), Float16($0.z), Float16($0.w)] }

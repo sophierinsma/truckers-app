@@ -24,10 +24,15 @@ enum BeamKind: CaseIterable {
   }
 }
 
+/// Kept like the meshes of the model files (see TruckDescription.swift).
+@MainActor private var cones: [[Float]: MeshResource] = [:]
+
 /// A cone of light from `at`, opening forward. A negative tilt aims it down.
 /// uv.y runs from 1 at the lamp to 0 at the far end.
 @MainActor
 private func cone(at: SIMD3<Float>, radius: Float, length: Float, tilt: Float) throws -> MeshResource {
+  let shape = [at.x, at.y, at.z, radius, length, tilt]
+  if let made = cones[shape] { return made }
   let segments = 32
   let aim = simd_quatf(angle: tilt, axis: [1, 0, 0])
   let turn = aim * simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
@@ -52,7 +57,9 @@ private func cone(at: SIMD3<Float>, radius: Float, length: Float, tilt: Float) t
   mesh.positions = .init(positions)
   mesh.textureCoordinates = .init(uvs)
   mesh.primitives = .triangles(indices)
-  return try .generate(from: [mesh])
+  let made = try MeshResource.generate(from: [mesh])
+  cones[shape] = made
+  return made
 }
 
 /// The light bar's lamps, and the middle of them, where its long beam starts.

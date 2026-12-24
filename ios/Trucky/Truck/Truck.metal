@@ -9,7 +9,7 @@ using namespace metal;
 //   0: lamp color, headlights on    1: light bar on, beacon, camera (0 garage, 1 map), dome glow
 //   2: axle z (3), axle y           3: front z, spare wheel above y, ring outside from x, turntable z
 //   4, 5: the headlights            6: the light bar     7: the beacon
-//   8: the ring's radii             9: where the side stripes fade in
+//   8: the ring's radii             9: side stripes fade, flames
 
 constant float RECIPROCAL_PI = 0.3183098861837907;
 
@@ -43,6 +43,7 @@ struct Point {
   float3 headlights[2];
   float3 barLight, beaconLight;
   float2 sideFade;   // where the side stripes fade in, from the front
+  float flameFront;  // the flames cover everything up to this far behind the front
 };
 
 static float3 schlick(float3 f0, float dotVH) {
@@ -186,7 +187,8 @@ static float liveryNoise(texture2d<half> table, float3 x) {
 static float liveryBand(float v, float a, float b) {
   return smoothstep(a - 0.015, a + 0.015, v) * (1.0 - smoothstep(b - 0.015, b + 0.015, v));
 }
-static float liveryMask(texture2d<half> table, float3 p, float pattern, float frontZ, float2 sideFade) {
+static float liveryMask(texture2d<half> table, float3 p, float pattern, float frontZ, float2 sideFade,
+                        float flameFront) {
   if (pattern < 0.5) return 0.0;
   float fromFront = p.z - frontZ;
   if (pattern < 1.5) {
@@ -202,7 +204,8 @@ static float liveryMask(texture2d<half> table, float3 p, float pattern, float fr
     float row = floor(t);
     float edge = abs(fract(t) - 0.5) * 2.0;
     float reach = 1.3 + 1.3 * liveryHash(table, float3(row, 3.0, 7.0));
-    float tongue = reach * pow(1.0 - edge, 1.6);
+    // Between two rows a tongue is as short as nothing, which on a flat front shows as a line.
+    float tongue = max(reach * pow(1.0 - edge, 1.6), flameFront);
     float flame = 1.0 - smoothstep(tongue - 0.03, tongue + 0.03, fromFront);
     return flame * (1.0 - smoothstep(2.7, 2.9, p.y));
   }
@@ -224,6 +227,7 @@ static Point pointOf(realitykit::surface_parameters params) {
   p.barLight = float3(frame.read(uint2(6, 0)).xyz);
   p.beaconLight = float3(frame.read(uint2(7, 0)).xyz);
   p.sideFade = float2(frame.read(uint2(9, 0)).xy);
+  p.flameFront = float(frame.read(uint2(9, 0)).z);
   p.position = params.geometry().world_position();
   p.normal = normalize(params.geometry().normal());
   p.view = normalize(params.geometry().view_direction());
@@ -275,7 +279,8 @@ static void show(realitykit::surface_parameters params, float3 linear) {
   Point p = pointOf(params);
   auto c = params.material_constants();
   float4 livery = params.uniforms().custom_parameter();
-  float amount = liveryMask(params.textures().base_color(), p.onTruck, livery.w, p.body.x, p.sideFade);
+  float amount = liveryMask(params.textures().base_color(), p.onTruck, livery.w, p.body.x, p.sideFade,
+                            p.flameFront);
   float3 color = mix(float3(c.base_color_tint()), livery.rgb, amount);
   Material m = standard(color, 0.1, roughnessOf(params, p));
   show(params, allLights(m, p));
@@ -285,7 +290,8 @@ static void show(realitykit::surface_parameters params, float3 linear) {
   Point p = pointOf(params);
   float3 paint = float3(params.material_constants().base_color_tint());
   float4 livery = params.uniforms().custom_parameter();
-  float amount = liveryMask(params.textures().base_color(), p.onTruck, livery.w, p.body.x, p.sideFade);
+  float amount = liveryMask(params.textures().base_color(), p.onTruck, livery.w, p.body.x, p.sideFade,
+                            p.flameFront);
   Material m = { mix(paint, livery.rgb, amount) * 0.45, mix(paint, float3(1), 0.35), 0, 70, true };
   float3 tint = mix(mix(paint, float3(1), 0.15), mix(livery.rgb, float3(1), 0.15), amount);
   float3 light, mirror;

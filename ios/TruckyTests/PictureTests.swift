@@ -62,7 +62,17 @@ struct Pixels: Sendable {
     }
     (width, height) = (w, h / 2)
     data = Array(both[0..<w * h * 2])
-    for i in 0..<width * height { data[i * 4 + 3] = both[w * h * 2 + i * 4] }
+    // Through pointers: the opacity is filled in on the main thread.
+    let count = width * height
+    data.withUnsafeMutableBufferPointer { out in
+      both.withUnsafeBufferPointer { all in
+        var i = 0
+        while i < count {
+          out[i * 4 + 3] = all[w * h * 2 + i * 4]
+          i += 1
+        }
+      }
+    }
   }
 
   /// Over the garage's dark blue, as the app shows it.
@@ -220,8 +230,6 @@ private struct Grid: Sendable {
 /// front left, so it sees the roof, the front and the left side.
 @MainActor private struct View {
   nonisolated static let side = 864
-  /// Kept to the end: RealityKit crashes now and then when it drops a mesh that was read.
-  private static var read: [TruckRenderer] = []
   let renderer: TruckRenderer
   private var triangles: [Triangle] = []
   private var fromCamera = Grid(), fromAbove = Grid()
@@ -229,7 +237,6 @@ private struct Grid: Sendable {
   /// `only`: the other parts are taken out of the truck.
   init(accessories: Set<TruckLook.Accessory> = [], only: ((String) -> Bool)? = nil) async throws {
     renderer = try await TruckRenderer(size: size)
-    Self.read.append(renderer)
     for part in renderer.parts {
       let name = part.entity.name
       let accessory = kestrelParts.first { name.hasPrefix("part_\($0.rawValue)_") }
@@ -275,11 +282,14 @@ private struct Grid: Sendable {
   }
 
   /// Visible points of the parts, spread over their surface.
-  func points(of part: (String) -> Bool, where wanted: (SIMD3<Float>) -> Bool, limit: Int = 150) -> [SIMD3<Float>] {
+  /// `spacing`: how far the points that are tried lie from each other.
+  func points(
+    of part: (String) -> Bool, where wanted: (SIMD3<Float>) -> Bool, limit: Int = 150, spacing: Float = 0.08
+  ) -> [SIMD3<Float>] {
     var all: [SIMD3<Float>] = []
     for t in triangles where part(t.part) {
-      // About one point for every 8 x 8 cm.
-      let n = max(1, Int((simd_length(simd_cross(t.1 - t.0, t.2 - t.0)) / 2 / 0.0064).squareRoot().rounded(.up)))
+      let area = simd_length(simd_cross(t.1 - t.0, t.2 - t.0)) / 2
+      let n = max(1, Int((area / (spacing * spacing)).squareRoot().rounded(.up)))
       for i in 0..<n {
         for j in 0..<n - i {
           let u = (Float(i) + 1 / 3) / Float(n), v = (Float(j) + 1 / 3) / Float(n)
@@ -390,12 +400,15 @@ extension TruckSuites {
     #expect(points.count > 10)
     let off = try await view.picture(look())
     let blue = try await view.picture(look(lights: 0x5f9bff))
+    var checked = 0
     for point in points {
       let grey = view.pixel(of: point, in: off), lit = view.pixel(of: point, in: blue)
       guard grey[3] == 255 else { continue }
+      checked += 1
       #expect(grey[2] >= grey[0], "off \(point): \(grey)")
       #expect(lit[2] > lit[0] + 60, "blue \(point): \(lit)")
     }
+    #expect(checked >= 40, "checked \(checked)")
   }
 
   // The light bar is always on.
@@ -405,12 +418,44 @@ extension TruckSuites {
     #expect(points.count > 5)
     let off = try await view.picture(look(accessories: [.lightBar]))
     let blue = try await view.picture(look(accessories: [.lightBar], lights: 0x5f9bff))
+    var checked = 0
     for point in points {
       let white = view.pixel(of: point, in: off), lit = view.pixel(of: point, in: blue)
       guard white[3] == 255 else { continue }
+      checked += 1
       #expect(white.prefix(3).allSatisfy { $0 > 240 }, "off \(point): \(white)")
       #expect(lit[2] > lit[0] + 60, "blue \(point): \(lit)")
     }
+    #expect(checked >= 20, "checked \(checked)")
+  }
+
+  // Between two rows of tongues the flames are as short as nothing: on the flat front
+  // that would be a line.
+  @Test func theFlamesHaveNoGapOnTheFront() async throws {
+    let view = try await View()
+    let front = TruckDescription.current.frontZ
+    // Where a row ends and the next one begins, as in Truck.metal.
+    let between: (SIMD3<Float>) -> Bool = { p in
+      let back = p.z - front
+      let t = (p.y - 0.32 * back) * 1.25 + 0.12 * sin(back * 3.2)
+      return abs(t - t.rounded()) < 0.012 && back < 0.17 && abs(p.x) > 0.5 && p.y < 2.6
+    }
+    let points = view.points(of: { $0.hasSuffix("_Paint") }, where: between, limit: 300, spacing: 0.008)
+    let plain = try await view.picture(look(0x2f6bff))
+    let flames = try await view.picture(look(0x2f6bff, livery: .flames, liveryColor: 0xffffff))
+    let white = try await view.picture(look(0xffffff))
+    var (cheeks, checked) = (0, 0)
+    for point in points {
+      let want = view.pixel(of: point, in: white)
+      // Not the outline, and not where the colors are too alike to tell.
+      guard want[3] == 255, apart(want, view.pixel(of: point, in: plain)) > 40,
+        let hit = view.seen(towards: point), abs(hit.normal.z) > 0.6
+      else { continue }
+      checked += 1
+      if hit.part.hasPrefix("Fascia") { cheeks += 1 }
+      #expect(apart(view.pixel(of: point, in: flames), want) <= 4, "\(point) \(view.pixel(of: point, in: flames)) not \(want)")
+    }
+    #expect(cheeks >= 10 && checked >= 20, "cheeks \(cheeks), checked \(checked)")
   }
 
   @Test func theSideStripesDoNotShowOnTheFront() async throws {
@@ -422,9 +467,12 @@ extension TruckSuites {
     let side = view.points(of: paint, where: { $0.x < -1.3 && $0.z > -2.8 && $0.y < 2 }, limit: 400)
     #expect(front.count > 20)
     // Not the outline, where a pixel also shows what is behind.
+    var checked = 0
     for point in front where view.pixel(of: point, in: plain)[3] == 255 {
+      checked += 1
       #expect(apart(view.pixel(of: point, in: striped), view.pixel(of: point, in: plain)) <= 4, "\(point) \(view.pixel(of: point, in: plain)) \(view.pixel(of: point, in: striped))")
     }
+    #expect(checked >= 100, "checked \(checked)")
     #expect(side.filter { apart(view.pixel(of: $0, in: striped), view.pixel(of: $0, in: plain)) > 40 }.count > 5)
   }
 

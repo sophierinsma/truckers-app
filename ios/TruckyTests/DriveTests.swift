@@ -145,11 +145,19 @@ private struct Picture {
   func ink(_ columns: Range<Int>, _ test: (Int, Int, Int) -> Bool) -> [Int] {
     var box = [Int.max, Int.max, 0, 0]
     // Not the edge of the bar.
-    for y in 6..<height - 6 {
-      for x in columns where x < width {
-        let i = (y * width + x) * 4
-        guard test(Int(data[i]), Int(data[i + 1]), Int(data[i + 2])) else { continue }
-        box = [min(box[0], x), min(box[1], y), max(box[2], x + 1), max(box[3], y + 1)]
+    // Through a pointer and without ranges, which are slow in a debug build.
+    data.withUnsafeBufferPointer { bytes in
+      var y = 6
+      while y < height - 6 {
+        var x = columns.lowerBound
+        while x < min(columns.upperBound, width) {
+          let i = (y * width + x) * 4
+          if test(Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2])) {
+            box = [min(box[0], x), min(box[1], y), max(box[2], x + 1), max(box[3], y + 1)]
+          }
+          x += 1
+        }
+        y += 1
       }
     }
     return box

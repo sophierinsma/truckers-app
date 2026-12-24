@@ -369,6 +369,23 @@ private struct Frame: View {
   }
 }
 
+/// Waits until `holds` has been true without a break for this long. The end is far off, so
+/// that a busy Mac does not fail a test; the caller's expectations say what was not met.
+@MainActor private func waitUntilItStays(for steady: Duration, _ holds: () -> Bool) async throws {
+  let clock = ContinuousClock(), end = clock.now + .seconds(40)
+  var since: ContinuousClock.Instant?
+  while clock.now < end {
+    if holds() {
+      let from = since ?? clock.now
+      since = from
+      if clock.now - from >= steady { return }
+    } else {
+      since = nil
+    }
+    try await Task.sleep(for: .milliseconds(20))
+  }
+}
+
 // The tab bar goes in the same update as the move to the truck. A region set on the old
 // size comes out closer by as much as the map grows.
 @MainActor @Test(.timeLimit(.minutes(1))) func theFirstFollowFitsTheNewSizeOfTheMap() async throws {
@@ -379,18 +396,27 @@ private struct Frame: View {
   window.rootViewController = UIHostingController(rootView: Frame(model: map))
   window.isHidden = false
   defer { window.isHidden = true }
-  try await Task.sleep(for: .seconds(1))
-  var queue: [UIView] = [window]
   var canvas: TruckMapView?
-  while let view = queue.popLast() {
-    canvas = canvas ?? view as? TruckMapView
-    queue += view.subviews
+  // The map is there, on screen with a size, and no longer changes.
+  var seen: [Double] = []
+  try await waitUntilItStays(for: .milliseconds(500)) {
+    var queue: [UIView] = [window]
+    while canvas == nil, let view = queue.popLast() {
+      canvas = view as? TruckMapView
+      queue += view.subviews
+    }
+    guard let view = canvas, view.window != nil, !view.bounds.isEmpty else { return false }
+    let now = [view.bounds.height, view.region.span.longitudeDelta, view.region.center.latitude]
+    defer { seen = now }
+    return now == seen
   }
   let view = try #require(canvas)
   let before = view.bounds.height
 
   #expect(await map.startRoute())
-  try await Task.sleep(for: .seconds(2))
+  try await waitUntilItStays(for: .seconds(1)) {
+    view.bounds.height == before + 100 && abs(view.region.span.longitudeDelta - 0.012) < 0.0004
+  }
   #expect(view.bounds.height == before + 100)
   // 0.012 degrees across the width, which is the narrow side.
   #expect(abs(view.region.span.longitudeDelta - 0.012) < 0.0004)
@@ -433,13 +459,16 @@ private struct Frame: View {
   let view = try #require(canvas)
   let before = view.bounds.height
 
-  // With a hardware keyboard connected none comes up, and nothing would be tested.
+  // With a hardware keyboard connected none comes up, and nothing would be tested. Xcode's
+  // Device Hub connects one; in the simulator this then helps:
+  // defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false
   let keyboard = KeyboardWatch()
   let field = UITextField(frame: CGRect(x: 0, y: 100, width: 100, height: 40))
   window.addSubview(field)
   #expect(field.becomeFirstResponder())
   defer { field.resignFirstResponder() }
-  let deadline = ContinuousClock.now + .seconds(20)
+  // Far off, so that a busy Mac does not fail the test. It goes on as soon as there is one.
+  let deadline = ContinuousClock.now + .seconds(45)
   while !keyboard.shown && ContinuousClock.now < deadline {
     try await Task.sleep(for: .milliseconds(20))
   }

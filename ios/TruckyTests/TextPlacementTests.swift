@@ -14,10 +14,22 @@ private struct Ink: Equatable, CustomStringConvertible {
       data: &data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-    for y in 0..<height {
-      for x in 0..<width where data[(y * width + x) * 4 + 3] > 100 {
-        (left, top) = (min(left, x), min(top, y))
-        (right, bottom) = (max(right, x), max(bottom, y))
+    // Through a pointer and without ranges: in a debug build those take seconds for a picture
+    // of this size, and other tests wait for the main thread.
+    data.withUnsafeBufferPointer { bytes in
+      var y = 0
+      while y < height {
+        var x = 0
+        while x < width {
+          if bytes[(y &* width &+ x) &* 4 &+ 3] > 100 {
+            if x < left { left = x }
+            if x > right { right = x }
+            if y < top { top = y }
+            if y > bottom { bottom = y }
+          }
+          x &+= 1
+        }
+        y &+= 1
       }
     }
   }

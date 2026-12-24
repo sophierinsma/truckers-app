@@ -48,6 +48,9 @@ struct TruckDescription: Sendable {
   /// Where the stripes along the sides fade in, measured back from the front. The first
   /// number is where they start, the second where they are full.
   var sideStripeFromFront = SIMD2<Float>(-100, -100)
+  /// The flames cover everything up to this far behind the front, also between two tongues.
+  /// 0: they are the original's.
+  var flamesFromFront: Float = 0
 
   static func has(_ names: [String], _ name: String) -> Bool {
     names.contains { $0.hasPrefix("*") ? name.hasSuffix($0.dropFirst()) : $0 == name }
@@ -92,7 +95,9 @@ extension TruckDescription {
       // The hubs: further in is the inner twin of a rear tire.
       ringOutsideFromX: 1.07,
       // The front corners of this cab end about 0.2 behind the front.
-      sideStripeFromFront: [0.20, 0.40])
+      sideStripeFromFront: [0.20, 0.40],
+      // As far as the front corners, which end about here.
+      flamesFromFront: 0.2)
   }
 }
 
@@ -103,6 +108,23 @@ enum TruckError: Error, Equatable {
   case noNode(String)
 }
 
+/// Every model file that was read, kept while the app runs: RealityKit crashes now and then
+/// when it drops the meshes of a renderer that goes, and the map makes one for every picture.
+@MainActor private var modelFiles: [URL: Task<Entity, any Error>] = [:]
+
+/// A copy of what is in the file, sharing its meshes.
+@MainActor private func modelFile(_ url: URL) async throws -> Entity {
+  let file = modelFiles[url] ?? Task { try await Entity(contentsOf: url) }
+  modelFiles[url] = file
+  do {
+    return try await file.value.clone(recursive: true)
+  } catch {
+    // Read again the next time.
+    modelFiles[url] = nil
+    throw error
+  }
+}
+
 /// The model with every accessory on its mount point.
 @MainActor
 func loadTruck(_ d: TruckDescription) async throws -> (base: Entity, accessories: [TruckLook.Accessory: Entity]) {
@@ -110,7 +132,7 @@ func loadTruck(_ d: TruckDescription) async throws -> (base: Entity, accessories
     guard let url = d.folder?.appendingPathComponent(name), FileManager.default.fileExists(atPath: url.path) else {
       throw TruckError.noFile(name)
     }
-    return try await Entity(contentsOf: url)
+    return try await modelFile(url)
   }
   if d.file.isEmpty { throw TruckError.noDescription }
   let base = try await load(d.file + ".usdz")
