@@ -247,5 +247,59 @@ extension TruckSuites {
     #expect(renderer.look == shown)
     #expect(try await renderer.picture(width: 393, height: 350, angle: 0.6, time: 0, camera: .garage) == before)
   }
+
+  // As the renderer of a new garage is before its first look.
+  @Test(arguments: ["warmUp", "mapPicture"])
+  func aRendererWithoutALookIsLeftWithoutOne(call: String) async throws {
+    let renderer = try await TruckRenderer(size: size)
+    func materials() -> [String] {
+      renderer.parts.map { String(describing: type(of: $0.entity.components[ModelComponent.self]!.materials[0])) }
+    }
+    let worn = materials()
+    func picture(_ renderer: TruckRenderer) async throws -> Data {
+      try await renderer.picture(width: 393, height: 350, angle: 0.6, time: 0, camera: .garage)
+    }
+    let before = try await picture(renderer)
+    if call == "warmUp" {
+      try await renderer.warmUp()
+    } else {
+      _ = try await renderer.mapPicture(look(0xd6334a, lights: 0xffffff), pixels: 144)
+    }
+    #expect(renderer.look == nil)
+    #expect(materials() == worn)
+    #expect(try await picture(renderer) == before)
+
+    let fresh = try await TruckRenderer(size: size)
+    let next = look(0x2e8b57, lights: 0xffc985)
+    try fresh.apply(next)
+    try renderer.apply(next)
+    #expect(try await picture(renderer) == picture(fresh))
+  }
+
+  // A second caller of a read that failed comes after the first has already started again.
+  @Test func aFailedReadDoesNotThrowAwayANewerOne() async throws {
+    let url = URL(fileURLWithPath: "/nothing/\(UUID()).usdz")
+    let gate = Held<Int, Entity>()
+    var reads = 0, callers = 0
+    let read: @MainActor (URL) async throws -> Entity = { _ in
+      reads += 1
+      return reads == 1 ? try await gate.hold(0) : Entity()
+    }
+    let both = (0..<2).map { _ in
+      Task {
+        callers += 1
+        do {
+          _ = try await modelFile(url, read: read)
+        } catch {
+          _ = try await modelFile(url, read: read)
+        }
+      }
+    }
+    while callers < 2 { await Task.yield() }
+    try await gate.reach(1)
+    await gate.release(0, .failure(Down()))
+    for one in both { try await one.value }
+    #expect(reads == 2)
+  }
 }
 }

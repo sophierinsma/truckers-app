@@ -112,15 +112,17 @@ enum TruckError: Error, Equatable {
 /// when it drops the meshes of a renderer that goes, and the map makes one for every picture.
 @MainActor private var modelFiles: [URL: Task<Entity, any Error>] = [:]
 
-/// A copy of what is in the file, sharing its meshes.
-@MainActor private func modelFile(_ url: URL) async throws -> Entity {
-  let file = modelFiles[url] ?? Task { try await Entity(contentsOf: url) }
+/// A copy of what is in the file, sharing its meshes. `read` is for the tests.
+@MainActor func modelFile(
+  _ url: URL, read: @escaping @MainActor (URL) async throws -> Entity = { try await Entity(contentsOf: $0) }
+) async throws -> Entity {
+  let file = modelFiles[url] ?? Task { try await read(url) }
   modelFiles[url] = file
   do {
     return try await file.value.clone(recursive: true)
   } catch {
-    // Read again the next time.
-    modelFiles[url] = nil
+    // Read again the next time. Another caller may have started that already: keep it.
+    if modelFiles[url] == file { modelFiles[url] = nil }
     throw error
   }
 }

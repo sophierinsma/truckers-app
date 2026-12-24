@@ -63,7 +63,7 @@ struct RootView: View {
   @ViewBuilder private var tabScreen: some View {
     switch tab {
     case .map: EmptyView()
-    case .garage: Screen(title: t(.tabGarage), dusk: true) {}
+    case .garage: Screen(title: t(.tabGarage), dusk: true) { Showroom(look: .unsaved) }
     case .cabin: Screen(title: t(.myCabin), dusk: true) {}
     case .season: Screen(title: t(.tabSeason)) {}
     case .profile: Screen(title: t(.driverProfile), dusk: true) {}

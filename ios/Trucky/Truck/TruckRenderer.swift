@@ -18,13 +18,15 @@ final class TruckRenderer {
 
   let device: any MTLDevice
   let queue: any MTLCommandQueue
-  let viewSize: CGSize
+  /// The size of the garage view, for its camera.
+  var viewSize: CGSize
   /// The model, with its accessories on it.
   let truck: Entity
   let parts: [Part]
   private(set) var look: TruckLook?
 
   private let description: TruckDescription
+  private let library: (any MTLLibrary)?
   private let materials: TruckMaterials
   private let renderer: RealityRenderer
   private let camera = Entity()
@@ -40,7 +42,7 @@ final class TruckRenderer {
   /// `library`: the shaders, when they are not those of the app.
   init(size: CGSize, truck d: TruckDescription = .current, library: (any MTLLibrary)? = nil) async throws {
     viewSize = size
-    description = d
+    (description, self.library) = (d, library)
     guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
       throw TruckError.noGraphics
     }
@@ -187,16 +189,26 @@ final class TruckRenderer {
 
   // ----- Pictures -----
 
+  /// Draws what a renderer without a look may not: there is no way back to that, because
+  /// RealityKit keeps some of a material that is taken off again.
+  private func standIn() async throws -> TruckRenderer {
+    try await TruckRenderer(size: viewSize, truck: description, library: library)
+  }
+
   /// Draws every material once, out of sight, so the first choice of each does not wait.
-  func warmUp() async throws {
-    let texture = makeTexture(width: 64, height: 64)
+  func warmUp(before: @MainActor () async throws -> Void = {}) async throws {
+    let drawer = look == nil ? try await standIn() : self
+    let texture = drawer.makeTexture(width: 64, height: 64)
     let all = Set(TruckLook.Accessory.allCases)
     let looks = [false, true].map { metallic in
       TruckLook(
         cab: 0x2f6bff, metallic: metallic, livery: .stripes, liveryColor: 0xffffff, accessories: all,
         lights: 0xffffff, rims: metallic ? .chrome : .steel, tires: .neon)
     }
-    for look in looks { try await draw(look, angle: 0, time: 0, camera: .garage, to: texture) }
+    for look in looks {
+      try await before()
+      try await drawer.draw(look, angle: 0, time: 0, camera: .garage, to: texture)
+    }
   }
 
   /// The truck for the map: square, without long beams, see-through around it.
@@ -241,6 +253,11 @@ final class TruckRenderer {
   func picture(
     width: Int, height: Int, angle: Float, time: Float?, camera: TruckCamera, look: TruckLook? = nil
   ) async throws -> Data {
+    if let look, self.look == nil {
+      let other = try await standIn()
+      try other.apply(look)
+      return try await other.picture(width: width, height: height, angle: angle, time: time, camera: camera)
+    }
     let texture = makeTexture(width: width, height: height)
     // The first frames may still miss materials that are being prepared.
     for _ in 0..<3 {
