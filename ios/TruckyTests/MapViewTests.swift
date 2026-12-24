@@ -1,3 +1,4 @@
+import GameController
 import MapKit
 import SwiftUI
 import Testing
@@ -459,9 +460,8 @@ private struct Frame: View {
   let view = try #require(canvas)
   let before = view.bounds.height
 
-  // With a hardware keyboard connected none comes up, and nothing would be tested. Xcode's
-  // Device Hub connects one; in the simulator this then helps:
-  // defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false
+  // GameController only starts looking for a keyboard when it is first asked.
+  _ = GCKeyboard.coalesced
   let keyboard = KeyboardWatch()
   let field = UITextField(frame: CGRect(x: 0, y: 100, width: 100, height: 40))
   window.addSubview(field)
@@ -471,6 +471,11 @@ private struct Frame: View {
   let deadline = ContinuousClock.now + .seconds(45)
   while !keyboard.shown && ContinuousClock.now < deadline {
     try await Task.sleep(for: .milliseconds(20))
+  }
+  // With a hardware keyboard connected, as Xcode's Device Hub does, some simulators bring up
+  // none, and there is nothing to test. One reports the hardware keyboard either way.
+  if !keyboard.shown && GCKeyboard.coalesced != nil {
+    try Test.cancel("no keyboard comes up: a hardware keyboard is connected")
   }
   let frame = try #require(keyboard.frame, "no keyboard came up")
   try #require(frame.height > 0 && frame.minY < window.bounds.maxY, "no keyboard on screen")
