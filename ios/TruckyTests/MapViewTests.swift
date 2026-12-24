@@ -20,6 +20,11 @@ private struct Finder: LocationFinder {
   func find() async throws -> Coordinate { home }
 }
 
+/// A garage with nothing saved. Nothing is written to its defaults.
+@MainActor private func emptyGarage() -> GarageStore {
+  GarageStore(defaults: UserDefaults(suiteName: "garage-never-written")!)
+}
+
 @MainActor private func model() -> MapModel {
   let http = FakeHTTP { _ in
     json(
@@ -207,6 +212,50 @@ private func content(
   #expect(red.pngData() != green.pngData())
 }
 
+// The marker takes the cab color that was saved in the garage.
+@MainActor @Test(.timeLimit(.minutes(1))) func theTruckIsDrawnAgainWhenAnotherColorIsSaved()
+  async throws
+{
+  let name = "marker-tests-\(UUID().uuidString)"
+  let defaults = try #require(UserDefaults(suiteName: name))
+  defer { defaults.removePersistentDomain(forName: name) }
+  let garage = GarageStore(defaults: defaults)
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  let truckStops = TruckStops(http: FakeHTTP { _ in throw Down() }, server: nil)
+  window.rootViewController = UIHostingController(
+    rootView: MapScreen(model: model(), truckStops: truckStops, garage: garage))
+  window.makeKeyAndVisible()
+  defer { window.isHidden = true }
+
+  /// The picture of the truck that is on the map now.
+  func shown() -> Data? {
+    var queue: [UIView] = [window]
+    while let view = queue.popLast() {
+      if let map = view as? TruckMapView,
+        let truck = map.annotations.first(where: { $0 is TruckAnnotation }),
+        let marker = map.view(for: truck) as? MarkerView
+      {
+        return marker.picture.image?.pngData()
+      }
+      queue += view.subviews
+    }
+    return nil
+  }
+  while shown() == nil { try await Task.sleep(for: .milliseconds(20)) }
+  let blue = try #require(shown())
+
+  var red = GarageChoices.standard
+  red.paint = "racing-red"
+  garage.save(red)
+  while shown() == blue { try await Task.sleep(for: .milliseconds(20)) }
+  let expected = markerPicture(
+    TruckMarker(picture: nil, cabColor: Color(hex: 0xd6334a)),
+    textSize: DynamicTypeSize(window.traitCollection.preferredContentSizeCategory) ?? .large,
+    displayScale: window.traitCollection.displayScale)
+  #expect(shown() == expected?.pngData())
+}
+
 // The picture of the truck was drawn before the new scale was stored.
 @MainActor @Test func theTruckIsDrawnAgainForAnotherScale() throws {
   let view = mapView()
@@ -346,7 +395,7 @@ private func content(
   let window = UIWindow(windowScene: scene)
   let truckStops = TruckStops(http: FakeHTTP { _ in throw Down() }, server: nil)
   window.rootViewController = UIHostingController(
-    rootView: MapScreen(model: model(), truckStops: truckStops))
+    rootView: MapScreen(model: model(), truckStops: truckStops, garage: emptyGarage()))
   window.isHidden = false
   defer { window.isHidden = true }
   try await Task.sleep(for: .milliseconds(200))
@@ -441,7 +490,7 @@ private struct Frame: View {
   // As the app lays it out: the tab bar below, and nothing moves for the keyboard.
   window.rootViewController = UIHostingController(
     rootView: VStack(spacing: 0) {
-      MapScreen(model: model(), truckStops: truckStops)
+      MapScreen(model: model(), truckStops: truckStops, garage: emptyGarage())
       Color.clear.frame(height: 100)
     }
     .ignoresSafeArea(edges: .bottom)

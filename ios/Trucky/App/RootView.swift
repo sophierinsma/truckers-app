@@ -20,7 +20,7 @@ struct RootView: View {
         VStack(spacing: 0) {
           ZStack {
             // The map always stays alive, so the route is kept when you switch tabs.
-            MapScreen(model: map, truckStops: Self.parts.truckStops)
+            MapScreen(model: map, truckStops: Self.parts.truckStops, garage: Self.parts.garage)
               .environment(\.bottomSafeArea, screen.safeAreaInsets.bottom)
             tabScreen
           }
@@ -50,20 +50,22 @@ struct RootView: View {
     }
   }
 
-  private static func makeParts() -> (map: MapModel, truckStops: TruckStops) {
+  private static func makeParts() -> (map: MapModel, truckStops: TruckStops, garage: GarageStore) {
     let services = Services.forApp()
     let map = MapModel(
       search: PlaceSearch(http: services.http, geocoder: services.geocoder),
       router: Router(http: services.http, server: services.server),
       locationFinder: Services.locationFinder())
-    return (map, TruckStops(http: services.http, server: services.server))
+    return (
+      map, TruckStops(http: services.http, server: services.server),
+      GarageStore(defaults: .standard))
   }
 
   /// The other tabs lie on top of the map.
   @ViewBuilder private var tabScreen: some View {
     switch tab {
     case .map: EmptyView()
-    case .garage: Screen(title: t(.tabGarage), dusk: true) { Showroom(look: .unsaved) }
+    case .garage: GarageScreen(store: Self.parts.garage)
     case .cabin: Screen(title: t(.myCabin), dusk: true) {}
     case .season: Screen(title: t(.tabSeason)) {}
     case .profile: Screen(title: t(.driverProfile), dusk: true) {}

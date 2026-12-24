@@ -131,26 +131,26 @@ final class TruckMaterials {
   }
 
   func rims(_ look: TruckLook) throws -> CustomMaterial {
-    let cab = linearColor(look.cab)
+    let tint = linearColor(look.rims.color ?? look.cab)
     return switch look.rims {
-    case .chrome: try material("truckChrome", color: linearColor(0xe8edf3) * 0.4, emissive: linearColor(0xe8edf3))
-    case .gold: try material("truckChrome", color: linearColor(0xd9a93a) * 0.5, emissive: linearColor(0xd9a93a))
-    case .black: try material("truckStandard", color: linearColor(0x1b1e24), metalness: 0.2, roughness: 0.35)
-    case .steel: try material("truckStandard", color: linearColor(0xb8c0c8), metalness: 0.4, roughness: 0.45)
-    case .paint: try material("truckStandard", color: cab, metalness: 0.4, roughness: 0.45)
+    case .chrome: try material("truckChrome", color: tint * 0.4, emissive: tint)
+    case .gold: try material("truckChrome", color: tint * 0.5, emissive: tint)
+    case .black: try material("truckStandard", color: tint, metalness: 0.2, roughness: 0.35)
+    case .steel, .paint: try material("truckStandard", color: tint, metalness: 0.4, roughness: 0.45)
     }
   }
 
   func tire(_ p: PartMaterial, tires: TruckLook.Tires) throws -> CustomMaterial {
-    let (line, style): (UInt32, Float) = switch tires {
-    case .standard: (0x141414, 0)
-    case .whitewall: (0xeef0f2, 1)
-    case .redLine: (0xe02a3c, 2)
-    case .neon: (0x33e3fc, 3)
+    // What Truck.metal calls each line.
+    let style: Float = switch tires {
+    case .standard: 0
+    case .whitewall: 1
+    case .redLine: 2
+    case .neon: 3
     }
     return try material(
       "truckTire", color: p.color, metalness: p.metalness, roughness: p.roughness,
-      custom: .init(linearColor(line), style), picture: p.picture)
+      custom: .init(linearColor(tires.lineColor), style), picture: p.picture)
   }
 
   /// Chrome that mirrors the garage, with white highlights.

@@ -127,10 +127,15 @@ enum TextKey: String, CaseIterable {
   case colorNumber
 }
 
+/// Where `t` finds the texts. The tests set another language here.
+enum Texts {
+  @TaskLocal static var bundle = Bundle.main
+}
+
 /// The text in the phone's language, English if the app does not have that language.
 /// Blanks like {days} are filled in from `values`.
 func t(_ key: TextKey, _ values: [String: CustomStringConvertible] = [:]) -> String {
-  fill(Bundle.main.localizedString(forKey: key.rawValue, value: nil, table: nil), values)
+  fill(Texts.bundle.localizedString(forKey: key.rawValue, value: nil, table: nil), values)
 }
 
 func fill(_ text: String, _ values: [String: CustomStringConvertible]) -> String {

@@ -1,12 +1,5 @@
 import SwiftUI
 
-extension TruckLook {
-  /// The look before anything was ever saved (the defaults of garage.ts).
-  static let unsaved = TruckLook(
-    cab: 0x2f6bff, metallic: true, livery: .none, liveryColor: 0xff2a6d, accessories: [],
-    lights: 0xffc985, rims: .steel, tires: .standard)
-}
-
 /// The garage picture with the truck, over the whole width of a screen, fading into the
 /// background at the top and bottom.
 struct Showroom: View {

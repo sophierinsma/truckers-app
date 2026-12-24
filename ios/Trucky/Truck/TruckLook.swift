@@ -7,8 +7,33 @@ struct TruckLook: Equatable, Sendable {
   enum Accessory: String, Codable, CaseIterable, Sendable {
     case horns, beacon, lightBar, sunVisor, exhausts, bullBar, spoiler
   }
-  enum Rims: String, Codable, Sendable { case steel, chrome, black, gold, paint }
-  enum Tires: String, Codable, CaseIterable, Sendable { case standard, whitewall, redLine, neon }
+  enum Rims: String, Codable, CaseIterable, Sendable {
+    case steel, chrome, black, gold, paint
+
+    /// The same in the garage tiles. nil: the color of the cab.
+    var color: UInt32? {
+      switch self {
+      case .steel: 0xb8c0c8
+      case .chrome: 0xe8edf3
+      case .black: 0x1b1e24
+      case .gold: 0xd9a93a
+      case .paint: nil
+      }
+    }
+  }
+  enum Tires: String, Codable, CaseIterable, Sendable {
+    case standard, whitewall, redLine, neon
+
+    /// The line on the side of the tire, the same in the garage tiles.
+    var lineColor: UInt32 {
+      switch self {
+      case .standard: 0x141414
+      case .whitewall: 0xeef0f2
+      case .redLine: 0xe02a3c
+      case .neon: 0x33e3fc
+      }
+    }
+  }
 
   var cab: UInt32
   var metallic: Bool

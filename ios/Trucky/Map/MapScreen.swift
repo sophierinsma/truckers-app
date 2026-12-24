@@ -4,8 +4,10 @@ import SwiftUI
 struct MapScreen: View {
   let model: MapModel
   let truckStops: TruckStops
-  /// The first paint of the original (`previewPaints[0]`), until the garage saves a choice.
-  var cabColor = Color(hex: 0x2f6bff)
+  let garage: GarageStore
+
+  /// The color of the truck on the map: what was saved in the garage.
+  private var cabColor: Color { Color(hex: garage.saved.look.cab) }
 
   var body: some View {
     ZStack(alignment: .bottom) {

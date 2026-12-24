@@ -41,6 +41,7 @@ struct CategoryBar<Key: Hashable>: View {
           .accessibilityAddTraits(chosen ? .isSelected : [])
         }
       }
+      .exactlyOfferedWidth()
       .padding(6)
     }
   }
@@ -53,6 +54,8 @@ struct SwatchRow: View {
   let active: Int
   /// Which swatches get the shiny metallic look.
   var metallic: (Int) -> Bool = { _ in false }
+  /// What screen readers say for a swatch.
+  let name: (Int) -> String
   let onChange: (Int) -> Void
 
   var body: some View {
@@ -62,6 +65,7 @@ struct SwatchRow: View {
           Swatch(color: colors[index], metallic: metallic(index), active: index == active) {
             onChange(index)
           }
+          .accessibilityLabel(name(index))
         }
       }
       .padding(.horizontal, 22)
@@ -173,6 +177,7 @@ struct TileRow<Content: View>: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: 10) { content }
+      .exactlyOfferedWidth()
   }
 }
 
@@ -214,5 +219,13 @@ struct OptionLabel: View {
     Text(text)
       .textStyle(Theme.type.label)
       .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+extension View {
+  /// Equal parts of a row are rounded to whole pixels, so together they can ask for a
+  /// third of a point more than there is, which would widen the whole screen.
+  fileprivate func exactlyOfferedWidth() -> some View {
+    frame(minWidth: 0, maxWidth: .infinity)
   }
 }

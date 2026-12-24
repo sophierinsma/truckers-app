@@ -99,7 +99,9 @@ private struct Finder: LocationFinder {
   let window = UIWindow(windowScene: scene)
   let http = FakeHTTP { _ in json("{}") }
   window.rootViewController = UIHostingController(
-    rootView: MapScreen(model: map, truckStops: TruckStops(http: http, server: nil)))
+    rootView: MapScreen(
+      model: map, truckStops: TruckStops(http: http, server: nil),
+      garage: GarageStore(defaults: UserDefaults(suiteName: "garage-never-written")!)))
   window.isHidden = false
   defer { window.isHidden = true }
   while map.drivenKm == 0 { try await Task.sleep(for: .milliseconds(50)) }
