@@ -1,0 +1,49 @@
+/// Your profile, as it is saved.
+struct Profile: Codable, Equatable {
+  var name: String
+  var bio: String
+  /// The sky behind your profile picture.
+  var sky: Sky
+  /// Your character in your profile picture: a name in `avatars`.
+  var avatar: String
+
+  static let avatars = (1...42).map { "avatar-\($0)" }
+  /// The longest name and about text, in UTF-16 units as the original counts them.
+  static let nameLimit = 30
+  static let bioLimit = 140
+
+  /// Made anew each time: the name is in the phone's language.
+  static var standard: Profile {
+    Profile(name: t(.defaultName), bio: "", sky: .sunset, avatar: avatars[0])
+  }
+}
+
+extension Profile {
+  private enum CodingKeys: String, CodingKey {
+    case name, bio, sky, avatar
+  }
+
+  /// A field that is missing or can't be read gets its standard, the others stay.
+  init(from decoder: any Decoder) throws {
+    let stored = try decoder.container(keyedBy: CodingKeys.self)
+    func read<Value: Decodable>(_ key: CodingKeys) -> Value? {
+      try? stored.decode(Value.self, forKey: key)
+    }
+    self = .standard
+    name = read(.name) ?? name
+    bio = read(.bio) ?? bio
+    sky = read(.sky) ?? sky
+    if let saved: String = read(.avatar), Self.avatars.contains(saved) {
+      avatar = saved
+    }
+  }
+
+  func encode(to encoder: any Encoder) throws {
+    var stored = encoder.container(keyedBy: CodingKeys.self)
+    // The standard name is not stored: nobody typed it, and it follows the phone's language.
+    if name != t(.defaultName) { try stored.encode(name, forKey: .name) }
+    try stored.encode(bio, forKey: .bio)
+    try stored.encode(sky, forKey: .sky)
+    try stored.encode(avatar, forKey: .avatar)
+  }
+}

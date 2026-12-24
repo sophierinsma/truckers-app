@@ -77,4 +77,27 @@ private struct Probe: View {
       #expect(width(of: screen, textSize) == 393)
     }
   }
+
+  @Test(arguments: ["en", "nl", "de", "fr"], [DynamicTypeSize.large, .xxLarge])
+  func theProfileAndItsScreensAreExactlyAsWideAsTheScreen(
+    language: String, textSize: DynamicTypeSize
+  ) throws {
+    let (defaults, remove) = scratchDefaults()
+    defer { remove() }
+    let store = ProfileStore(defaults: defaults)
+    // A long name and about text, which run out of their places.
+    store.save(
+      name: String(repeating: "W", count: Profile.nameLimit),
+      bio: String(repeating: "Long haul ", count: 14))
+    try Texts.$bundle.withValue(texts(language)) {
+      expectTexts(in: language, textSize)
+      #expect(width(of: ProfileScreen(store: store), textSize) == screen.width, "profile")
+      let settings = SettingsScreen(store: store) {}
+      #expect(width(of: settings, textSize) == screen.width, "settings")
+      for part in [AvatarPickerScreen.Part.characters, .skies] {
+        let picker = AvatarPickerScreen(store: store, part: part) {}
+        #expect(width(of: picker, textSize) == screen.width, "\(part)")
+      }
+    }
+  }
 }

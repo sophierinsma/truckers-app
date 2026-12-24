@@ -65,7 +65,8 @@ struct RootView: View {
   }
 
   private static func makeParts() -> (
-    map: MapModel, truckStops: TruckStops, garage: GarageStore, mapTruck: MapTruck
+    map: MapModel, truckStops: TruckStops, garage: GarageStore, mapTruck: MapTruck,
+    profile: ProfileStore
   ) {
     let services = Services.forApp()
     let map = MapModel(
@@ -74,7 +75,7 @@ struct RootView: View {
       locationFinder: Services.locationFinder())
     return (
       map, TruckStops(http: services.http, server: services.server),
-      GarageStore(defaults: .standard), MapTruck.onThePhone())
+      GarageStore(defaults: .standard), MapTruck.onThePhone(), ProfileStore(defaults: .standard))
   }
 
   /// The other tabs lie on top of the map.
@@ -84,7 +85,7 @@ struct RootView: View {
     case .garage: GarageScreen(store: Self.parts.garage)
     case .cabin: Screen(title: t(.myCabin), dusk: true) {}
     case .season: Screen(title: t(.tabSeason)) {}
-    case .profile: Screen(title: t(.driverProfile), dusk: true) {}
+    case .profile: ProfileScreen(store: Self.parts.profile)
     }
   }
 }
