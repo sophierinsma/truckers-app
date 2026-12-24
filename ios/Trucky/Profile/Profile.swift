@@ -7,6 +7,12 @@ struct Profile: Codable, Equatable {
   /// Your character in your profile picture: a name in `avatars`.
   var avatar: String
 
+  /// The characters: `avatar-N` in the asset catalog is `assets/avatars/N.webp`. The catalog
+  /// does not take WebP, so each was converted to PNG, without loss. After a picture changes,
+  /// from the repository:
+  ///
+  ///     sips -s format png assets/avatars/N.webp \
+  ///       --out ios/Trucky/Assets.xcassets/Avatars/avatar-N.imageset/avatar-N.png
   static let avatars = (1...42).map { "avatar-\($0)" }
   /// The longest name and about text, in UTF-16 units as the original counts them.
   static let nameLimit = 30
@@ -30,8 +36,8 @@ extension Profile {
       try? stored.decode(Value.self, forKey: key)
     }
     self = .standard
-    name = read(.name) ?? name
-    bio = read(.bio) ?? bio
+    name = limited(read(.name) ?? name, to: Self.nameLimit)
+    bio = limited(read(.bio) ?? bio, to: Self.bioLimit)
     sky = read(.sky) ?? sky
     if let saved: String = read(.avatar), Self.avatars.contains(saved) {
       avatar = saved

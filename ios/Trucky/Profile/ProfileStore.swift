@@ -18,8 +18,11 @@ import Observation
 
   func save(_ profile: Profile) {
     var profile = profile
-    let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    var name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    // A field lets a word that is still being composed run past the limit.
+    name = limited(name, to: Profile.nameLimit).trimmingCharacters(in: .whitespacesAndNewlines)
     profile.name = name.isEmpty ? t(.defaultName) : name
+    profile.bio = limited(profile.bio, to: Profile.bioLimit)
     saved = profile
     // Texts and names only: this can't fail.
     defaults.set(try? JSONEncoder().encode(profile), forKey: Self.key)

@@ -37,6 +37,9 @@ private struct Line: UIViewRepresentable {
   let font: UIFont
 
   final class Field: UITextField {
+    /// The font the field was last given.
+    var styled: UIFont?
+
     override func textRect(forBounds bounds: CGRect) -> CGRect {
       super.textRect(forBounds: bounds).insetBy(dx: sides, dy: 1)
     }
@@ -77,10 +80,15 @@ private struct Line: UIViewRepresentable {
 
   func updateUIView(_ view: Field, context: Context) {
     context.coordinator.field = field
-    view.font = font
-    view.attributedPlaceholder = NSAttributedString(
-      string: t(field.placeholder),
-      attributes: [.foregroundColor: UIColor(Theme.colors.textMuted), .font: font])
+    // Setting the font restyles all text, also a word that is being composed. Compared with
+    // what was set: the field's own `font` can be another one for Japanese or emoji.
+    if view.styled != font {
+      view.styled = font
+      view.font = font
+      view.attributedPlaceholder = NSAttributedString(
+        string: t(field.placeholder),
+        attributes: [.foregroundColor: UIColor(Theme.colors.textMuted), .font: font])
+    }
     view.accessibilityLabel = t(field.label)
     // Setting the text would end a word that is being composed.
     if view.markedTextRange == nil, view.text != field.text { view.text = field.text }
@@ -99,6 +107,8 @@ private struct Lines: UIViewRepresentable {
 
   final class Field: UITextView {
     let placeholder = UILabel()
+    /// The font the field was last given.
+    var styled: UIFont?
 
     override func layoutSubviews() {
       super.layoutSubviews()
@@ -145,8 +155,12 @@ private struct Lines: UIViewRepresentable {
 
   func updateUIView(_ view: Field, context: Context) {
     context.coordinator.field = field
-    view.font = font
-    view.placeholder.font = font
+    // As in `Line`: only when it changes.
+    if view.styled != font {
+      view.styled = font
+      view.font = font
+      view.placeholder.font = font
+    }
     view.placeholder.text = t(field.placeholder)
     view.accessibilityLabel = t(field.label)
     if view.markedTextRange == nil, view.text != field.text { view.text = field.text }

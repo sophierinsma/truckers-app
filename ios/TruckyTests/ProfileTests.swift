@@ -81,6 +81,28 @@ private func stored(_ defaults: UserDefaults) throws -> [String: String] {
     #expect(store.saved.bio == " kept as typed ")
   }
 
+  // Save can be tapped while a word is still being composed, past the limit.
+  @Test func savingShortensWhatIsTooLong() {
+    let (defaults, remove) = scratchDefaults()
+    defer { remove() }
+    let store = ProfileStore(defaults: defaults)
+    let a = String(repeating: "a", count: 28)
+    store.save(name: "  \(a) bcd", bio: String(repeating: "b", count: 139) + "😀")
+    #expect(store.saved.name == a + " b")
+    #expect(store.saved.bio == String(repeating: "b", count: 139))
+    #expect(ProfileStore(defaults: defaults).saved == store.saved)
+    // No space is left at the end of a shortened name.
+    store.save(name: a + "c defg", bio: "")
+    #expect(store.saved.name == a + "c")
+  }
+
+  @Test func aStoredTextThatIsTooLongIsShortenedWhenRead() {
+    let long = String(repeating: "x", count: 200)
+    let profile = read(#"{"name":"\#(long)","bio":"\#(long)"}"#)
+    #expect(profile.name == String(repeating: "x", count: 30))
+    #expect(profile.bio == String(repeating: "x", count: 140))
+  }
+
   @Test func aNameNobodyTypedFollowsTheLanguageOfThePhone() throws {
     let (defaults, remove) = scratchDefaults()
     defer { remove() }
@@ -184,6 +206,93 @@ struct TextLimitTests {
     view.unmarkText()
     shorten(view, to: 4)
     #expect(view.text == "abc你")
+  }
+}
+
+@Observable private final class Typed {
+  var text = ""
+  var label = TextKey.name
+  var size = DynamicTypeSize.large
+}
+
+private struct Hosted: View {
+  @Bindable var typed: Typed
+  let lines: Bool
+
+  var body: some View {
+    LimitedField(
+      text: $typed.text, placeholder: .namePlaceholder, label: typed.label, limit: 5, lines: lines
+    )
+    .dynamicTypeSize(typed.size)
+  }
+}
+
+/// The UIKit field that `LimitedField` puts on screen, with its own coordinator.
+@MainActor private func field<View: UIView & UITextInput>(
+  _ kind: View.Type, _ typed: Typed, lines: Bool
+) async throws -> (view: View, window: UIWindow) {
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  window.rootViewController = UIHostingController(rootView: Hosted(typed: typed, lines: lines))
+  window.makeKeyAndVisible()
+  func find(_ view: UIView) -> View? {
+    view as? View ?? view.subviews.lazy.compactMap(find).first
+  }
+  try await until { find(window) != nil }
+  let view = try #require(find(window))
+  #expect(view.becomeFirstResponder())
+  return (view, window)
+}
+
+@MainActor private func until(_ done: () -> Bool) async throws {
+  while !done() { try await Task.sleep(for: .milliseconds(5)) }
+}
+
+@MainActor struct LimitedFieldTests {
+  @Test(.timeLimit(.minutes(1))) func theNameFieldKeepsItsLimit() async throws {
+    let typed = Typed()
+    let (view, window) = try await field(UITextField.self, typed, lines: false)
+    defer { window.isHidden = true }
+    view.insertText("abcdefgh")
+    #expect(view.text == "abcde")
+    #expect(typed.text == "abcde")
+  }
+
+  @Test(.timeLimit(.minutes(1))) func theAboutFieldKeepsItsLimit() async throws {
+    let typed = Typed()
+    let (view, window) = try await field(UITextView.self, typed, lines: true)
+    defer { window.isHidden = true }
+    view.insertText("abcdefgh")
+    #expect(view.text == "abcde")
+    #expect(typed.text == "abcde")
+  }
+
+  // Setting the font restyles all text, also a word that is being composed.
+  @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+  func aFieldIsStyledAgainOnlyWhenItsStyleChanges(lines: Bool) async throws {
+    let typed = Typed()
+    let (view, window) =
+      lines
+      ? try await field(UITextView.self, typed, lines: true) as (UIView & UITextInput, UIWindow)
+      : try await field(UITextField.self, typed, lines: false) as (UIView & UITextInput, UIWindow)
+    defer { window.isHidden = true }
+    view.insertText("abc")
+    let other = UIFont.italicSystemFont(ofSize: 11)
+    func styled() -> NSAttributedString? {
+      (view as? UITextView)?.attributedText ?? (view as? UITextField)?.attributedText
+    }
+    func font() -> UIFont? { styled()?.attribute(.font, at: 0, effectiveRange: nil) as? UIFont }
+    let changed = NSMutableAttributedString(attributedString: try #require(styled()))
+    changed.addAttribute(.font, value: other, range: NSRange(location: 0, length: 1))
+    (view as? UITextView)?.attributedText = changed
+    (view as? UITextField)?.attributedText = changed
+    typed.label = .about
+    try await until { view.accessibilityLabel == t(.about) }
+    #expect(font() == other)
+    // Another text size of the phone still arrives.
+    typed.size = .xxxLarge
+    try await until { font() != other }
+    #expect(font()?.pointSize == 16 * textScale(.extraExtraExtraLarge))
   }
 }
 

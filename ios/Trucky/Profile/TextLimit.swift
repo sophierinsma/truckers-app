@@ -16,6 +16,14 @@ func excess(in text: String, before cursor: Int, limit: Int) -> Range<Int>? {
   return edge(upTo: end - over)..<end
 }
 
+/// The text cut off at the limit, never through an emoji.
+func limited(_ text: String, to limit: Int) -> String {
+  var units = Array(text.utf16)
+  guard let range = excess(in: text, before: units.count, limit: limit) else { return text }
+  units.removeSubrange(range)
+  return String(decoding: units, as: UTF16.self)
+}
+
 /// Shortens what is in a text field to the limit, unless a word is still being composed
 /// (Chinese, Japanese, accents).
 @MainActor func shorten(_ input: some UITextInput, to limit: Int) {

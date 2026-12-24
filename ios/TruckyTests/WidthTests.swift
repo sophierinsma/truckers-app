@@ -92,12 +92,14 @@ private struct Probe: View {
     try Texts.$bundle.withValue(texts(language)) {
       expectTexts(in: language, textSize)
       #expect(width(of: ProfileScreen(store: store), textSize) == screen.width, "profile")
-      let settings = SettingsScreen(store: store) {}
-      #expect(width(of: settings, textSize) == screen.width, "settings")
-      for part in [AvatarPickerScreen.Part.characters, .skies] {
-        let picker = AvatarPickerScreen(store: store, part: part) {}
-        #expect(width(of: picker, textSize) == screen.width, "\(part)")
+      // As the app shows them: over the profile.
+      for opened in [ProfileScreen.Opened.settings, .picture] {
+        let over = ProfileScreen(store: store, opened: opened)
+        #expect(width(of: over, textSize) == screen.width, "\(opened)")
       }
+      // The picker opens on the characters.
+      let skies = AvatarPickerScreen(store: store, part: .skies) {}
+      #expect(width(of: skies, textSize) == screen.width, "skies")
     }
   }
 }
