@@ -11,14 +11,20 @@ import Testing
   private(set) var prepared = 0
   private(set) var warmed = 0
   var drawingFails = false
-  /// Holds `prepare` until the test lets it go.
+  /// Holds `prepare` after its first drawing, until the test lets it go.
   var preparing: Held<Int, Void>?
+  /// The same for `warmUp`.
+  var warming: Held<Int, Void>?
 
   func apply(_ look: TruckLook) throws { applied.append(look) }
 
-  func prepare() async throws {
-    prepared += 1
-    try await preparing?.hold(prepared)
+  // Three drawings, as the renderer's.
+  func prepare(before: @MainActor () async throws -> Void) async throws {
+    for i in 0..<3 {
+      try await before()
+      prepared += 1
+      if i == 0 { try await preparing?.hold(i) }
+    }
   }
 
   func render(
@@ -31,8 +37,11 @@ import Testing
   }
 
   func warmUp(before: @MainActor () async throws -> Void) async throws {
-    try await before()
-    warmed += 1
+    for i in 0..<2 {
+      try await before()
+      warmed += 1
+      if i == 0 { try await warming?.hold(i) }
+    }
   }
 }
 
@@ -42,7 +51,7 @@ import Testing
 }()
 
 @MainActor private func turntable(_ truck: FakeTruck, still: Float? = nil, look first: TruckLook = look()) -> Turntable {
-  Turntable(look: first, still: still) { size in
+  Turntable(look: first, still: still) { size, _ in
     truck.viewSize = size
     return truck
   }
@@ -101,7 +110,7 @@ import Testing
     #expect(truck.applied.isEmpty && truck.prepared == 0 && !table.isDrawable)
     table.inBackground = false
     await loading.value
-    #expect(truck.prepared == 1 && table.isDrawable)
+    #expect(truck.prepared == 3 && table.isDrawable)
   }
 
   @Test func holdsStillForTheCaptures() async throws {
@@ -120,13 +129,13 @@ import Testing
     await table.load(size: size)
     #expect(table.phase == .loading && table.isDrawable && truck.warmed == 0)
     for now in [10, 10.1, 10.2] { table.frame(to: texture, at: now) }
-    try await until { table.phase == .shown && truck.warmed > 0 }
+    try await until { table.phase == .shown && truck.warmed == 2 }
     try await Task.sleep(for: .milliseconds(20))
-    #expect(truck.warmed == 1)
+    #expect(truck.warmed == 2)
   }
 
   @Test func loadingThatFailsEndsWithoutASpinnerAndWithoutATruck() async throws {
-    let table = Turntable(look: look(), still: nil) { _ in throw Down() }
+    let table = Turntable(look: look(), still: nil) { _, _ in throw Down() }
     await table.load(size: size)
     #expect(table.phase == .failed && !table.isDrawable)
     table.look = look(0xd6334a)
@@ -150,7 +159,7 @@ import Testing
     truck.preparing = gate
     var loads = 0
     let held = Held<Int, Void>()
-    let table = Turntable(look: look(1), still: nil) { _ in
+    let table = Turntable(look: look(1), still: nil) { _, _ in
       loads += 1
       try await held.hold(0)
       return truck
@@ -183,6 +192,107 @@ import Testing
     #expect(!table.isDrawable && table.phase == .loading)
   }
 
+  @Test func goingToTheBackgroundWhilePreparingStopsTheDrawing() async throws {
+    let truck = FakeTruck()
+    let gate = Held<Int, Void>()
+    truck.preparing = gate
+    let table = turntable(truck)
+    let loading = Task { await table.load(size: size) }
+    try await gate.reach(1)
+    table.inBackground = true
+    await gate.release(0, .success(()))
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(truck.prepared == 1 && !table.isDrawable && table.phase == .loading)
+    table.inBackground = false
+    await loading.value
+    #expect(truck.prepared == 3 && table.isDrawable)
+  }
+
+  @Test func inTheBackgroundTheModelIsNotRead() async throws {
+    var reads = 0
+    let truck = FakeTruck()
+    let table = Turntable(look: look(), still: nil) { _, _ in
+      reads += 1
+      return truck
+    }
+    table.inBackground = true
+    let loading = Task { await table.load(size: size) }
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(reads == 0)
+    table.inBackground = false
+    await loading.value
+    #expect(reads == 1 && table.isDrawable)
+  }
+
+  // Between reading the model and making its textures.
+  @Test(arguments: [false, true])
+  func theRendererWaitsForTheForegroundAndGivesUpWhenLeft(left: Bool) async throws {
+    let truck = FakeTruck()
+    let reading = Held<Int, Void>(cancellable: false)
+    var made = false
+    let table = Turntable(look: look(), still: nil) { _, before in
+      try await reading.hold(0)
+      try await before()
+      made = true
+      return truck
+    }
+    let loading = Task { await table.load(size: size) }
+    try await reading.reach(1)
+    if left { loading.cancel() } else { table.inBackground = true }
+    await reading.release(0, .success(()))
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(!made)
+    table.inBackground = false
+    await loading.value
+    #expect(made == !left && table.phase != .failed)
+  }
+
+  @Test func leavingWhileTheModelLoadsAppliesAndDrawsNothing() async throws {
+    let truck = FakeTruck()
+    let gate = Held<Int, Void>(cancellable: false)
+    let table = Turntable(look: look(), still: nil) { _, _ in
+      try await gate.hold(0)
+      return truck
+    }
+    let loading = Task { await table.load(size: size) }
+    try await gate.reach(1)
+    loading.cancel()
+    await gate.release(0, .success(()))
+    await loading.value
+    #expect(truck.applied.isEmpty && truck.prepared == 0)
+  }
+
+  @Test func leavingWhilePreparingStopsTheDrawing() async throws {
+    let truck = FakeTruck()
+    let gate = Held<Int, Void>(cancellable: false)
+    truck.preparing = gate
+    let table = turntable(truck)
+    let loading = Task { await table.load(size: size) }
+    try await gate.reach(1)
+    loading.cancel()
+    await gate.release(0, .success(()))
+    await loading.value
+    #expect(truck.prepared == 1)
+  }
+
+  @Test func theWarmUpStopsWhenTheGarageIsGone() async throws {
+    let truck = FakeTruck()
+    let gate = Held<Int, Void>()
+    truck.warming = gate
+    weak var gone: Turntable?
+    do {
+      let table = turntable(truck)
+      await table.load(size: size)
+      table.frame(to: texture, at: 10)
+      try await gate.reach(1)
+      gone = table
+    }
+    try await until { gone == nil }
+    await gate.release(0, .success(()))
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(truck.warmed == 1)
+  }
+
   @Test func theTruckGoesWithTheGarage() async throws {
     weak var gone: FakeTruck?
     weak var goneTable: Turntable?
@@ -191,7 +301,7 @@ import Testing
       let table = turntable(truck)
       await table.load(size: size)
       table.frame(to: texture, at: 10)
-      try await until { truck.warmed == 1 }
+      try await until { truck.warmed == 2 }
       (gone, goneTable) = (truck, table)
     }
     try await until { gone == nil && goneTable == nil }

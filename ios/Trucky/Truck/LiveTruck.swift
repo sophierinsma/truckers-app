@@ -10,7 +10,7 @@ struct LiveTruck: View {
   init(look: TruckLook) {
     self.look = look
     _turntable = State(
-      initialValue: Turntable(look: look, still: Self.still) { try await TruckRenderer(size: $0) })
+      initialValue: Turntable(look: look, still: Self.still) { try await TruckRenderer(size: $0, before: $1) })
   }
 
   private static var still: Float? {

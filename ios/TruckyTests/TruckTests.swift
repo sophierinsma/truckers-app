@@ -248,6 +248,31 @@ extension TruckSuites {
     #expect(try await renderer.picture(width: 393, height: 350, angle: 0.6, time: 0, camera: .garage) == before)
   }
 
+  @Test func aNewRendererAsksBeforeItMakesItsTextures() async throws {
+    var asked = 0
+    _ = try await TruckRenderer(size: size, before: { asked += 1 })
+    #expect(asked == 1)
+    await #expect(throws: CancellationError.self) {
+      _ = try await TruckRenderer(size: size, before: { throw CancellationError() })
+    }
+  }
+
+  // So that the garage can hold them back.
+  @Test func preparingAsksBeforeEachOfItsThreeDrawings() async throws {
+    let renderer = try await TruckRenderer(size: size)
+    try renderer.apply(look())
+    var asked = 0
+    try await renderer.prepare { asked += 1 }
+    #expect(asked == 3)
+    await #expect(throws: CancellationError.self) {
+      try await renderer.prepare {
+        asked += 1
+        throw CancellationError()
+      }
+    }
+    #expect(asked == 4)
+  }
+
   // As the renderer of a new garage is before its first look.
   @Test(arguments: ["warmUp", "mapPicture"])
   func aRendererWithoutALookIsLeftWithoutOne(call: String) async throws {

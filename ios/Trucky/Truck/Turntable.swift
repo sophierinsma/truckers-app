@@ -7,7 +7,8 @@ import os
   var viewSize: CGSize { get set }
   func apply(_ look: TruckLook) throws
   /// Draws out of sight until the first picture on screen has nothing missing.
-  func prepare() async throws
+  /// `before` is awaited ahead of each drawing.
+  func prepare(before: @MainActor () async throws -> Void) async throws
   func render(
     angle: Float, time: Float?, camera: TruckCamera, to texture: any MTLTexture,
     whenScheduled: (@Sendable () -> Void)?, onComplete: (@Sendable () -> Void)?) throws
@@ -15,15 +16,13 @@ import os
   func warmUp(before: @MainActor () async throws -> Void) async throws
 }
 
-extension TruckRenderer: GarageTruck {
-  func prepare() async throws {
-    _ = try await picture(width: 64, height: 64, angle: 0, time: 0, camera: .garage)
-  }
-}
+extension TruckRenderer: GarageTruck {}
 
 /// The truck of one visit to the garage: it loads it and says at which angle each picture is.
 @MainActor @Observable final class Turntable {
   enum Phase { case loading, shown, failed }
+  /// Makes the truck of a view of this size. The second is awaited before the GPU is used.
+  typealias Load = @MainActor (CGSize, @MainActor () async throws -> Void) async throws -> any GarageTruck
 
   /// A longer gap between two pictures was a pause, in which the truck did not turn.
   private static let longestStep = 0.25
@@ -45,10 +44,10 @@ extension TruckRenderer: GarageTruck {
   @ObservationIgnored private var first: Double?
   @ObservationIgnored private var last: Double?
   private let still: Float?
-  private let make: @MainActor (CGSize) async throws -> any GarageTruck
+  private let make: Load
 
   /// `still`: the angle at which the truck holds still, for the captures.
-  init(look: TruckLook, still: Float?, load: @escaping @MainActor (CGSize) async throws -> any GarageTruck) {
+  init(look: TruckLook, still: Float?, load: @escaping Load) {
     self.look = look
     self.still = still
     make = load
@@ -58,12 +57,14 @@ extension TruckRenderer: GarageTruck {
     guard truck == nil, phase == .loading else { return }
     self.size = size
     do {
-      let made = try await make(size)
-      try await foreground()
+      // Reading the model files uses the GPU too, out of our reach once it has started.
+      try await mayDraw()
+      let made = try await make(size) { try await self.mayDraw() }
+      try await mayDraw()
       made.viewSize = self.size
       try made.apply(look)
       truck = made
-      try await made.prepare()
+      try await made.prepare { try await self.mayDraw() }
       try Task.checkCancellation()
       isDrawable = true
     } catch is CancellationError {
@@ -103,7 +104,20 @@ extension TruckRenderer: GarageTruck {
     guard phase == .loading, let truck else { return }
     phase = .shown
     // Without it only the first choice of each material waits.
-    Task { try? await truck.warmUp { [weak self] in try await self?.foreground() } }
+    // Weak also in the task: it must not keep the turntable of a garage that was left.
+    Task { [weak self] in
+      try? await truck.warmUp {
+        guard let self else { throw CancellationError() }
+        try await self.foreground()
+      }
+    }
+  }
+
+  /// Ahead of each use of the GPU while loading: not in the background, and not for a
+  /// garage that was left.
+  private func mayDraw() async throws {
+    try await foreground()
+    try Task.checkCancellation()
   }
 
   private func foreground() async throws {

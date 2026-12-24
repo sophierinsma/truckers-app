@@ -39,8 +39,12 @@ final class TruckRenderer {
   private let barLight: BarLight?
   private let beaconLight: SIMD3<Float>?
 
-  /// `library`: the shaders, when they are not those of the app.
-  init(size: CGSize, truck d: TruckDescription = .current, library: (any MTLLibrary)? = nil) async throws {
+  /// `library`: the shaders, when they are not those of the app. `before` is awaited when
+  /// the model files are read, ahead of the textures, which RealityKit fills on the GPU.
+  init(
+    size: CGSize, truck d: TruckDescription = .current, library: (any MTLLibrary)? = nil,
+    before: @MainActor () async throws -> Void = {}
+  ) async throws {
     viewSize = size
     (description, self.library) = (d, library)
     guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
@@ -49,6 +53,7 @@ final class TruckRenderer {
     (self.device, self.queue) = (device, queue)
     let (model, accessories) = try await loadTruck(d)
     (truck, self.accessories) = (model, accessories)
+    try await before()
     let shaders = try library.map(TruckShaders.init) ?? TruckShaders.app(on: device)
     materials = try await TruckMaterials(device: device, queue: queue, shaders: shaders)
     renderer = try RealityRenderer()
@@ -193,6 +198,17 @@ final class TruckRenderer {
   /// RealityKit keeps some of a material that is taken off again.
   private func standIn() async throws -> TruckRenderer {
     try await TruckRenderer(size: viewSize, truck: description, library: library)
+  }
+
+  /// Draws out of sight until the first picture on screen has nothing missing. The first
+  /// frames may still miss materials that are being prepared. `before` is awaited ahead of
+  /// each drawing.
+  func prepare(before: @MainActor () async throws -> Void) async throws {
+    let texture = makeTexture(width: 64, height: 64)
+    for _ in 0..<3 {
+      try await before()
+      try await draw(nil, angle: 0, time: 0, camera: .garage, to: texture)
+    }
   }
 
   /// Draws every material once, out of sight, so the first choice of each does not wait.
