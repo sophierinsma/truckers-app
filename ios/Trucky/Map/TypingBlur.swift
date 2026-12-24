@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// Closes the keyboard, whichever field it is typing in.
+@MainActor func closeKeyboard() {
+  UIApplication.shared.sendAction(
+    #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
 /// While you type, a blurred layer lies over the map. A tap on it closes the keyboard.
 /// Without the keyboard it is not there at all.
 final class TypingBlurView: UIView {
@@ -12,7 +18,7 @@ final class TypingBlurView: UIView {
     super.init(frame: frame)
     alpha = 0
     isHidden = true
-    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(closeKeyboard)))
+    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
     let center = NotificationCenter.default
     center.addObserver(
       self, selector: #selector(keyboardShows), name: UIResponder.keyboardWillShowNotification,
@@ -31,10 +37,7 @@ final class TypingBlurView: UIView {
   @objc private func keyboardShows() { setTyping(true) }
   @objc private func keyboardHides() { setTyping(false) }
 
-  @objc private func closeKeyboard() {
-    UIApplication.shared.sendAction(
-      #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-  }
+  @objc private func tapped() { closeKeyboard() }
 
   private func setTyping(_ new: Bool) {
     guard new != typing else { return }

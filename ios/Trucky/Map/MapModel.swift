@@ -54,6 +54,8 @@ final class MapModel {
   private let locating = SharedCalls<Question, Coordinate?>()
   private let searching = SharedCalls<Search, Place?>()
   private let routing = SharedCalls<Question, Route?>()
+  /// The number of the timer that moves the truck.
+  private var timer = 0
   /// Makes the id of each break differ, also for two in the same millisecond.
   private var lastBreakStamp = 0
 
@@ -195,6 +197,21 @@ final class MapModel {
     #endif
     drivenKm += Simulation.kmPerTick
     follow()
+  }
+
+  /// The timer of a drive: a step every `Simulation.tick` seconds, until the truck has
+  /// arrived or the drive or the timer is stopped. A later timer takes over from an earlier
+  /// one. Time the app was asleep is not caught up, as in the original.
+  func runDrive(
+    wait: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) async {
+    timer += 1
+    let mine = timer
+    while isDriving && !hasArrived {
+      do { try await wait(.seconds(Simulation.tick)) } catch { return }
+      guard !Task.isCancelled, mine == timer else { return }
+      tick()
+    }
   }
 
   // MARK: - Map

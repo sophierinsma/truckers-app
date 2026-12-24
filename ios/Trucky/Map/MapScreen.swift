@@ -21,10 +21,18 @@ struct MapScreen: View {
         RoutePanel(model: model, truckStops: truckStops) { model.panelHeight = $0 }
           .aboveKeyboard()
       }
-      // Task 10: the drive bar, here, when `model.isDriving`.
+      if model.isDriving {
+        DriveBar(
+          remainingKm: model.remainingKm, remainingMin: model.remainingMin,
+          arrived: model.hasArrived, onStop: model.stopRoute)
+      }
     }
     .background(Theme.colors.background.ignoresSafeArea())
     .task { await model.findLocation() }
+    // The timer of the drive.
+    .task(id: model.isDriving && !model.hasArrived) { await model.runDrive() }
+    // A keyboard that is open at the start of a drive must go.
+    .onChange(of: model.isDriving) { if model.isDriving { closeKeyboard() } }
   }
 
   /// A card at the bottom of the screen while the location is unknown.

@@ -48,13 +48,3 @@ struct DrivePath: Sendable {
       longitude: a.longitude + (b.longitude - a.longitude) * fraction)
   }
 }
-
-/// The time left as the drive bar shows it: "1 h 15 min", "20 min".
-/// The original writes this the same in every language.
-func formatMinutes(_ minutes: Double) -> String {
-  // In this order a value that is no number gives 0 too.
-  let rounded = Int(max(0, minutes.rounded()))
-  let hours = rounded / 60
-  let rest = rounded % 60
-  return hours > 0 ? "\(hours) h \(rest) min" : "\(rest) min"
-}

@@ -41,17 +41,6 @@ private func isClose(_ a: Coordinate, _ b: Coordinate) -> Bool {
   #expect(fixCapitals(typed) == fixed)
 }
 
-@Test(arguments: [
-  (75, "1 h 15 min"),
-  (20, "20 min"),
-  (60, "1 h 0 min"),
-  (59.5, "1 h 0 min"),
-  (0.4, "0 min"),
-  (-3, "0 min"),
-] as [(Double, String)]) func minutesAsTheOriginal(minutes: Double, text: String) {
-  #expect(formatMinutes(minutes) == text)
-}
-
 // North, a stop at the same spot twice, then east.
 private let corner = [point(52, 5), point(52.1, 5), point(52.1, 5), point(52.1, 5.2)]
 private let firstPiece = 11.11949266445603

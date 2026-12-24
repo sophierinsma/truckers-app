@@ -1,0 +1,242 @@
+import SwiftUI
+import Testing
+@testable import Trucky
+
+// The drive bar of src/components/DriveBar.tsx and the timer of src/screens/MapScreen.tsx.
+
+@Test(arguments: [
+  (75, "1 h 15 min"),
+  (20, "20 min"),
+  (60, "1 h 0 min"),
+  (59.5, "1 h 0 min"),
+  (0.4, "0 min"),
+  (-3, "0 min"),
+  (.nan, "0 min"),
+  (-.infinity, "0 min"),
+  (.infinity, "– min"),
+  (1e300, "– min"),
+] as [(Double, String)]) func minutesAsTheOriginal(minutes: Double, text: String) {
+  #expect(formatMinutes(minutes) == text)
+}
+
+// MARK: - The timer
+
+private struct Finder: LocationFinder {
+  func find() async throws -> Coordinate { Coordinate(latitude: 52.0894, longitude: 5.11) }
+}
+
+/// A model that drives 12.3 km due north.
+@MainActor private func driving() async -> MapModel {
+  let http = FakeHTTP { _ in
+    json(
+      #"{"routes":[{"distance":1,"duration":60,"geometry":{"coordinates":[[5.11,52.0894],[5.11,52.2]]}}]}"#
+    )
+  }
+  let map = MapModel(
+    search: PlaceSearch(http: http, geocoder: FakeGeocoder()),
+    router: Router(http: http, server: nil), locationFinder: Finder())
+  await map.findLocation()
+  _ = await map.startRoute()
+  return map
+}
+
+@MainActor @Test func theTruckMovesAStepEveryTickUntilItArrives() async throws {
+  let map = await driving()
+  let steps = Int((try #require(map.route).totalKm / Simulation.kmPerTick).rounded(.up))
+  var waits: [Duration] = []
+  await map.runDrive { waits.append($0) }
+  #expect(map.hasArrived)
+  #expect(waits == Array(repeating: .milliseconds(200), count: steps))
+}
+
+@MainActor @Test func theTimerStopsWithTheDriveAndANewOneStartsAtZero() async {
+  let map = await driving()
+  var waits = 0
+  await map.runDrive { _ in
+    waits += 1
+    if waits == 3 { map.stopRoute() }
+    try #require(waits < 10)
+  }
+  #expect(waits == 3)
+  _ = await map.startRoute()
+  #expect(map.isDriving && map.drivenKm == 0)
+}
+
+@MainActor @Test func aCancelledTimerMovesNothingMore() async {
+  let map = await driving()
+  var waits = 0
+  await map.runDrive { _ in
+    waits += 1
+    if waits == 2 { throw CancellationError() }
+    try #require(waits < 10)
+  }
+  #expect(map.drivenKm == Simulation.kmPerTick)
+}
+
+@MainActor @Test func aSecondTimerTakesOverFromTheFirst() async {
+  let map = await driving()
+  var first = 0
+  var second = 0
+  await map.runDrive { _ in
+    first += 1
+    try #require(first < 10)
+    guard first == 2 else { return }
+    await map.runDrive { _ in
+      second += 1
+      if second == 3 { throw CancellationError() }
+      try #require(second < 10)
+    }
+  }
+  // One step of the first and two of the second; after that the first does nothing.
+  #expect(first == 2 && second == 3)
+  #expect(map.drivenKm == 3 * Simulation.kmPerTick)
+}
+
+// The timer in the screen: that it runs at all. How long it takes does not matter.
+@MainActor @Test(.timeLimit(.minutes(1))) func theMapScreenDrivesTheTruck() async throws {
+  let map = await driving()
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  let http = FakeHTTP { _ in json("{}") }
+  window.rootViewController = UIHostingController(
+    rootView: MapScreen(model: map, truckStops: TruckStops(http: http, server: nil)))
+  window.isHidden = false
+  defer { window.isHidden = true }
+  while map.drivenKm == 0 { try await Task.sleep(for: .milliseconds(50)) }
+  map.stopRoute()
+}
+
+// MARK: - The bar
+
+/// The pixels of a picture of the bar, at three pixels to a point.
+private struct Picture {
+  let width: Int
+  let height: Int
+  private var data: [UInt8]
+
+  @MainActor init(
+    remainingKm: Double = 5.8, remainingMin: Double = 14, arrived: Bool = false,
+    width: CGFloat = 393, bottomInset: CGFloat = 34
+  ) throws {
+    let renderer = ImageRenderer(
+      content: DriveBar(
+        remainingKm: remainingKm, remainingMin: remainingMin, arrived: arrived, onStop: {}
+      )
+      .environment(\.bottomSafeArea, bottomInset)
+      .frame(width: width))
+    renderer.scale = 3
+    let image = try #require(renderer.cgImage)
+    self.width = image.width
+    height = image.height
+    data = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    let context = CGContext(
+      data: &data, width: image.width, height: image.height, bitsPerComponent: 8,
+      bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  }
+
+  func isRed(_ x: Int, _ y: Int) -> Bool {
+    let i = (y * width + x) * 4
+    return data[i] > 200 && data[i + 1] < 140
+  }
+
+  /// Left, top, right and bottom of the pixels of a kind, between two columns.
+  func ink(_ columns: Range<Int>, _ test: (Int, Int, Int) -> Bool) -> [Int] {
+    var box = [Int.max, Int.max, 0, 0]
+    // Not the edge of the bar.
+    for y in 6..<height - 6 {
+      for x in columns where x < width {
+        let i = (y * width + x) * 4
+        guard test(Int(data[i]), Int(data[i + 1]), Int(data[i + 2])) else { continue }
+        box = [min(box[0], x), min(box[1], y), max(box[2], x + 1), max(box[3], y + 1)]
+      }
+    }
+    return box
+  }
+}
+
+/// The same height to the pixel; a pixel beside it may be.
+private func near(_ found: [Int], _ expected: [Int]) -> Bool {
+  found[1] == expected[1] && found[3] == expected[3] && abs(found[0] - expected[0]) <= 1
+    && abs(found[2] - expected[2]) <= 1
+}
+
+// The numbers are measured in the captures of the original, from the top of the bar.
+
+@MainActor @Test func theBarStandsAsInTheOriginal() throws {
+  let bar = try Picture()
+  #expect(bar.height == 312)
+  let minutes = bar.ink(60..<375) { r, g, _ in g > 190 && r < 120 }
+  #expect(near(minutes, [79, 99, 357, 167]), "\(minutes)")
+  // Its baseline lies 6 points above that of the minutes.
+  let distance = bar.ink(385..<600) { r, _, b in r > 110 && b > 130 }
+  #expect(near(distance, [403, 110, 559, 150]), "\(distance)")
+  let stop = bar.ink(700..<1140) { r, g, b in r > 200 && g < 140 && b < 170 }
+  #expect(near(stop, [865, 63, 1104, 207]), "\(stop)")
+  // Its edge of 1.5 points is drawn 5 pixels thick.
+  let edge = bar.ink(985..<986) { r, g, b in r > 200 && g < 140 && b < 170 }
+  let inside = (edge[1]..<edge[1] + 8).filter { bar.isRed(985, $0) }
+  #expect(inside.count == 5, "\(inside)")
+}
+
+@MainActor @Test func theArrivalStandsAsInTheOriginal() throws {
+  let bar = try Picture(arrived: true)
+  #expect(bar.height == 312)
+  let flag = bar.ink(60..<180) { r, _, b in r > 200 && b < 120 }
+  #expect(near(flag, [93, 105, 145, 164]), "\(flag)")
+  let text = bar.ink(180..<820) { r, g, b in r > 190 && g > 190 && b > 190 }
+  #expect(near(text, [204, 112, 755, 164]), "\(text)")
+  let done = bar.ink(840..<1140) { r, _, b in r > 200 && b < 120 }
+  #expect(near(done, [863, 63, 1104, 207]), "\(done)")
+}
+
+@MainActor @Test(arguments: [(34, 104), (20, 90), (16, 86), (0, 86)] as [(CGFloat, Int)])
+func atLeastSixteenPointsStayFreeBelow(inset: CGFloat, height: Int) throws {
+  #expect(try Picture(bottomInset: inset).height == height * 3)
+}
+
+// As in the original the text gets all the room beside the button, also with the flag in
+// front of it: it runs on under the button before it wraps.
+@MainActor @Test func theArrivalDoesNotWrapForTheFlag() throws {
+  #expect(try Picture(arrived: true, width: 340).height == 312)
+}
+
+@MainActor @Test func anOutlineButtonIsItsEdgeWider() {
+  func width(_ gradient: [Color]?) -> CGFloat {
+    let button = GradientButton(label: "Stop", gradient: gradient) {}
+      .fixedSize(horizontal: true, vertical: false)
+    return UIHostingController(rootView: button).sizeThatFits(in: CGSize(width: 400, height: 100))
+      .width
+  }
+  #expect(abs(width(nil) - width(Theme.gradients.amber) - 3) < 0.01)
+}
+
+// At the largest text sizes a label is higher than its button: the original then starts it
+// at the top of the button and cuts off what hangs out below.
+@MainActor @Test func aLabelHigherThanItsButtonStartsAtTheTopAndIsCut() throws {
+  let renderer = ImageRenderer(
+    content: GradientButton(label: "Done", gradient: [.white, .white]) {}
+      .environment(\.dynamicTypeSize, .accessibility5)
+      .frame(width: 300)
+      .padding(.vertical, 30)
+      .background(Color.red))
+  renderer.scale = 3
+  let image = try #require(renderer.cgImage)
+  var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
+  let context = CGContext(
+    data: &data, width: image.width, height: image.height, bitsPerComponent: 8,
+    bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+  context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  // The label is dark, on a white button, on red.
+  let rows = (0..<image.height).filter { y in
+    (120..<image.width - 120).contains { x in
+      let i = (y * image.width + x) * 4
+      return data[i] < 60 && data[i + 1] < 60
+    }
+  }
+  let button = 30 * 3
+  #expect(abs((rows.first ?? 0) - (button + 43)) <= 1, "\(rows.first ?? 0)")
+  #expect(rows.last == button + 48 * 3 - 1, "\(rows.last ?? 0)")
+}

@@ -25,6 +25,13 @@ enum Tab: CaseIterable {
   }
 }
 
+extension Tab {
+  /// The tab to be on once driving starts or stops. A route can still be on its way when
+  /// the driver looks at another tab: then the map comes back, so that no other screen
+  /// with its controls is there while driving (safety first).
+  func after(driving: Bool) -> Tab { driving ? .map : self }
+}
+
 /// The bar at the bottom of the screen. It is drawn by the app, as in the original.
 struct TabBar: View {
   let active: Tab

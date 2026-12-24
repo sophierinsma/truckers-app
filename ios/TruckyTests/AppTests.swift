@@ -13,3 +13,9 @@ import Testing
 @Test func theAppShowsNothingWhileItRunsTests() {
   #expect(TruckyApp.runsTests)
 }
+
+// A route can still be on its way when the driver looks at another tab.
+@Test(arguments: Trucky.Tab.allCases) func drivingShowsTheMapTab(tab: Trucky.Tab) {
+  #expect(tab.after(driving: true) == .map)
+  #expect(tab.after(driving: false) == tab)
+}

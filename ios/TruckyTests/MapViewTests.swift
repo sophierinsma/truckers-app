@@ -472,3 +472,18 @@ private struct Frame: View {
 
   @objc private func didShow() { shown = true }
 }
+
+// While driving no callout from before may be left open.
+@MainActor @Test func theStartOfADriveClosesAnOpenCallout() throws {
+  let view = mapView()
+  let a = place("a", latitude: 52.2)
+  show(content(stops: [a]), on: view)
+  view.selectAnnotation(try #require(pins(view).first), animated: false)
+  #expect(view.selectedAnnotations.count == 1)
+  show(content(stops: [a], route: [home, a.coordinate]), on: view)
+  #expect(view.selectedAnnotations.isEmpty)
+  // One opened while driving stays, as in the original.
+  view.selectAnnotation(try #require(pins(view).first), animated: false)
+  show(content(stops: [a], route: [home, a.coordinate], truck: a.coordinate), on: view)
+  #expect(view.selectedAnnotations.count == 1)
+}

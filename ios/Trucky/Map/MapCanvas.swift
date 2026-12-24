@@ -169,6 +169,10 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
 
   private func show(_ new: MapLayers.Line?) {
     guard new != line else { return }
+    // A callout that was open before a drive started goes.
+    if case .driving = new {
+      if case .driving = line {} else { selectedAnnotations = [] }
+    }
     line = new
     removeOverlays(overlays)
     switch new {

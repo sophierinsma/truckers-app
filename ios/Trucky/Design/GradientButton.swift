@@ -16,6 +16,12 @@ struct GradientButton: View {
   var minWidth: CGFloat?
   let action: () -> Void
 
+  @Environment(\.displayScale) private var displayScale
+
+  private var height: CGFloat {
+    small ? Theme.sizes.smallButtonHeight : Theme.sizes.buttonHeight
+  }
+
   private var contentColor: Color {
     gradient == nil ? outlineColor : Theme.colors.textOnAccent
   }
@@ -32,20 +38,50 @@ struct GradientButton: View {
           .textStyle(small ? Theme.type.smallButton : Theme.type.button)
           .foregroundStyle(contentColor)
           .lineLimit(1)
+          .modifier(CutBelow(height: height))
       }
-      .padding(.horizontal, small ? 14 : 20)
+      // The edge of an outline button makes it wider, as in the original.
+      .padding(.horizontal, (small ? 14 : 20) + (gradient == nil ? 1.5 : 0))
       .frame(minWidth: minWidth)
       .frame(maxWidth: .infinity)
-      .frame(height: small ? Theme.sizes.smallButtonHeight : Theme.sizes.buttonHeight)
+      .frame(height: height)
       .background {
         if let gradient {
           LinearFill(colors: gradient).clipShape(Capsule(style: .circular))
         } else {
-          Capsule(style: .circular).strokeBorder(contentColor, lineWidth: 1.5)
+          // In whole pixels, as the original draws it: 5 of them for 1.5 points at 3x.
+          Capsule(style: .circular)
+            .strokeBorder(contentColor, lineWidth: (1.5 * displayScale).rounded() / displayScale)
         }
       }
     }
     .buttonStyle(PressedButtonStyle())
+  }
+}
+
+/// At the largest text sizes a label is higher than its button. The original then starts
+/// it at the top of the button and cuts off what hangs out below.
+private struct CutBelow: ViewModifier {
+  let height: CGFloat
+
+  func body(content: Content) -> some View {
+    TopOfText(height: height) { content }.clipped()
+  }
+
+  private struct TopOfText: Layout {
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+      let text = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+      return CGSize(width: text?.width ?? 0, height: min(text?.height ?? 0, height))
+    }
+
+    func placeSubviews(
+      in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+      subviews.first?.place(
+        at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
   }
 }
 

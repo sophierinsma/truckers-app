@@ -21,6 +21,7 @@ struct RootView: View {
           ZStack {
             // The map always stays alive, so the route is kept when you switch tabs.
             MapScreen(model: map, truckStops: Self.parts.truckStops)
+              .environment(\.bottomSafeArea, screen.safeAreaInsets.bottom)
             tabScreen
           }
           // While driving only the map is shown: no tab bar (safety first).
@@ -40,6 +41,7 @@ struct RootView: View {
       }
     }
     .background(Theme.colors.background.ignoresSafeArea())
+    .onChange(of: map.isDriving) { tab = tab.after(driving: map.isDriving) }
     // The keyboard moves nothing, as in the original: what must move does so itself.
     .ignoresSafeArea(.keyboard)
     .task {
