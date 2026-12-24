@@ -20,7 +20,8 @@ Decided by Chris:
 - Two separate apps, with no shared code.
 - iOS first, then Android.
 - The app is a 1:1 copy of the original. Sophie checks it when it is finished.
-- The truck gets new models later, made with ChatGPT Astra 6.3, if that works out.
+- The truck is a new model made with ChatGPT Astra 6.3: Kestrel. Chris decided on 2026-12-24
+  that it goes into the new apps right away. It is the one thing that differs from the original.
 - The order of work starts with a small throwaway test of the painted 3D truck on both
   platforms.
 
@@ -48,7 +49,8 @@ Android gets its own design document once iOS is finished.
 
 ## What would make this a failure
 
-- Someone who knows the original sees a difference in a screen, a color, an icon or an animation.
+- Someone who knows the original sees a difference in a screen, a color, an icon or an animation,
+  other than the new truck.
 - The truck looks worse than in the current app.
 - The app collects outside libraries until it has the overhead we wanted to get rid of.
 - Anything other than the map, the route and the small drive bar is reachable while driving.
@@ -219,20 +221,19 @@ What a new model must have, to work with the garage:
 - A similar level of detail: the current model has about 19,000 points and is 600 KB.
 - Permission to use it in an app that may be sold.
 
-**First candidate: Kestrel** (`design/kestrel/`, not finished yet). What its files show so far:
+**The truck of the new apps: Kestrel.** Checked on 2026-12-24:
 
-- It is built by a script in Blender, in meters, facing the same way as the current truck after
-  export. Paint and other finishes are separate parts, so the garage can change them.
-- Each part has its own origin. Converting a model therefore moves all points into the space of
-  the whole truck first.
-- The concept picture shows horns, a beacon, a light bar and a sun visor on the truck. In the
-  garage those are choices, so they must be separate parts that can be hidden. For each
-  accessory, the truck description says whether it comes from the model or is built by the app.
-- It comes in three levels of detail. The app needs one, near the size named above.
-
-The patterns are calculated from the shape, so they will fall differently on another cab and
-have to be looked at again for each model. A new model is a change after the 1:1 copy, not a
-part of it.
+- The files in `assets/models/kestrel/` meet everything above, for both platforms: 24,060
+  triangles, and 5,584 more for all seven accessories.
+- The accessories are files of their own that hang on fixed points of the truck. The app no longer
+  builds them itself. `kestrel.json` is the truck description.
+- Each part has its own origin, so the app moves the patterns along with it.
+- The patterns are calculated from the shape and fall differently on this cab. The side stripes
+  stop before the front corners.
+- Metallic paint and chrome need one addition: narrow edges look dotted unless the reflection is
+  averaged there.
+- The old truck stays in the tests, to prove that paint, patterns, wheels and lights are drawn as
+  in the original.
 
 ### Behavior that must stay the same
 
@@ -330,7 +331,7 @@ same Wi-Fi, so for use elsewhere it has to run somewhere on the internet, with h
 
 The current messages stay: location refused, address not found, truck stops not loading (with
 "Try again"), and route failed. If the 3D truck does not load, the garage keeps working
-without it, and the map shows the existing layered picture (`assets/truck-layers`).
+without it, and the map shows a layered picture as in `assets/truck-layers`, made again from Kestrel.
 
 ### Testing
 
