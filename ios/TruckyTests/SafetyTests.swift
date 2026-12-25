@@ -153,4 +153,39 @@ private struct NoAnswer: LocationFinder {
     try await until { spoken(window).contains(t(.tabGarage)) }
     #expect(spoken(window).contains(t(.locationLoading)))
   }
+
+  // Written as one hiding rule around the whole app, the loading screen's "not hidden any
+  // more" also brought back what the tabs and the settings hide.
+  @Test(arguments: [Trucky.Tab.garage, .season, .profile])
+  func anotherTabHidesTheMapFromScreenReaders(tab: Trucky.Tab) async throws {
+    try askForAccessibility(true)
+    defer { try? askForAccessibility(false) }
+    let (defaults, remove) = scratchDefaults()
+    defer { remove() }
+    let window = try app(model(), defaults)
+    defer { window.isHidden = true }
+    try await until { spoken(window).contains(t(.addStops)) }
+
+    #expect(try #require(element(t(tab.text), in: window)).accessibilityActivate())
+    try await until { spoken(window).contains(t(.preview)) }
+    try await until { !spoken(window).contains(t(.addStops)) }
+    #expect(spoken(window).contains(t(.tabCabin)))
+  }
+
+  @Test func openSettingsHideTheProfileFromScreenReaders() async throws {
+    try askForAccessibility(true)
+    defer { try? askForAccessibility(false) }
+    let (defaults, remove) = scratchDefaults()
+    defer { remove() }
+    let window = try app(model(), defaults)
+    defer { window.isHidden = true }
+    try await until { spoken(window).contains(t(.addStops)) }
+
+    #expect(try #require(element(t(.tabProfile), in: window)).accessibilityActivate())
+    try await until { spoken(window).contains(t(.settings)) }
+    #expect(try #require(element(t(.settings), in: window)).accessibilityActivate())
+    try await until { spoken(window).contains(t(.save)) }
+    try await until { !spoken(window).contains(t(.driverProfile)) }
+    #expect(!spoken(window).contains(t(.addStops)))
+  }
 }

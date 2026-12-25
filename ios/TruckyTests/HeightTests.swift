@@ -71,7 +71,7 @@ enum Over: CaseIterable { case locationLoading, locationRefused, foldedCard, dri
 }
 
 /// The first thing with this name that a screen reader finds.
-@MainActor private func element(_ label: String, in object: NSObject) -> NSObject? {
+@MainActor func element(_ label: String, in object: NSObject) -> NSObject? {
   if object.accessibilityElementsHidden { return nil }
   if object.isAccessibilityElement { return object.accessibilityLabel == label ? object : nil }
   let count = object.accessibilityElementCount()

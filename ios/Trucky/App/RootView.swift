@@ -35,8 +35,10 @@ struct RootView: View {
               truckPicture: parts.mapTruck.picture
             )
               .environment(\.bottomSafeArea, screen.safeAreaInsets.bottom)
-              // A screen reader must not find what lies under another tab.
-              .accessibilityHidden(tab != .map)
+              // A screen reader must not find what lies under another tab or under the
+              // loading screen. Not once around all of this: a `false` outside undoes a
+              // `true` inside.
+              .accessibilityHidden(loading || tab != .map)
             tabScreen
           }
           // While driving only the map is shown: no tab bar (safety first).
@@ -44,6 +46,7 @@ struct RootView: View {
             TabBar(
               active: tab, width: screen.size.width, bottomInset: screen.safeAreaInsets.bottom
             ) { tab = $0 }
+            .accessibilityHidden(loading)
           }
         }
         .ignoresSafeArea(edges: .bottom)
@@ -51,8 +54,6 @@ struct RootView: View {
           \.windowHeight,
           screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom)
       }
-      // A screen reader must not find what the loading screen covers.
-      .accessibilityHidden(loading)
       if loading {
         LoadingScreen(ready: map.status != .loading || tookTooLong) {
           loading = false
