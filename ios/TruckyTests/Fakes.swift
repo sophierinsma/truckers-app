@@ -1,4 +1,6 @@
 import Foundation
+import Testing
+import UIKit
 @testable import Trucky
 
 // Stand-ins for the services, shared by the tests.
@@ -105,3 +107,11 @@ actor FakeGeocoder: Geocoder {
 }
 
 func json(_ text: String) -> Data { Data(text.utf8) }
+
+/// A window of this size on the screen of the app the tests run in.
+@MainActor func testWindow(_ size: CGSize) throws -> UIWindow {
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  window.frame = CGRect(origin: .zero, size: size)
+  return window
+}

@@ -101,6 +101,7 @@ func encodeURIComponent(_ text: String) -> String {
 
 /// The phone's own map service. Good at plain addresses, not at business names.
 struct AppleGeocoder: Geocoder {
+  @available(iOS, deprecated: 26.0)
   func find(_ text: String) async throws -> Place? {
     let lookup = await AppleLookup()
     return try await withTaskCancellationHandler {
@@ -111,8 +112,12 @@ struct AppleGeocoder: Geocoder {
   }
 }
 
-/// One search with `CLGeocoder`, which takes only one request at a time. Apple has
-/// deprecated it in iOS 26; its replacement is missing on iOS 18.
+/// One search with `CLGeocoder`, which takes only one request at a time.
+///
+/// Apple has deprecated it, but the original uses it (expo-location) and the replacement
+/// gives no separate street, number and city. Marking what uses it as deprecated too keeps
+/// the build free of warnings.
+@available(iOS, deprecated: 26.0)
 @MainActor private final class AppleLookup {
   private let geocoder = CLGeocoder()
 

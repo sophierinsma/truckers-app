@@ -178,7 +178,9 @@ Before the Android garage is built, Filament has to pass the same speed test on 
 
 ### Basics (my calls)
 
-- Swift 6, SwiftUI, iOS 18 and up. iOS 18 is the first version with the RealityKit parts above.
+- Swift 6, SwiftUI, iOS 26 and up: on iOS 18, RealityKit writes outside its own memory on every
+  frame, which made drawings fail and the app crash now and then. iPhone XR, XS and XS Max cannot
+  run iOS 26, so they cannot run the app.
 - iPhone and iPad, portrait, always dark. As in the original, iPad has no layout of its own.
 - A normal Xcode project in `ios/`, no project generator and no outside packages.
 - App name Trucky, with the current icon and start screen color `#091224`.

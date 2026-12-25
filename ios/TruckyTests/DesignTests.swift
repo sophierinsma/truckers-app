@@ -90,7 +90,7 @@ import Testing
 
 // A paused animation finishes while the app is away: the blur has to be made again.
 @MainActor @Test func theBlurIsHeldPartWayAgainWhenTheAppReturns() throws {
-  let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+  let window = try testWindow(CGSize(width: 100, height: 100))
   let view = PausedBlurView()
   view.intensity = 25
   window.addSubview(view)

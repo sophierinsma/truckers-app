@@ -4,7 +4,7 @@ How to build and test. The rules are in `CLAUDE.md`.
 
 ## Folders
 
-- `ios/`: the iOS app (SwiftUI, iOS 18 and up). No outside packages, no project generator:
+- `ios/`: the iOS app (SwiftUI, iOS 26 and up). No outside packages, no project generator:
   folders are synchronized, so a new file needs no project change.
 - `android/`: the Android app. Not there yet.
 - `src/`, `App.tsx`: the Expo app. Reference only, no changes.
