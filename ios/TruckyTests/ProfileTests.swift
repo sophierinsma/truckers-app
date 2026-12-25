@@ -248,6 +248,30 @@ private struct Hosted: View {
   while !done() { try await Task.sleep(for: .milliseconds(5)) }
 }
 
+// The original's field is as high as its example text needs.
+@MainActor struct ExampleTextTests {
+  private func height(_ text: String, _ textSize: DynamicTypeSize) -> CGFloat {
+    let field = LimitedField(
+      text: .constant(text), placeholder: .bioPlaceholder, label: .about,
+      limit: Profile.bioLimit, lines: true)
+    // The width inside the card of the settings.
+    return UIHostingController(rootView: field.dynamicTypeSize(textSize))
+      .sizeThatFits(in: CGSize(width: 327, height: 2000)).height
+  }
+
+  @Test(arguments: ["en", "nl", "de", "fr"])
+  func anEmptyFieldHasRoomForItsExample(language: String) throws {
+    let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+    let bundle = try #require(Bundle(path: path))
+    Texts.$bundle.withValue(bundle) {
+      #expect(height("", .large) == 96)
+      let largest = height(t(.bioPlaceholder), .accessibility5)
+      #expect(largest > 96)
+      #expect(height("", .accessibility5) == largest)
+    }
+  }
+}
+
 @MainActor struct LimitedFieldTests {
   @Test(.timeLimit(.minutes(1))) func theNameFieldKeepsItsLimit() async throws {
     let typed = Typed()

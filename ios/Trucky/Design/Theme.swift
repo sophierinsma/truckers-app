@@ -86,7 +86,6 @@ enum Theme {
     let label = TextStyle(
       size: 13, weight: .bold, color: Color(hex: 0xa0a6bb), tracking: 1.5, uppercase: true)
     let cardTitle = TextStyle(size: 16, weight: .bold, color: Color(hex: 0xffffff))
-    let body = TextStyle(size: 16, color: Color(hex: 0xffffff))
     let hint = TextStyle(size: 14, color: Color(hex: 0xa0a6bb))
     // The buttons take their color from the button.
     let button = TextStyle(size: 16, weight: .bold)

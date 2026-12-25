@@ -161,7 +161,9 @@ struct PanelTitle: View {
         .skewed(degrees: -16)
       Text(text).textStyle(Theme.type.title)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    // Without `minWidth` a title that wraps is drawn with more room than it was measured
+    // with, and runs past the edge of the panel.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     .padding(.bottom, 8)
   }
 }
@@ -199,7 +201,9 @@ struct PillRow<Lead: View, Trail: View>: View {
         .textStyle(size: 18, color: Theme.colors.text)
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
+      // Keeps its own width: the text gives way.
       trailing
+        .fixedSize(horizontal: true, vertical: false)
     }
     // Inside the border of 1.
     .padding(EdgeInsets(top: 9, leading: 9, bottom: 9, trailing: 17))

@@ -202,11 +202,82 @@ func theCardOpensMoreThan40PointsUp(end: Double, opens: Bool) {
   (769.0, 516.0, 253.0),
   (769.0, 852.0, 0.0),
   (769.0, 800.0, 0.0),
+  // What "Prefer Cross-Fade Transitions" can report.
+  (769.0, 0.0, 0.0),
 ])
 func thePanelRisesByWhatTheKeyboardCoversAboveTheTabBar(
   bottom: Double, keyboardTop: Double, lift: Double
 ) {
   #expect(keyboardLift(containerBottom: bottom, keyboardTop: keyboardTop) == CGFloat(lift))
+}
+
+/// A view at the bottom of a window that rises with the keyboard, and where it is.
+@MainActor private final class Lifted {
+  let window: UIWindow
+  private(set) var bottom: CGFloat = 0
+  private var rest: CGFloat = 0
+
+  var lift: CGFloat { rest - bottom }
+
+  init() async throws {
+    window = try testWindow(CGSize(width: 393, height: 852))
+    let view = VStack(spacing: 0) {
+      Spacer(minLength: 0)
+      Color.clear.frame(height: 100)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
+          self.bottom = $0
+        }
+        .aboveKeyboard()
+    }
+    .ignoresSafeArea(.keyboard)
+    window.rootViewController = UIHostingController(rootView: view)
+    window.isHidden = false
+    while bottom == 0 { try await Task.sleep(for: .milliseconds(10)) }
+    try await Task.sleep(for: .milliseconds(100))
+    rest = bottom
+  }
+
+  /// What the keyboard says, and time for the view to follow. Without a duration nothing
+  /// is animated.
+  func post(_ name: Notification.Name, top: CGFloat) async throws {
+    let end = CGRect(x: 0, y: top, width: 393, height: 336)
+    NotificationCenter.default.post(
+      name: name, object: nil,
+      userInfo: [
+        UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: end),
+        UIResponder.keyboardAnimationDurationUserInfoKey: 0.0,
+        UIResponder.keyboardAnimationCurveUserInfoKey: 7,
+      ])
+    try await Task.sleep(for: .milliseconds(100))
+  }
+}
+
+@MainActor @Suite(.serialized) struct KeyboardLiftTests {
+  @Test func itRisesWhenTheKeyboardShowsAndGoesDownWhenItHides() async throws {
+    let view = try await Lifted()
+    defer { view.window.isHidden = true }
+    try await view.post(UIResponder.keyboardWillShowNotification, top: 516)
+    #expect(view.bottom == 516)
+    // Whatever frame it names.
+    try await view.post(UIResponder.keyboardWillHideNotification, top: 516)
+    #expect(view.lift == 0)
+  }
+
+  // With "Prefer Cross-Fade Transitions" iOS can name 0 as the top of the keyboard.
+  @Test func aTopOfZeroLiftsNothing() async throws {
+    let view = try await Lifted()
+    defer { view.window.isHidden = true }
+    try await view.post(UIResponder.keyboardWillShowNotification, top: 0)
+    #expect(view.lift == 0)
+  }
+
+  // A keyboard of an iPad that floats says it hides, and only that its frame changes.
+  @Test func aFrameThatOnlyChangesLiftsNothing() async throws {
+    let view = try await Lifted()
+    defer { view.window.isHidden = true }
+    try await view.post(UIResponder.keyboardWillChangeFrameNotification, top: 516)
+    #expect(view.lift == 0)
+  }
 }
 
 // UIKit's spring for curve 7 has more damping than it can swing with. Core Animation
@@ -426,4 +497,51 @@ func aSidewaysSlideOnTheCardIsATap(inside: Bool, offset: Double) {
   fold.release(onCard: true)
   #expect(fold.cardOffset == 0)
   #expect(animator.animations == [PanelFold.spring])
+}
+
+// MARK: - The rows
+
+@MainActor private func rowHeight(_ name: String, width: CGFloat) -> CGFloat {
+  let row = PillRow(text: name) {
+    Color.clear.frame(width: 36, height: 36)
+  } trailing: {
+    LinkText(key: .change)
+  }
+  return UIHostingController(rootView: row.dynamicTypeSize(.accessibility5))
+    .sizeThatFits(in: CGSize(width: width, height: 2000)).height
+}
+
+// "Change" stays on one line, as in the original: the name beside it gives way.
+@MainActor @Test(arguments: ["en", "nl", "de", "fr"])
+func whatTrailsARowKeepsItsWidth(language: String) throws {
+  let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+  let bundle = try #require(Bundle(path: path))
+  Texts.$bundle.withValue(bundle) {
+    // The width inside the panel on a phone of 393 points.
+    #expect(
+      rowHeight("TotalEnergies Truck A2 Lage Weide", width: 351) == rowHeight("A", width: 1000))
+  }
+}
+
+// Measured and drawn with the same room: "Choose your end point" takes four lines in the
+// original at the largest text, and must not be drawn in three, past the panel's edge.
+@MainActor @Test func aLongTitleIsDrawnWithTheRoomItWasMeasuredWith() throws {
+  let renderer = ImageRenderer(
+    content: PanelTitle(text: "Choose your end point")
+      .dynamicTypeSize(.accessibility5)
+      .frame(width: 351, alignment: .leading)
+      .background(Color.black))
+  renderer.scale = 1
+  let image = try #require(renderer.cgImage)
+  var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
+  let context = CGContext(
+    data: &data, width: image.width, height: image.height, bitsPerComponent: 8,
+    bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+  context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  // The white of the letters reaches the last of the lines there is room for.
+  let lowest = (0..<image.height).last { y in
+    (0..<image.width).contains { x in data[(y * image.width + x) * 4] > 200 }
+  }
+  #expect(image.height - (lowest ?? 0) < 50, "\(lowest ?? 0) of \(image.height)")
 }

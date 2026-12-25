@@ -170,7 +170,12 @@ private struct Lines: UIViewRepresentable {
 
   func sizeThatFits(_ proposal: ProposedViewSize, uiView: Field, context: Context) -> CGSize? {
     let width = proposal.replacingUnspecifiedDimensions().width
-    let text = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-    return CGSize(width: width, height: max(96, text.height))
+    var height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+    // An empty field is as high as its example text needs, as in the original.
+    if uiView.text.isEmpty {
+      let room = CGSize(width: max(0, width - 2 * sides), height: .greatestFiniteMagnitude)
+      height = max(height, uiView.placeholder.sizeThatFits(room).height + 2 * topAndBottom)
+    }
+    return CGSize(width: width, height: max(96, height))
   }
 }

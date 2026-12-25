@@ -109,6 +109,8 @@ struct GarageScreen: View {
           .textStyle(Theme.type.hint)
       }
     }
+    // At the left edge; what does not fit runs off at the right, as in the original.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
   }
 
   // MARK: - Livery

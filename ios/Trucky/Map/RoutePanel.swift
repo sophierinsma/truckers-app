@@ -120,6 +120,8 @@ private struct FoldedCard: View {
         )
         .fixedSize(horizontal: true, vertical: false)
       }
+      // A button too wide for the card runs off at its right, as in the original.
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       .padding(EdgeInsets(top: 12, leading: 18, bottom: 12, trailing: 12))
     }
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }

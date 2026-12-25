@@ -7,12 +7,22 @@ struct RootView: View {
   private static let longestLoading = 6.0
 
   @State private var tab = Tab.map
+  typealias Parts = (
+    map: MapModel, truckStops: TruckStops, garage: GarageStore, mapTruck: MapTruck,
+    profile: ProfileStore
+  )
   /// Made once, and it lives as long as the app, so the route is kept. This struct is made
   /// again and again.
-  private static let parts = makeParts()
-  var map: MapModel { Self.parts.map }
+  private static let shared = makeParts()
+  private let parts: Parts
+  var map: MapModel { parts.map }
   @State private var tookTooLong = false
   @State private var loading = true
+
+  /// The tests give stand-ins for the services.
+  init(parts: Parts? = nil) {
+    self.parts = parts ?? Self.shared
+  }
 
   var body: some View {
     ZStack {
@@ -21,8 +31,8 @@ struct RootView: View {
           ZStack {
             // The map always stays alive, so the route is kept when you switch tabs.
             MapScreen(
-              model: map, truckStops: Self.parts.truckStops, garage: Self.parts.garage,
-              truckPicture: Self.parts.mapTruck.picture
+              model: map, truckStops: parts.truckStops, garage: parts.garage,
+              truckPicture: parts.mapTruck.picture
             )
               .environment(\.bottomSafeArea, screen.safeAreaInsets.bottom)
               // A screen reader must not find what lies under another tab.
@@ -41,19 +51,21 @@ struct RootView: View {
           \.windowHeight,
           screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom)
       }
+      // A screen reader must not find what the loading screen covers.
+      .accessibilityHidden(loading)
       if loading {
         LoadingScreen(ready: map.status != .loading || tookTooLong) {
           loading = false
           // Only now: the first drawing stops the main thread long enough to see the
           // loading screen's bar stand still.
-          Self.parts.mapTruck.update(Self.parts.garage.saved.look)
+          parts.mapTruck.update(parts.garage.saved.look)
         }
       }
     }
     .background(Theme.colors.background.ignoresSafeArea())
     // The truck on the map is drawn again after every save.
-    .onChange(of: Self.parts.garage.saves) {
-      Self.parts.mapTruck.update(Self.parts.garage.saved.look)
+    .onChange(of: parts.garage.saves) {
+      parts.mapTruck.update(parts.garage.saved.look)
     }
     .onChange(of: map.isDriving) { tab = tab.after(driving: map.isDriving) }
     // The keyboard moves nothing, as in the original: what must move does so itself.
@@ -64,10 +76,7 @@ struct RootView: View {
     }
   }
 
-  private static func makeParts() -> (
-    map: MapModel, truckStops: TruckStops, garage: GarageStore, mapTruck: MapTruck,
-    profile: ProfileStore
-  ) {
+  private static func makeParts() -> Parts {
     let services = Services.forApp()
     let map = MapModel(
       search: PlaceSearch(http: services.http, geocoder: services.geocoder),
@@ -82,10 +91,10 @@ struct RootView: View {
   @ViewBuilder private var tabScreen: some View {
     switch tab {
     case .map: EmptyView()
-    case .garage: GarageScreen(store: Self.parts.garage)
+    case .garage: GarageScreen(store: parts.garage)
     case .cabin: CabinScreen()
     case .season: SeasonScreen()
-    case .profile: ProfileScreen(store: Self.parts.profile)
+    case .profile: ProfileScreen(store: parts.profile)
     }
   }
 }

@@ -25,7 +25,7 @@ struct Glass<Content: View>: View {
         ZStack {
           Group {
             BlurView(intensity: blur, cornerRadius: radius, topRadius: topRadius)
-            Color(hex: 0x0b1325, opacity: 0.35).clipShape(glass)
+            Theme.colors.panelGlassLight.clipShape(glass)
             LinearFill(colors: shine).clipShape(glass)
           }
           .padding(borderWidth)

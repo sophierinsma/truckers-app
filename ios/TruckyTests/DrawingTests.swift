@@ -134,6 +134,20 @@ struct DrawingEndTests {
     #expect(never.failure is Down && never.tries == 3)
   }
 
+  @Test func aCancelledDrawingIsNotTriedAgain() async throws {
+    var tries = 0
+    let drawing = Task {
+      try await awaitDrawing {
+      } draw: { onComplete in
+        tries += 1
+        // Cancelled while RealityKit draws, which then gives the drawing up.
+        withUnsafeCurrentTask { $0?.cancel() }
+      }
+    }
+    await #expect(throws: CancellationError.self) { try await drawing.value }
+    #expect(tries == 1)
+  }
+
   // Also ahead of another try: not in the background, not after leaving.
   @Test func noTryWithoutLeave() async throws {
     let draws = Draws(.dropped)

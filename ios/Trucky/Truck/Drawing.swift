@@ -42,6 +42,8 @@ final class DrawingEnd: Sendable {
         }
       }
     } catch {
+      // A drawing nobody waits for any more is not made again.
+      try Task.checkCancellation()
       tries += 1
       if tries == 3 { throw error }
     }

@@ -41,8 +41,11 @@ private struct Probe: View {
   #expect(seen.text == expected[language])
 }
 
+/// Up to the largest text size of the phone.
+private let sizes: [DynamicTypeSize] = [.large, .xxLarge, .accessibility2, .accessibility5]
+
 @MainActor struct WidthTests {
-  @Test(arguments: ["en", "nl", "de", "fr"], [DynamicTypeSize.large, .xxLarge])
+  @Test(arguments: ["en", "nl", "de", "fr"], sizes)
   func theGarageIsExactlyAsWideAsTheScreen(language: String, textSize: DynamicTypeSize) throws {
     let (defaults, remove) = scratchDefaults()
     defer { remove() }
@@ -57,7 +60,7 @@ private struct Probe: View {
   }
 
   // The map stays under the other tabs, with its folded card.
-  @Test(arguments: ["en", "nl", "de", "fr"], [DynamicTypeSize.large, .xxLarge])
+  @Test(arguments: ["en", "nl", "de", "fr"], sizes)
   func theMapUnderTheTabsIsExactlyAsWideAsTheScreen(language: String, textSize: DynamicTypeSize)
     async throws
   {
@@ -78,7 +81,7 @@ private struct Probe: View {
     }
   }
 
-  @Test(arguments: ["en", "nl", "de", "fr"], [DynamicTypeSize.large, .xxLarge])
+  @Test(arguments: ["en", "nl", "de", "fr"], sizes)
   func theProfileAndItsScreensAreExactlyAsWideAsTheScreen(
     language: String, textSize: DynamicTypeSize
   ) throws {
@@ -103,7 +106,7 @@ private struct Probe: View {
     }
   }
 
-  @Test(arguments: ["en", "nl", "de", "fr"], [DynamicTypeSize.large, .xxLarge])
+  @Test(arguments: ["en", "nl", "de", "fr"], sizes)
   func theSeasonAndTheCabinAreExactlyAsWideAsTheScreen(
     language: String, textSize: DynamicTypeSize
   ) throws {

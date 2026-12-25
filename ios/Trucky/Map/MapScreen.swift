@@ -31,10 +31,15 @@ struct MapScreen: View {
           arrived: model.hasArrived, onStop: model.stopRoute)
       }
     }
+    // Never taller than its room, whatever lies over the map: what is higher hangs out at
+    // the top, as in the original, and does not push the tab bar off the screen.
+    .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
     .background(Theme.colors.background.ignoresSafeArea())
     .task { await model.findLocation() }
     // The timer of the drive.
     .task(id: model.isDriving && !model.hasArrived) { await model.runDrive() }
+    // Nobody touches the screen while driving, and a locked phone stops the drive.
+    .onChange(of: model.isDriving) { UIApplication.shared.isIdleTimerDisabled = model.isDriving }
     // A keyboard that is open at the start of a drive must go.
     .onChange(of: model.isDriving) { if model.isDriving { closeKeyboard() } }
   }
