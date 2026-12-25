@@ -258,6 +258,7 @@ extension TruckSuites {
     let shaders = TruckShaders(library: library)
     let materials = try await TruckMaterials(device: device, queue: queue, shaders: shaders)
     #expect(throws: TruckError.noShader("truckFlat")) { try materials.flat(.one) }
+    #expect(throws: TruckError.noShader("beams")) { try materials.beam(.head, lights: nil) }
     #expect(shaders.ready.isEmpty)
     // Together, as when the garage opens while the map draws its truck.
     async let first: Void = shaders.prepare()
@@ -266,6 +267,7 @@ extension TruckSuites {
     #expect(!library.functionNames.isEmpty)
     #expect(shaders.ready == Set(library.functionNames))
     _ = try materials.flat(.one)
+    _ = try materials.beam(.head, lights: nil)
   }
 
   @Test func aNewRendererAsksBeforeItMakesItsTextures() async throws {

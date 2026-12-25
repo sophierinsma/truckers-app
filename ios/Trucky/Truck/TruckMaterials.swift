@@ -40,7 +40,10 @@ struct PartMaterial {
 /// renderer for every picture.
 @MainActor
 final class TruckShaders {
-  private typealias Programs = [String: CustomMaterial.Program]
+  private struct Programs: Sendable {
+    var ours: [String: CustomMaterial.Program] = [:]
+    var adding: UnlitMaterial.Program
+  }
   /// Those of Truck.metal, each with how it lies over what is behind it. nil: it covers it.
   private static let all: [(name: String, blending: MaterialParameterTypes.BlendMode?)] = [
     ("truckStandard", nil), ("truckPaint", nil), ("truckMetallicPaint", nil), ("truckChrome", nil),
@@ -50,6 +53,8 @@ final class TruckShaders {
 
   let library: any MTLLibrary
   fileprivate var templates: [String: CustomMaterial] = [:]
+  /// RealityKit's own, for light that is added to what is behind it.
+  fileprivate var adding: UnlitMaterial.Program?
   private var making: Task<Programs, any Error>?
 
   init(library: any MTLLibrary) { self.library = library }
@@ -64,19 +69,23 @@ final class TruckShaders {
     let task = making ?? Task { [library] in try await Self.programs(library) }
     making = task
     defer { if making == task { making = nil } }
-    templates = try await task.value.mapValues { CustomMaterial(program: $0) }
+    let programs = try await task.value
+    adding = programs.adding
+    templates = programs.ours.mapValues { CustomMaterial(program: $0) }
   }
 
   /// One after the other: RealityKit keeps the shaders in a list without a lock, and making
-  /// several at once crashes iOS 26. For the same reason no truck may be drawn meanwhile:
-  /// every renderer waits for this before it is there.
+  /// several at once crashes iOS 26. For the same reason none is made later, when a truck
+  /// may be drawn: the renderers of the app wait for this before they draw.
   private nonisolated static func programs(_ library: any MTLLibrary) async throws -> Programs {
-    var programs: Programs = [:]
+    var light = UnlitMaterial.Program.Descriptor()
+    light.blendMode = .add
+    var programs = Programs(adding: await .init(descriptor: light))
     for (name, blending) in await all {
       var descriptor = CustomMaterial.Program.Descriptor()
       descriptor.lightingModel = .unlit
       descriptor.blendMode = blending
-      programs[name] = try await .init(surfaceShader: .init(named: name, in: library), descriptor: descriptor)
+      programs.ours[name] = try await .init(surfaceShader: .init(named: name, in: library), descriptor: descriptor)
     }
     return programs
   }
@@ -101,7 +110,6 @@ final class TruckMaterials {
   private let device: any MTLDevice
   private let queue: any MTLCommandQueue
   private let shaders: TruckShaders
-  private let addingProgram: UnlitMaterial.Program
   private var beamTextures: [BeamKind: TextureResource] = [:]
   private var liveryNumbers: TextureResource?
 
@@ -114,10 +122,6 @@ final class TruckMaterials {
     f.textureUsage = [.shaderRead]
     frame = try LowLevelTexture(descriptor: f)
     frameTexture = try await TextureResource(from: frame)
-
-    var adding = UnlitMaterial.Program.Descriptor()
-    adding.blendMode = .add
-    addingProgram = await .init(descriptor: adding)
   }
 
   private func material(
@@ -207,6 +211,7 @@ final class TruckMaterials {
   /// This has to be an UnlitMaterial with the add mode: a CustomMaterial covers what is
   /// behind it. The add mode ignores opacity and leaves the opacity of the picture alone.
   func beam(_ kind: BeamKind, lights: UInt32?) throws -> UnlitMaterial {
+    guard let program = shaders.adding else { throw TruckError.noShader("beams") }
     if beamTextures[kind] == nil {
       // The first row of a texture is the one at uv.y = 1.
       let rows = (-beamPadding..<beamSteps + beamPadding).reversed()
@@ -219,7 +224,7 @@ final class TruckMaterials {
     let d = MTLSamplerDescriptor()
     (d.minFilter, d.magFilter, d.sAddressMode, d.tAddressMode) = (.linear, .linear, .clampToEdge, .clampToEdge)
     let edge = MaterialParameters.Texture.Sampler(d)
-    var m = UnlitMaterial(program: addingProgram)
+    var m = UnlitMaterial(program: program)
     m.color = .init(tint: color(linearColor(lights ?? 0xffffff)), texture: .init(beamTextures[kind]!, sampler: edge))
     m.blending = .transparent(opacity: .init(floatLiteral: 1))
     m.faceCulling = .none
