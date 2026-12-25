@@ -31,6 +31,22 @@ struct TextBox: Layout {
   }
 }
 
+/// Texts that got no room at all take no height either. SwiftUI would put each letter on a
+/// line of its own.
+struct NoHeightWithoutRoom: Layout {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    if let room = proposal.width, room <= 0 { return .zero }
+    return subviews.first?.sizeThatFits(proposal) ?? .zero
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    subviews.first?.place(
+      at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: proposal)
+  }
+}
+
 /// A row that does not squeeze what is in it: each part may be as wide as the whole row.
 /// What does not fit hangs out evenly on both sides (center the row in its room).
 struct YogaRow: Layout {

@@ -44,6 +44,9 @@ struct AddressField: View {
       )
       .fixedSize(horizontal: true, vertical: false)
     }
+    // What does not fit runs off at the right, as in the original, and does not widen the
+    // panel's other rows.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     if entry.notFound {
       ErrorText(key: .addressNotFound)
     }

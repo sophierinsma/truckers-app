@@ -11,8 +11,11 @@ private struct Finder: LocationFinder {
 
 private let screen = CGSize(width: 393, height: 759)
 
-@MainActor private func width(of view: some View, _ textSize: DynamicTypeSize) -> CGFloat {
-  UIHostingController(rootView: view.dynamicTypeSize(textSize)).sizeThatFits(in: screen).width
+@MainActor private func width(
+  of view: some View, _ textSize: DynamicTypeSize, in room: CGFloat = screen.width
+) -> CGFloat {
+  UIHostingController(rootView: view.dynamicTypeSize(textSize))
+    .sizeThatFits(in: CGSize(width: room, height: screen.height)).width
 }
 
 private func texts(_ language: String) throws -> Bundle {
@@ -120,5 +123,47 @@ private let sizes: [DynamicTypeSize] = [.large, .xxLarge, .accessibility2, .acce
         #expect(width(of: CabinScreen(choice: choice), textSize) == screen.width, "\(item)")
       }
     }
+  }
+
+  // A row that is wider than the panel makes all of them wider, and the buttons at their
+  // ends cannot be reached.
+  @Test(arguments: ["en", "nl", "de", "fr"], sizes)
+  func theRowForAnAddressIsExactlyAsWideAsItsRoom(language: String, textSize: DynamicTypeSize)
+    throws
+  {
+    try Texts.$bundle.withValue(texts(language)) {
+      expectTexts(in: language, textSize)
+      // The room inside the panel.
+      for button in [TextKey.add, .choose] {
+        #expect(width(of: AddressRow(button: button), textSize, in: 351) == 351, "\(button)")
+      }
+    }
+  }
+
+  // The button can take all the room of the folded card. The title then has none, and may
+  // not make the card as high as the screen with a letter on each line.
+  @Test(arguments: ["nl", "de", "fr"])
+  func withoutRoomForItsTitleTheFoldedCardIsAsHighAsItsButton(language: String) async throws {
+    let http = FakeHTTP { _ in json("{}") }
+    let map = MapModel(
+      search: PlaceSearch(http: http, geocoder: FakeGeocoder()),
+      router: Router(http: http, server: nil), locationFinder: Finder())
+    await map.findLocation()
+    try Texts.$bundle.withValue(texts(language)) {
+      expectTexts(in: language, .accessibility5)
+      let panel = RoutePanel(model: map, truckStops: TruckStops(http: http, server: nil)) { _ in }
+      let size = UIHostingController(rootView: panel.dynamicTypeSize(.accessibility5))
+        .sizeThatFits(in: screen)
+      #expect(size.height < 100)
+    }
+  }
+}
+
+private struct AddressRow: View {
+  let button: TextKey
+  @FocusState private var typing: Bool
+
+  var body: some View {
+    AddressField(placeholder: .addStopPlaceholder, button: button, typing: $typing) { _ in true }
   }
 }

@@ -107,7 +107,7 @@ private struct FoldedCard: View {
     ) {
       HStack(spacing: 12) {
         Button(action: fold.unfold) {
-          title
+          NoHeightWithoutRoom { title }
             // Only the room that is left: a title too wide for it wraps, as in the
             // original, and does not widen the card.
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
