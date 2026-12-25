@@ -53,8 +53,9 @@ final class TruckRenderer {
     (self.device, self.queue) = (device, queue)
     let (model, accessories) = try await loadTruck(d)
     (truck, self.accessories) = (model, accessories)
-    try await before()
     let shaders = try library.map(TruckShaders.init) ?? TruckShaders.app(on: device)
+    try await shaders.prepare()
+    try await before()
     materials = try await TruckMaterials(device: device, queue: queue, shaders: shaders)
     renderer = try RealityRenderer()
     renderer.cameraSettings.isToneMappingEnabled = false

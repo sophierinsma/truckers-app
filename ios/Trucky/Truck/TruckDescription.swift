@@ -108,6 +108,7 @@ enum TruckError: Error, Equatable {
   case noDescription
   case noFile(String)
   case noNode(String)
+  case noShader(String)
 }
 
 /// Every model file that was read, kept while the app runs: RealityKit crashes now and then

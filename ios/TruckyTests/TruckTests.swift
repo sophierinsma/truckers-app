@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Metal
 import RealityKit
 import Testing
 import UIKit
@@ -246,6 +247,25 @@ extension TruckSuites {
     try await renderer.warmUp()
     #expect(renderer.look == shown)
     #expect(try await renderer.picture(width: 393, height: 350, angle: 0.6, time: 0, camera: .garage) == before)
+  }
+
+  // Making one at the moment it is needed holds the screen still, for seconds the first
+  // time after the app was installed.
+  @Test func everyShaderIsMadeAheadAndNoneLater() async throws {
+    let device = try #require(MTLCreateSystemDefaultDevice())
+    let queue = try #require(device.makeCommandQueue())
+    let library = try device.makeDefaultLibrary(bundle: .main)
+    let shaders = TruckShaders(library: library)
+    let materials = try await TruckMaterials(device: device, queue: queue, shaders: shaders)
+    #expect(throws: TruckError.noShader("truckFlat")) { try materials.flat(.one) }
+    #expect(shaders.ready.isEmpty)
+    // Together, as when the garage opens while the map draws its truck.
+    async let first: Void = shaders.prepare()
+    async let second: Void = shaders.prepare()
+    _ = try await (first, second)
+    #expect(!library.functionNames.isEmpty)
+    #expect(shaders.ready == Set(library.functionNames))
+    _ = try materials.flat(.one)
   }
 
   @Test func aNewRendererAsksBeforeItMakesItsTextures() async throws {

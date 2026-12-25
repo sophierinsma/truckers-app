@@ -40,11 +40,46 @@ struct PartMaterial {
 /// renderer for every picture.
 @MainActor
 final class TruckShaders {
-  let library: any MTLLibrary
-  fileprivate var templates: [String: CustomMaterial] = [:]
+  private typealias Programs = [String: CustomMaterial.Program]
+  /// Those of Truck.metal, each with how it lies over what is behind it. nil: it covers it.
+  private static let all: [(name: String, blending: MaterialParameterTypes.BlendMode?)] = [
+    ("truckStandard", nil), ("truckPaint", nil), ("truckMetallicPaint", nil), ("truckChrome", nil),
+    ("truckTire", nil), ("truckFlat", nil), ("truckDome", .alpha), ("truckShadow", .alpha),
+  ]
   private static var ofTheApp: TruckShaders?
 
+  let library: any MTLLibrary
+  fileprivate var templates: [String: CustomMaterial] = [:]
+  private var making: Task<Programs, any Error>?
+
   init(library: any MTLLibrary) { self.library = library }
+
+  var ready: Set<String> { Set(templates.keys) }
+
+  /// Makes all of them next to the main thread. The first time after the app was installed
+  /// that takes the phone seconds, in which the screen would stand still.
+  func prepare() async throws {
+    guard templates.isEmpty else { return }
+    // Shared by who asks meanwhile, and not stopped when one of them is.
+    let task = making ?? Task { [library] in try await Self.programs(library) }
+    making = task
+    defer { if making == task { making = nil } }
+    templates = try await task.value.mapValues { CustomMaterial(program: $0) }
+  }
+
+  /// One after the other: RealityKit keeps the shaders in a list without a lock, and making
+  /// several at once crashes iOS 26. For the same reason no truck may be drawn meanwhile:
+  /// every renderer waits for this before it is there.
+  private nonisolated static func programs(_ library: any MTLLibrary) async throws -> Programs {
+    var programs: Programs = [:]
+    for (name, blending) in await all {
+      var descriptor = CustomMaterial.Program.Descriptor()
+      descriptor.lightingModel = .unlit
+      descriptor.blendMode = blending
+      programs[name] = try await .init(surfaceShader: .init(named: name, in: library), descriptor: descriptor)
+    }
+    return programs
+  }
 
   static func app(on device: any MTLDevice) throws -> TruckShaders {
     if let ofTheApp { return ofTheApp }
@@ -54,7 +89,8 @@ final class TruckShaders {
   }
 }
 
-/// Makes the materials of Truck.metal and the textures they read.
+/// Makes the materials of Truck.metal and the textures they read. The shaders have to be
+/// ready.
 @MainActor
 final class TruckMaterials {
   /// The numbers that change per picture, for the shaders (see Truck.metal).
@@ -89,13 +125,7 @@ final class TruckMaterials {
     emissive: SIMD3<Float> = .zero, custom: SIMD4<Float> = .zero, picture: MaterialParameters.Texture? = nil,
     blending: CustomMaterial.Blending = .opaque
   ) throws -> CustomMaterial {
-    var m: CustomMaterial
-    if let known = shaders.templates[shader] {
-      m = known
-    } else {
-      m = try CustomMaterial(surfaceShader: .init(named: shader, in: shaders.library), lightingModel: .unlit)
-      shaders.templates[shader] = m
-    }
+    guard var m = shaders.templates[shader] else { throw TruckError.noShader(shader) }
     m.baseColor = .init(tint: color(tint), texture: picture.map { .init($0.resource) })
     m.metallic = .init(scale: metalness)
     m.roughness = .init(scale: roughness)
