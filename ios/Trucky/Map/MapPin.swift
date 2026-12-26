@@ -10,11 +10,14 @@ enum PinLook: Hashable {
   case destination
 }
 
-/// A pin for the map: a circle with a number or icon, and a point underneath.
+/// A pin for the map: a circle with a number or icon, and a point underneath that shows
+/// exactly where the place is.
 struct MapPin: View {
   /// The width of the circle.
   static let size: CGFloat = 34
   private static let point: CGFloat = 10
+  /// The point lies 1 over the circle.
+  static let height = size + point - 1
 
   let look: PinLook
 

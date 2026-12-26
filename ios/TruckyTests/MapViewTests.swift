@@ -154,41 +154,77 @@ private func content(
 
 // MARK: - Pins and truck
 
-@MainActor @Test func aPinStandsAsInTheOriginal() throws {
+/// The point of the picture that lies on the place: MapKit puts the middle of a view there,
+/// moved by its `centerOffset`.
+@MainActor private func spotOnThePlace(_ marker: MarkerView) -> CGPoint {
+  CGPoint(
+    x: marker.bounds.midX - marker.centerOffset.x - marker.picture.frame.minX,
+    y: marker.bounds.midY - marker.centerOffset.y - marker.picture.frame.minY)
+}
+
+/// What is really drawn of a picture, in points: all that is at least half opaque.
+private func drawn(_ picture: UIImage?) throws -> CGRect {
+  let image = try #require(picture?.cgImage)
+  let (width, height) = (image.width, image.height)
+  var alpha = [UInt8](repeating: 0, count: width * height)
+  let context = try #require(
+    CGContext(
+      data: &alpha, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
+  context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+  let inked = alpha.indices.filter { alpha[$0] > 127 }
+  let columns = inked.map { $0 % width }, rows = inked.map { $0 / width }
+  let left = try #require(columns.min()), right = try #require(columns.max())
+  let top = try #require(rows.min()), bottom = try #require(rows.max())
+  return CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+    .applying(CGAffineTransform(scaleX: 1 / 3, y: 1 / 3))
+}
+
+// The original has the circle of a pin on the place, and its point below it.
+@MainActor @Test func thePointOfAPinIsOnItsPlace() throws {
   let view = mapView()
   show(content(stops: [place("a", latitude: 52.2)]), on: view)
   let pin = try #require(pins(view).first)
   let marker = try #require(view.mapView(view, viewFor: pin) as? MarkerView)
-  // The original's MapKit view is as large as the circle, so the circle is on the place.
-  #expect(marker.bounds.size == CGSize(width: 34, height: 34))
-  #expect(marker.picture.frame == CGRect(x: 0, y: 0, width: 34, height: 43))
+  let ink = try drawn(marker.picture.image)
+  let spot = spotOnThePlace(marker)
+  #expect(abs(spot.x - ink.midX) < 0.5)
+  #expect(abs(spot.y - ink.maxY) < 1)
+  // The whole pin can be touched, and the names on the map make room for all of it.
+  #expect(marker.bounds.size == CGSize(width: 34, height: 43))
+  #expect(marker.picture.frame == marker.bounds)
   #expect(marker.picture.image?.size == CGSize(width: 34, height: 43))
   #expect(marker.picture.image?.scale == 3)
-  #expect(marker.centerOffset == .zero)
   #expect(marker.canShowCallout)
   #expect(marker.accessibilityLabel == "name a")
   #expect(pin.title == "name a")
   #expect(marker.displayPriority == .required)
 }
 
-@MainActor @Test func theTruckStandsUnderThePinsAsInTheOriginal() throws {
+// The original has a flat ring under the truck, which it puts beside the line of the route.
+@MainActor @Test func theTruckIsInTheMiddleOfARoundRingOnItsPlace() throws {
   let view = mapView()
   show(content(stops: [place("a", latitude: 52.2)]), on: view)
   let truck = try #require(view.annotations.compactMap { $0 as? TruckAnnotation }.first)
   let marker = try #require(view.mapView(view, viewFor: truck) as? MarkerView)
-  // As large as the ring, which is on the place; the truck stands above and beside it.
-  #expect(marker.bounds.size == CGSize(width: 172.0 / 3, height: 23))
-  let margin = TruckMarker.glowRoom
-  #expect(
-    marker.picture.frame
-      == CGRect(x: -margin, y: -margin, width: 72 + 2 * margin, height: 72 + 2 * margin))
+  // The truck is inside the ring, so what is drawn is as large as the ring.
+  let ink = try drawn(marker.picture.image)
+  let spot = spotOnThePlace(marker)
+  #expect(abs(ink.width - 84) < 1.5 && abs(ink.width - ink.height) < 0.5, "\(ink)")
+  #expect(abs(spot.x - ink.midX) < 0.5 && abs(spot.y - ink.midY) < 0.5, "\(spot)")
+  #expect(marker.bounds.size == CGSize(width: 84, height: 84))
   #expect(!marker.canShowCallout)
+}
+
+@MainActor @Test func theTruckLiesUnderThePins() throws {
+  let view = mapView()
+  show(content(stops: [place("a", latitude: 52.2)]), on: view)
+  let truck = try #require(view.annotations.compactMap { $0 as? TruckAnnotation }.first)
+  let marker = try #require(view.mapView(view, viewFor: truck) as? MarkerView)
   let pin = try #require(view.mapView(view, viewFor: pins(view)[0]) as? MarkerView)
   #expect(marker.zPriority.rawValue < pin.zPriority.rawValue)
 }
 
-// MapKit hides its own names and icons only under a view for which this holds, as it
-// does for the original's markers. Asked by name: MapKit does not publish it.
 @MainActor @Test func theMapMakesRoomForPinsAndTruck() throws {
   let view = mapView()
   show(content(stops: [place("a", latitude: 52.2)]), on: view)
@@ -405,6 +441,22 @@ func theGlideBeginsWithWhatIsOnTheScreen(heading: Double, pitch: CGFloat) throws
   #expect(!view.glide(at: 100.5))
   #expect(view.regions.isEmpty)
   view.move(.follow(home), number: 3)
+  #expect(view.regions.isEmpty)
+  #expect(view.glide(at: 200))
+}
+
+// The driver may take all stops off the plan while the route is still being made.
+@MainActor @Test func aDriveWithoutAPlanAlsoEndsForTheMap() {
+  let view = mapView()
+  let route = [home, place("a", latitude: 52.2).coordinate]
+  show(content(route: route), on: view)
+  view.move(.follow(home), number: 1)
+  while view.glide(at: Double(view.regions.count)) {}
+  show(content(), on: view)
+  view.regions = []
+
+  show(content(route: route), on: view)
+  view.move(.follow(home), number: 2)
   #expect(view.regions.isEmpty)
   #expect(view.glide(at: 200))
 }

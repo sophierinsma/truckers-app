@@ -86,9 +86,8 @@ final class RouteLine: MKPolyline {
   }
 }
 
-/// A picture on the map, placed as react-native-maps places a marker: the view MapKit
-/// knows is only as large as the first part of the picture (the circle of a pin, the
-/// ring under the truck). That part is centred on the place; the rest hangs out of it.
+/// A picture on the map. MapKit makes room for the size of the view; the glow of the ring
+/// around the truck hangs out of it.
 final class MarkerView: MKAnnotationView {
   let picture = UIImageView()
 
@@ -178,6 +177,11 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     if case .driving = new {
       if case .driving = line {} else { selectedAnnotations = [] }
     }
+    if case .driving = new {} else {
+      // The next drive begins with its own zoom, also when no move came in between.
+      followed = nil
+      endGlide()
+    }
     line = new
     removeOverlays(overlays)
     switch new {
@@ -237,7 +241,9 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
       ?? markerPicture(MapPin(look: look), textSize: textSize, displayScale: scale)
     pinPictures[look] = picture
     view.picture.image = picture
-    view.bounds.size = CGSize(width: MapPin.size, height: MapPin.size)
+    view.bounds.size = CGSize(width: MapPin.size, height: MapPin.height)
+    // The point is on the place, not the middle.
+    view.centerOffset = CGPoint(x: 0, y: -MapPin.height / 2)
     view.picture.frame = CGRect(origin: .zero, size: picture?.size ?? .zero)
   }
 
@@ -249,10 +255,9 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
         TruckMarker(picture: cab.picture, cabColor: cab.color), textSize: textSize,
         displayScale: scale)
     view.picture.image = truckPicture
-    view.bounds.size = TruckMarker.ring.size
-    let room = TruckMarker.glowRoom
-    view.picture.frame = CGRect(x: 0, y: 0, width: TruckMarker.size, height: TruckMarker.size)
-      .insetBy(dx: -room, dy: -room)
+    view.bounds.size = CGSize(width: TruckMarker.ring, height: TruckMarker.ring)
+    view.picture.frame = view.bounds.insetBy(
+      dx: -TruckMarker.glowRoom, dy: -TruckMarker.glowRoom)
   }
 
   // MARK: - Camera
