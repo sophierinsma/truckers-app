@@ -319,10 +319,16 @@ this, so Sophie checks it as something new.
   it looks as before.
 - **The simulation** drives as fast as the limit allows, at most 80. Around turns it runs 5 times
   faster than real life instead of 30: in a town the turns would otherwise pass in under a second.
+  The sharper the road bends, the slower it goes, so that the map can turn along.
 - **Settings get a "Developer" card** with the switch "Simulate driving", on by default. Off: the
   drive follows the phone's own position. It leaves the route? Then a new one is planned from there
   past the stops that are left. It needs our server: a car route could lead a truck under a low
   bridge, so without a truck route the drive does not start.
+- **In a real drive** a position counts when it is within 50 meters sure. Three in a row beside the
+  route mean that the truck left it. A stop counts as visited within 150 meters, because parking is
+  often beside the road. In a tunnel the truck drives on for 3 seconds and then waits; the card at the
+  top says that it searches for GPS, or that a new route is being planned.
+- Real driving works while the app is open: it does not follow the phone in the background.
 - Without our server the simulation still drives a car route, without directions and limits.
 
 Approaches for the directions: read them from the answer of our server (chosen: they are in it

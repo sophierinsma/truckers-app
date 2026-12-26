@@ -39,17 +39,17 @@ for every kilometer the place, direction, limit and next turn. `MapModel` moves 
 `Route.maneuvers: [Maneuver]`, `Route.limits: [Double?]` (one per piece of the path, km/h),
 `Route.legEnds: [Int]`; `TruckLimits.limit(sign:country:motorway:) -> Double?`;
 `Router.route(through:heading:trucksOnly:)`.
-- [ ] Tests on a recorded answer with a stop (Utrecht, Breda, Antwerp): kinds, texts, places, limits
+- [x] Tests on a recorded answer with a stop (Utrecht, Breda, Antwerp): kinds, texts, places, limits
   130 → 80 in the Netherlands and 120 → 90 on a Belgian motorway, `legEnds`; broken directions keep the
   route; `trucksOnly` throws instead of asking OSRM; the question holds language, filters and heading.
-- [ ] Implement, tests pass, commit.
+- [x] Implement, tests pass, commit.
 
 ### Task 2: the drive knows its road
 **Files:** modify `Route/DrivePath.swift`; create `Route/Simulation.swift`; test `DirectionTests.swift`.
 **Produces:** `DrivePath(Route)`, `heading(atKm:) -> Double`, `limit(atKm:) -> Double?`,
 `next(atKm:) -> (maneuver: Maneuver, km: Double)?`, `turn(of:) -> Double`, `stopKms: [Double]`,
 `nearest(to:from:to:) -> (km: Double, meters: Double)`; `Simulation.step(path:km:speed:seconds:)`.
-- [ ] Tests: headings before, in and after a corner; a roundabout stays next until its exit; limits;
+- [x] Tests: headings before, in and after a corner; a roundabout stays next until its exit; limits;
   30 times faster far from bends and 5 times near them; never above the limit. Implement, commit.
 
 ### Task 3: the truck from behind
@@ -57,12 +57,12 @@ for every kilometer the place, direction, limit and next turn. `MapModel` moves 
 `Map/TruckMarker.swift`, `MapTruckTests.swift`.
 **Produces:** `TruckCamera.drive`; `final class TruckPictures { parked, driving: UIImage }`;
 `MapTruck.pictures`.
-- [ ] Test: both pictures differ, nothing cut off at the edges, the front points up. Implement, commit.
+- [x] Test: both pictures differ, nothing cut off at the edges, the front points up. Implement, commit.
 
 ### Task 4: the map turns
 **Files:** `Map/MapCanvas.swift`, `Map/Glide.swift`, `Map/MapModel.swift`, `MapViewTests.swift`.
 **Produces:** `CameraMove.follow(Coordinate, heading: Double)`, `MapLayers.truckHeading: Double?`.
-- [ ] Tests: what is ahead is straight above the truck, the truck stands at the same place on the
+- [x] Tests: what is ahead is straight above the truck, the truck stands at the same place on the
   screen for every heading, the marker points along the road, a stop turns the map back to the north,
   the glide ends turned. Implement, commit.
 
@@ -70,7 +70,7 @@ for every kilometer the place, direction, limit and next turn. `MapModel` moves 
 **Files:** create `Map/DriveSigns.swift`, `Map/TurnArrow.swift`, `TruckyTests/SignTests.swift`; modify
 `Map/MapScreen.swift`, the texts.
 **Produces:** `DriveSigns(model:)`, `turnDistanceText(_ km: Double) -> String`.
-- [ ] Tests: distances as text, red over the limit, nothing without directions, texts fit at the
+- [x] Tests: distances as text, red over the limit, nothing without directions, texts fit at the
   largest text sizes on the narrowest screen. Implement, commit.
 
 ### Task 6: the switch and real driving
@@ -79,7 +79,7 @@ for every kilometer the place, direction, limit and next turn. `MapModel` moves 
 `App/RootView.swift`, the texts.
 **Produces:** `DriveSettings.simulates: Bool`; `Fix { coordinate, accuracy, speedKmh, course, time }`;
 `protocol PositionSource { func positions() -> AsyncStream<Fix> }`; `RouteTracker.take(_:) -> Event`.
-- [ ] Tests: each line of the review focus above, arrival, new route past the stops that are left,
+- [x] Tests: each line of the review focus above, arrival, new route past the stops that are left,
   switch saved and on by default, no car route. Implement, commit.
 
 ### Task 7: check
