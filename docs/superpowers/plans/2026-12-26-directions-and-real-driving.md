@@ -83,5 +83,5 @@ for every kilometer the place, direction, limit and next turn. `MapModel` moves 
   switch saved and on by default, no car route. Implement, commit.
 
 ### Task 7: check
-- [ ] Full suite on iOS 27 and 26; a simulated drive and a real one with `simctl location` in the
+- [x] Full suite on iOS 27 and 26; a simulated drive and a real one with `simctl location` in the
   simulator, also off the route; pictures; one fresh reviewer; notes for Sophie; install on the phone.
