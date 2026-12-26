@@ -91,7 +91,7 @@ private let sizes: [DynamicTypeSize] = [.large, .xxLarge, .accessibility2, .acce
     let (defaults, remove) = scratchDefaults()
     defer { remove() }
     let store = ProfileStore(defaults: defaults)
-    // A long name and about text, which run out of their places.
+    // A long name and about text.
     store.save(
       name: String(repeating: "W", count: Profile.nameLimit),
       bio: String(repeating: "Long haul ", count: 14))

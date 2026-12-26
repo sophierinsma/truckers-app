@@ -336,3 +336,36 @@ struct SkyTests {
     #expect(star == CGRect(x: 22, y: 18.333333333333332, width: 2, height: 2))
   }
 }
+
+// In the original a long text runs out of its card on the right.
+@MainActor @Test(arguments: [
+  "Long haul, mostly in Germany and France. I like early starts, quiet places to park.",
+  String(repeating: "W", count: 140), "Short",
+], [DynamicTypeSize.large, .accessibility3])
+func theAboutTextStaysInItsCard(bio: String, textSize: DynamicTypeSize) throws {
+  let (defaults, remove) = scratchDefaults()
+  defer { remove() }
+  let store = ProfileStore(defaults: defaults)
+  store.save(name: "Sam", bio: bio)
+  let window = try testWindow(CGSize(width: 393, height: 852))
+  window.rootViewController = UIHostingController(
+    rootView: ProfileScreen(store: store).dynamicTypeSize(textSize))
+  window.isHidden = false
+  defer { window.isHidden = true }
+  window.layoutIfNeeded()
+
+  var label: UILabel?
+  var queue: [UIView] = [window]
+  while label == nil, let view = queue.popLast() {
+    if let found = view as? UILabel, found.text == bio { label = found }
+    queue += view.subviews
+  }
+  let text = try #require(label)
+  let place = window.convert(text.bounds, from: text)
+  // The room in the card ends 33 points from the edge of the screen.
+  #expect(place.maxX <= 360.5, "\(place)")
+  // After the icon, also a short text, and with all of its lines.
+  #expect(place.minX > 55 && (textSize != .large || place.minX < 63), "\(place)")
+  let all = text.sizeThatFits(CGSize(width: place.width + 0.5, height: .greatestFiniteMagnitude))
+  #expect(place.height >= all.height - 0.5, "\(place) \(all)")
+}

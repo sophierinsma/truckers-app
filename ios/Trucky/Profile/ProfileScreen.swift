@@ -109,9 +109,7 @@ struct ProfileScreen: View {
     let bio = store.saved.bio
     return Card {
       cardTitle(t(.about))
-      // As in the original, the text may be as wide as the whole card next to the icon,
-      // so a long one runs out on the right.
-      YogaRow(spacing: 8) {
+      HStack(spacing: 8) {
         Icon(.truckOutline, size: 20, color: Theme.colors.textMuted)
         AboutText(
           text: bio.isEmpty ? t(.noBio) : bio,
