@@ -92,16 +92,16 @@ struct HeldHTTP: HTTP {
 actor FakeGeocoder: Geocoder {
   private(set) var asked: [String] = []
   private let place: Place?
-  private let fails: Bool
+  private let error: (any Error)?
 
-  init(_ place: Place? = nil, fails: Bool = false) {
+  init(_ place: Place? = nil, error: (any Error)? = nil) {
     self.place = place
-    self.fails = fails
+    self.error = error
   }
 
   func find(_ text: String) async throws -> Place? {
     asked.append(text)
-    if fails { throw Down() }
+    if let error { throw error }
     return place
   }
 }

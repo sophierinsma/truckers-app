@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Testing
 @testable import Trucky
@@ -115,7 +116,7 @@ private let geocoded = Place(id: "1", name: "Apple", coordinate: utrecht, kind: 
   let http = FakeHTTP { _ in answer }
   let geocoder = FakeGeocoder()
   let search = PlaceSearch(http: http, geocoder: geocoder)
-  let place = try #require(await search.find("Domplein, Utrecht", near: utrecht))
+  let place = try #require(try await search.find("Domplein, Utrecht", near: utrecht))
 
   #expect(place.name == "Domplein, Utrecht")
   #expect(place.coordinate == Coordinate(latitude: 52.0910551, longitude: 5.1219044))
@@ -132,16 +133,16 @@ private let geocoded = Place(id: "1", name: "Apple", coordinate: utrecht, kind: 
   #expect(await geocoder.asked.isEmpty)
 }
 
-@Test func withoutAPositionPhotonGetsNone() async {
+@Test func withoutAPositionPhotonGetsNone() async throws {
   let http = FakeHTTP { _ in nothing }
-  _ = await PlaceSearch(http: http, geocoder: FakeGeocoder()).find("a&b=c+d #é", near: nil)
+  _ = try await PlaceSearch(http: http, geocoder: FakeGeocoder()).find("a&b=c+d #é", near: nil)
   #expect(await http.urls == ["https://photon.komoot.io/api/?q=a%26b%3Dc%2Bd%20%23%C3%A9&limit=1"])
 }
 
-@Test func triesAgainWithASpaceThenAsksApple() async {
+@Test func triesAgainWithASpaceThenAsksApple() async throws {
   let http = FakeHTTP { _ in nothing }
   let geocoder = FakeGeocoder(geocoded)
-  let place = await PlaceSearch(http: http, geocoder: geocoder).find("eetcafe55", near: nil)
+  let place = try await PlaceSearch(http: http, geocoder: geocoder).find("eetcafe55", near: nil)
 
   #expect(place == geocoded)
   #expect(
@@ -153,21 +154,21 @@ private let geocoded = Place(id: "1", name: "Apple", coordinate: utrecht, kind: 
   #expect(await geocoder.asked == ["eetcafe55"])
 }
 
-@Test func anErrorMovesOnToTheNextStep() async {
+@Test func anErrorMovesOnToTheNextStep() async throws {
   let http = FakeHTTP { request in
     if request.url!.absoluteString.contains("q=eetcafe55") { throw Down() }
     return photon(#""name":"Eetcafé 55","city":"Bolsward""#)
   }
   let search = PlaceSearch(http: http, geocoder: FakeGeocoder())
-  let place = await search.find("eetcafe55", near: nil)
+  let place = try await search.find("eetcafe55", near: nil)
   #expect(place?.name == "Eetcafé 55, Bolsward")
   #expect(await http.requests.count == 2)
 }
 
-@Test func nothingFoundGivesNil() async {
+@Test func nothingFoundGivesNil() async throws {
   let http = FakeHTTP { _ in throw Down() }
-  let geocoder = FakeGeocoder(fails: true)
-  let place = await PlaceSearch(http: http, geocoder: geocoder).find("Qzxvq 999", near: utrecht)
+  let geocoder = FakeGeocoder(error: Down())
+  let place = try await PlaceSearch(http: http, geocoder: geocoder).find("Qzxvq 999", near: utrecht)
   #expect(place == nil)
   // It has its space already, so Photon is asked once.
   #expect(await http.requests.count == 1)
@@ -184,19 +185,19 @@ private let geocoded = Place(id: "1", name: "Apple", coordinate: utrecht, kind: 
   // No city twice.
   (#""name":"Utrecht","city":"Utrecht""#, "Utrecht"),
   (#""name":"Domplein","city":"""#, "Domplein"),
-]) func namesAsTheOriginal(properties: String, name: String) async {
+]) func namesAsTheOriginal(properties: String, name: String) async throws {
   let http = FakeHTTP { _ in photon(properties) }
   let search = PlaceSearch(http: http, geocoder: FakeGeocoder())
-  #expect(await search.find("de kade van DAM", near: nil)?.name == name)
+  #expect(try await search.find("de kade van DAM", near: nil)?.name == name)
 }
 
 // The second try names the place after the text it sent.
-@Test func theNameFollowsTheSpacedText() async {
+@Test func theNameFollowsTheSpacedText() async throws {
   let http = FakeHTTP { request in
     request.url!.absoluteString.contains("q=kade5") ? nothing : photon("")
   }
   let search = PlaceSearch(http: http, geocoder: FakeGeocoder())
-  #expect(await search.find("kade5", near: nil)?.name == "Kade 5")
+  #expect(try await search.find("kade5", near: nil)?.name == "Kade 5")
 }
 
 @Test(arguments: badAnswers + [
@@ -205,23 +206,56 @@ private let geocoded = Place(id: "1", name: "Apple", coordinate: utrecht, kind: 
   #"{"features":[{"geometry":{"coordinates":null},"properties":{}}]}"#,
   #"{"features":[{"geometry":{"coordinates":[null,null]},"properties":{}}]}"#,
   #"{"features":[{"geometry":{"coordinates":[5.1]},"properties":{}}]}"#,
-]) func aBadPhotonAnswerGoesOnToApple(answer: String) async {
+]) func aBadPhotonAnswerGoesOnToApple(answer: String) async throws {
   let http = FakeHTTP { _ in json(answer) }
   let search = PlaceSearch(http: http, geocoder: FakeGeocoder(geocoded))
-  #expect(await search.find("Domplein", near: nil) == geocoded)
+  #expect(try await search.find("Domplein", near: nil) == geocoded)
 }
 
 @Test(.timeLimit(.minutes(1))) func aCancelledSearchStopsAtOnce() async throws {
   let http = HeldHTTP()
   let geocoder = FakeGeocoder(geocoded)
-  let search = Task { await PlaceSearch(http: http, geocoder: geocoder).find("kade5", near: nil) }
+  let search = Task { try await PlaceSearch(http: http, geocoder: geocoder).find("kade5", near: nil) }
   try await http.held.reach(1)
   search.cancel()
 
-  #expect(await search.value == nil)
+  #expect(try await search.value == nil)
   #expect(await http.held.cancelled == [0])
   #expect(await http.held.items.count == 1)
   #expect(await geocoder.asked.isEmpty)
+}
+
+/// What the services say without internet, or with too little of it.
+private let withoutInternet: [any Error] = [
+  URLError(.notConnectedToInternet), URLError(.networkConnectionLost), URLError(.timedOut),
+  URLError(.dataNotAllowed), URLError(.cannotFindHost),
+]
+
+@Test(arguments: withoutInternet, [CLError(.network) as any Error, Down()])
+func withoutInternetTheSearchSaysSo(photon: any Error, apple: any Error) async {
+  let http = FakeHTTP { _ in throw photon }
+  let search = PlaceSearch(http: http, geocoder: FakeGeocoder(error: apple))
+  await #expect(throws: NoConnection.self) { try await search.find("Domplein", near: nil) }
+}
+
+// One of the two has looked, so there is a connection and no such address.
+@Test func anAnswerFromOneOfTheTwoIsAConnection() async throws {
+  let offline = FakeHTTP { _ in throw URLError(.cannotConnectToHost) }
+  for geocoder in [FakeGeocoder(), FakeGeocoder(error: CLError(.geocodeFoundNoResult))] {
+    #expect(try await PlaceSearch(http: offline, geocoder: geocoder).find("Q", near: nil) == nil)
+  }
+  // Apple also says "network" when it is asked too often.
+  let busy = FakeGeocoder(error: CLError(.network))
+  let empty = FakeHTTP { _ in nothing }
+  #expect(try await PlaceSearch(http: empty, geocoder: busy).find("Q", near: nil) == nil)
+  let refusing = FakeHTTP { _ in throw HTTPStatusError(status: 503) }
+  #expect(try await PlaceSearch(http: refusing, geocoder: busy).find("Q", near: nil) == nil)
+  // The connection came back during the search.
+  let later = FakeHTTP { request in
+    if request.url!.absoluteString.contains("q=kade5") { throw URLError(.networkConnectionLost) }
+    return nothing
+  }
+  #expect(try await PlaceSearch(http: later, geocoder: busy).find("kade5", near: nil) == nil)
 }
 
 // MARK: - Truck stops

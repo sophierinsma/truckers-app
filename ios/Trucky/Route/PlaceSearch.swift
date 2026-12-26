@@ -6,6 +6,9 @@ protocol Geocoder: Sendable {
   func find(_ text: String) async throws -> Place?
 }
 
+/// Nobody could be asked, so whether there is such an address is not known.
+struct NoConnection: Error {}
+
 /// Finds a place by name or address.
 struct PlaceSearch {
   private let http: any HTTP
@@ -18,7 +21,7 @@ struct PlaceSearch {
 
   /// Tries Photon with the text as typed, then with a space between letters and numbers
   /// ("eetcafe55" → "eetcafe 55"), then Apple. Nil when nothing was found.
-  func find(_ text: String, near: Coordinate?) async -> Place? {
+  func find(_ text: String, near: Coordinate?) async throws(NoConnection) -> Place? {
     let spaced = text.replacing(/([a-zA-Z])([0-9])/.matchingSemantics(.unicodeScalar)) {
       "\($0.1) \($0.2)"
     }
@@ -26,12 +29,25 @@ struct PlaceSearch {
     if spaced != text { attempts.append({ try await photon(spaced, near: near) }) }
     attempts.append({ try await geocoder.find(text) })
 
+    var answered = false
+    var unreachable = false
     for attempt in attempts {
       // Also after a step that failed because the search was cancelled.
       if Task.isCancelled { return nil }
       // A failed step is not logged: the error holds the address.
-      if let place = try? await attempt() { return place }
+      do {
+        if let place = try await attempt() { return place }
+        answered = true
+      } catch is URLError {
+        unreachable = true
+      } catch let error as CLError {
+        // Without internet Apple says "network", but also when it is asked too often.
+        if error.code == .geocodeFoundNoResult { answered = true }
+      } catch is HTTPStatusError {
+        answered = true
+      } catch {}
     }
+    if unreachable && !answered && !Task.isCancelled { throw NoConnection() }
     return nil
   }
 

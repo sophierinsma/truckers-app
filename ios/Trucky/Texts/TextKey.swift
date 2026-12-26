@@ -14,6 +14,7 @@ enum TextKey: String, CaseIterable {
   case add
   case remove
   case addressNotFound
+  case noConnection
   case endPoint
   case chooseTruckStop
   case change

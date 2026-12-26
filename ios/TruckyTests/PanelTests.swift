@@ -310,23 +310,33 @@ func distancesAreWrittenAsToFixedDoes(km: Double, text: String) {
   var asked: [String] = []
   await entry.submit {
     asked.append($0)
-    return false
+    return .notFound
   }
   #expect(asked == ["Qzxvq 999"])
-  #expect(entry.notFound && !entry.searching)
+  #expect(entry.error == .addressNotFound && !entry.searching)
   #expect(entry.text == "  Qzxvq 999 ")
   // Setting the same text again is not typing.
   entry.text = "  Qzxvq 999 "
-  #expect(entry.notFound)
+  #expect(entry.error == .addressNotFound)
   entry.text = "Q"
-  #expect(!entry.notFound)
+  #expect(entry.error == nil)
+}
+
+@MainActor @Test func withoutAConnectionTheFieldSaysSoAndKeepsTheText() async {
+  let entry = AddressEntry()
+  entry.text = "Domplein"
+  await entry.submit { _ in .noConnection }
+  #expect(entry.error == .noConnection && !entry.searching)
+  #expect(entry.text == "Domplein")
+  await entry.submit { _ in .notFound }
+  #expect(entry.error == .addressNotFound)
 }
 
 @MainActor @Test func aFoundAddressEmptiesTheField() async {
   let entry = AddressEntry()
   entry.text = "Domplein"
-  await entry.submit { _ in true }
-  #expect(entry.text.isEmpty && !entry.notFound && !entry.searching)
+  await entry.submit { _ in .found }
+  #expect(entry.text.isEmpty && entry.error == nil && !entry.searching)
 }
 
 @MainActor @Test func nothingTypedIsNotSearched() async {
@@ -335,38 +345,38 @@ func distancesAreWrittenAsToFixedDoes(km: Double, text: String) {
   var asked = 0
   await entry.submit { _ in
     asked += 1
-    return false
+    return .notFound
   }
-  #expect(asked == 0 && !entry.notFound)
+  #expect(asked == 0 && entry.error == nil)
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func oneAddressSearchAtATime() async throws {
-  let held = Held<String, Bool>()
+  let held = Held<String, AddressSearch>()
   let entry = AddressEntry()
   entry.text = "Domplein"
-  let first = Task { await entry.submit { (try? await held.hold($0)) ?? false } }
+  let first = Task { await entry.submit { (try? await held.hold($0)) ?? .notFound } }
   try await held.reach(1)
   #expect(entry.searching)
   var again = false
   await entry.submit { _ in
     again = true
-    return true
+    return .found
   }
   #expect(!again)
-  await held.release(0, .success(true))
+  await held.release(0, .success(.found))
   await first.value
   #expect(!entry.searching)
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func aCancelledAddressSearchShowsNoError() async throws {
-  let held = Held<String, Bool>()
+  let held = Held<String, AddressSearch>()
   let entry = AddressEntry()
   entry.text = "Domplein"
-  let search = Task { await entry.submit { (try? await held.hold($0)) ?? false } }
+  let search = Task { await entry.submit { (try? await held.hold($0)) ?? .notFound } }
   try await held.reach(1)
   search.cancel()
   await search.value
-  #expect(!entry.notFound && !entry.searching)
+  #expect(entry.error == nil && !entry.searching)
 }
 
 // MARK: - Start route

@@ -9,6 +9,9 @@ enum CameraMove: Equatable {
   case follow(Coordinate)
 }
 
+/// How a search for an address went.
+enum AddressSearch { case found, notFound, noConnection }
+
 /// What the map screen knows and does: planning a route and driving it.
 @MainActor @Observable
 final class MapModel {
@@ -51,9 +54,10 @@ final class MapModel {
   /// The questions without a text: there is one of each.
   private enum Question: Hashable, Sendable { case location, route }
 
-  private let locating = SharedCalls<Question, Coordinate?>()
-  private let searching = SharedCalls<Search, Place?>()
-  private let routing = SharedCalls<Question, Route?>()
+  private let locating = SharedCalls<Question, Coordinate?, Bool>(cancelled: false)
+  private let searching = SharedCalls<Search, Result<Place?, NoConnection>, AddressSearch>(
+    cancelled: .notFound)
+  private let routing = SharedCalls<Question, Route?, Bool>(cancelled: false)
   /// The number of the timer that moves the truck.
   private var timer = 0
   /// Makes the id of each break differ, also for two in the same millisecond.
@@ -115,8 +119,7 @@ final class MapModel {
 
   // MARK: - Planning
 
-  /// False when the address was not found.
-  func addStop(_ address: String) async -> Bool {
+  func addStop(_ address: String) async -> AddressSearch {
     await find(.stop(address), address) { stops.append($0) }
   }
 
@@ -129,7 +132,7 @@ final class MapModel {
     stops.append(rest)
   }
 
-  func addBreak(address: String) async -> Bool {
+  func addBreak(address: String) async -> AddressSearch {
     await find(.rest(address), address) { addBreak($0) }
   }
 
@@ -138,7 +141,7 @@ final class MapModel {
   }
 
   /// For places that are not in the list of truck stops.
-  func chooseDestination(address: String) async -> Bool {
+  func chooseDestination(address: String) async -> AddressSearch {
     await find(.destination(address), address) { destination = $0 }
   }
 
@@ -152,14 +155,24 @@ final class MapModel {
     stops.swapAt(index - 1, index)
   }
 
-  private func find(_ kind: Search, _ text: String, use: (Place) -> Void) async -> Bool {
+  private func find(
+    _ kind: Search, _ text: String, use: (Place) -> Void
+  ) async -> AddressSearch {
     let near = searchCenter
     return await searching.result(for: kind) { [search] in
-      await search.find(text, near: near)
-    } use: { place in
-      guard let place else { return false }
-      use(place)
-      return true
+      do throws(NoConnection) {
+        return .success(try await search.find(text, near: near))
+      } catch {
+        return .failure(error)
+      }
+    } use: { answer in
+      switch answer {
+      case .success(let place?):
+        use(place)
+        return .found
+      case .success(nil): return .notFound
+      case .failure: return .noConnection
+      }
     }
   }
 
@@ -234,12 +247,12 @@ private struct Drive {
 }
 
 /// The questions that are under way, so that a second tap does not ask again.
-@MainActor private final class SharedCalls<Key: Hashable & Sendable, Answer: Sendable> {
+@MainActor private final class SharedCalls<Key: Hashable & Sendable, Answer: Sendable, Outcome> {
   @MainActor private final class Call {
     let task: Task<Answer, Never>
     var callers = 0
     /// What `use` said, once one of the callers has used the answer.
-    var result: Bool?
+    var result: Outcome?
 
     init(_ task: Task<Answer, Never>) {
       self.task = task
@@ -247,14 +260,20 @@ private struct Drive {
   }
 
   private var calls: [Key: Call] = [:]
+  private let cancelled: Outcome
+
+  /// `cancelled` is what a cancelled caller gets.
+  init(cancelled: Outcome) {
+    self.cancelled = cancelled
+  }
 
   /// Asks, or waits for the same question that was asked already. `use` puts the answer
-  /// in the model and says whether it was of use. It runs once, for the first caller that
-  /// has not been cancelled; a cancelled caller gets false.
+  /// in the model and says how it went. It runs once, for the first caller that has not been
+  /// cancelled.
   func result(
-    for key: Key, ask: @escaping @MainActor () async -> Answer, use: (Answer) -> Bool
-  ) async -> Bool {
-    guard !Task.isCancelled else { return false }
+    for key: Key, ask: @escaping @MainActor () async -> Answer, use: (Answer) -> Outcome
+  ) async -> Outcome {
+    guard !Task.isCancelled else { return cancelled }
     let call = calls[key] ?? Call(Task { await ask() })
     calls[key] = call
     call.callers += 1
@@ -263,7 +282,7 @@ private struct Drive {
     } onCancel: {
       Task { @MainActor in self.leave(call, key) }
     }
-    guard !Task.isCancelled else { return false }
+    guard !Task.isCancelled else { return cancelled }
     forget(call, key)
     let result = call.result ?? use(answer)
     call.result = result

@@ -2089,6 +2089,35 @@
         }
       }
     },
+    "noConnection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Internetverbindung. Versuch es noch einmal, wenn du wieder online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection. Try again when you're online."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de connexion Internet. Réessaie quand tu seras de nouveau en ligne."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen internetverbinding. Probeer het opnieuw als je weer online bent."
+          }
+        }
+      }
+    },
     "noStops" : {
       "extractionState" : "manual",
       "localizations" : {

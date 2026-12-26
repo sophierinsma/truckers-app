@@ -72,7 +72,7 @@ private struct OpenPanel: View {
 
   private func list(
     _ title: TextKey, choose: @escaping (Place) -> Void,
-    chooseAddress: @escaping (String) async -> Bool
+    chooseAddress: @escaping (String) async -> AddressSearch
   ) -> some View {
     TruckStopList(
       title: title, model: model, truckStops: truckStops, fold: fold,
@@ -81,9 +81,9 @@ private struct OpenPanel: View {
         mode = .route
       },
       chooseAddress: {
-        let found = await chooseAddress($0)
-        if found { mode = .route }
-        return found
+        let result = await chooseAddress($0)
+        if result == .found { mode = .route }
+        return result
       },
       back: { mode = .route })
   }

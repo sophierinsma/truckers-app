@@ -37,7 +37,7 @@ struct TruckStopList: View {
   let truckStops: TruckStops
   let fold: PanelFold
   let choose: (Place) -> Void
-  let chooseAddress: (String) async -> Bool
+  let chooseAddress: (String) async -> AddressSearch
   let back: () -> Void
 
   @State private var search = TruckStopSearch()

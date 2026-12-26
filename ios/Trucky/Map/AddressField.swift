@@ -4,24 +4,24 @@ import SwiftUI
 @MainActor @Observable
 final class AddressEntry {
   var text = "" {
-    didSet { if text != oldValue { notFound = false } }
+    didSet { if text != oldValue { error = nil } }
   }
   private(set) var searching = false
-  private(set) var notFound = false
+  /// Why the last search found nothing.
+  private(set) var error: TextKey?
 
-  /// `find` returns false when the address was not found.
-  func submit(_ find: (String) async -> Bool) async {
+  func submit(_ find: (String) async -> AddressSearch) async {
     let address = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !address.isEmpty, !searching else { return }
     searching = true
-    notFound = false
-    let found = await find(address)
+    error = nil
+    let result = await find(address)
     searching = false
-    if found {
+    guard result != .found else {
       text = ""
-    } else if !Task.isCancelled {
-      notFound = true
+      return
     }
+    if !Task.isCancelled { error = result == .noConnection ? .noConnection : .addressNotFound }
   }
 }
 
@@ -30,7 +30,7 @@ struct AddressField: View {
   let placeholder: TextKey
   let button: TextKey
   var typing: FocusState<Bool>.Binding
-  let find: (String) async -> Bool
+  let find: (String) async -> AddressSearch
 
   @State private var entry = AddressEntry()
   @Environment(\.dynamicTypeSize) private var textSize
@@ -47,9 +47,7 @@ struct AddressField: View {
     // What does not fit runs off at the right, as in the original, and does not widen the
     // panel's other rows.
     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-    if entry.notFound {
-      ErrorText(key: .addressNotFound)
-    }
+    if let error = entry.error { ErrorText(key: error) }
   }
 
   private var field: some View {

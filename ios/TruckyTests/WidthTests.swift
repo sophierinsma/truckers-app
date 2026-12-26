@@ -164,6 +164,6 @@ private struct AddressRow: View {
   @FocusState private var typing: Bool
 
   var body: some View {
-    AddressField(placeholder: .addStopPlaceholder, button: button, typing: $typing) { _ in true }
+    AddressField(placeholder: .addStopPlaceholder, button: button, typing: $typing) { _ in .found }
   }
 }
