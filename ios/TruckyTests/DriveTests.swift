@@ -237,6 +237,25 @@ private func near(_ found: [Int], _ expected: [Int]) -> Bool {
   #expect(near(done, [863, 63, 1104, 207]), "\(done)")
 }
 
+// In the original "Du bist angekommen!" and the numbers of a long route run on under the button.
+@MainActor @Test(arguments: [330, 350, 393] as [CGFloat])
+func theTextStaysClearOfTheButton(width: CGFloat) throws {
+  // The narrow bars stand for a longer text in another language.
+  let arrival = try Picture(arrived: true, width: width)
+  let done = arrival.ink(Int(width * 1.5)..<Int(width * 3) - 30) { r, _, b in r > 200 && b < 120 }
+  let text = arrival.ink(180..<done[0]) { r, g, b in r > 190 && g > 190 && b > 190 }
+  #expect(done[0] - text[2] >= 36, "\(text) \(done)")
+  // One line, and as high in the bar as the button.
+  #expect(text[3] - text[1] <= 56 && arrival.height == 312, "\(text)")
+
+  let drive = try Picture(remainingKm: 1083.4, remainingMin: 752, width: width)
+  let stop = drive.ink(Int(width * 1.5)..<Int(width * 3) - 30) { r, g, b in
+    r > 200 && g < 140 && b < 170
+  }
+  let distance = drive.ink(180..<stop[0]) { r, _, b in r > 110 && b > 130 }
+  #expect(stop[0] - distance[2] >= 36, "\(distance) \(stop)")
+}
+
 @MainActor @Test(arguments: [(34, 104), (20, 90), (16, 86), (0, 86)] as [(CGFloat, Int)])
 func atLeastSixteenPointsStayFreeBelow(inset: CGFloat, height: Int) throws {
   #expect(try Picture(bottomInset: inset).height == height * 3)

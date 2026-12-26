@@ -35,8 +35,6 @@ struct DriveBar: View {
       topLeadingRadius: Self.radius, topTrailingRadius: Self.radius, style: .circular)
     HStack(spacing: 0) {
       info
-        // Never wider than its share: a long text runs on under the button, as in the
-        // original.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       button
         .fixedSize(horizontal: true, vertical: false)
@@ -48,28 +46,44 @@ struct DriveBar: View {
     .overlay(shape.strokeBorder(Theme.colors.border, lineWidth: 1))
   }
 
+  /// A long text is smaller, so that it does not run on under the button: "Du bist
+  /// angekommen!", or the numbers of a long route.
   private var info: some View {
+    ViewThatFits(in: .horizontal) {
+      info(1)
+      info(0.95)
+      info(0.9)
+      info(0.85)
+      info(0.8)
+      info(0.75)
+      info(0.7)
+    }
+  }
+
+  private func info(_ size: CGFloat) -> some View {
     BaselineRow(spacing: 12, scale: displayScale) {
       if arrived {
         Icon(.flagCheckered, size: 28, color: Theme.colors.amber)
           .layoutValue(key: Ascender.self, value: Self.iconAscender)
         Text(t(.arrived))
-          .textStyle(size: 22, weight: .heavy, italic: true, color: Theme.colors.text)
-          .modifier(TextAscender(size: 22))
+          .textStyle(size: 22 * size, weight: .heavy, italic: true, color: Theme.colors.text)
+          .modifier(TextAscender(size: 22 * size))
       } else {
         Text(verbatim: formatMinutes(remainingMin))
-          .textStyle(size: 30, weight: .heavy, color: Theme.colors.cyan)
+          .textStyle(size: 30 * size, weight: .heavy, color: Theme.colors.cyan)
           // The soft text shadow of the original, with its radius of 10, is as wide as
           // a shadow of 5 here.
           .shadow(color: Theme.colors.cyan, radius: 5)
           // The original lines its texts up without the 6 points of padding it gives
           // this one for the glow, so it stands that much lower.
-          .modifier(TextAscender(size: 30, lower: 6))
+          .modifier(TextAscender(size: 30 * size, lower: 6))
         Text(verbatim: distanceText(remainingKm))
-          .textStyle(size: 18, color: Theme.colors.textMuted)
-          .modifier(TextAscender(size: 18))
+          .textStyle(size: 18 * size, color: Theme.colors.textMuted)
+          .modifier(TextAscender(size: 18 * size))
       }
     }
+    // Room between the text and the button.
+    .padding(.trailing, 12)
   }
 
   /// Icons do not grow with the text size.
