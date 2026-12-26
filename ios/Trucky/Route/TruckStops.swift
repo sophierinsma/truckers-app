@@ -2,10 +2,10 @@ import Foundation
 
 /// Truck stops from OpenStreetMap: from our own server, and else from the free Overpass API.
 struct TruckStops {
+  /// Without the third one of the original, in Russia: these get to see where the driver is.
   private static let overpassServers = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   ].map { URL(string: $0)! }
   /// How far around a point we look, and how many we show at most.
   private static let radiusMeters = 25000
@@ -69,8 +69,8 @@ struct TruckStops {
     enum Event: Sendable {
       case answer([Found])
       case failed
-      /// The delay after starting this many servers has passed.
-      case waited(Int)
+      /// The delay after starting a server has passed.
+      case waited
     }
     let servers = Self.overpassServers
     let body = Data("data=\(encodeURIComponent(query(near: point)))".utf8)
@@ -88,9 +88,9 @@ struct TruckStops {
           do { return .answer(try await askOverpass(url, body: body)) } catch { return .failed }
         }
         guard started < servers.count else { return }
-        group.addTask { [started] in
+        group.addTask {
           try await pause(delay)
-          return .waited(started)
+          return .waited
         }
       }
 
@@ -104,9 +104,8 @@ struct TruckStops {
           failures += 1
           if failures == servers.count { throw BadAnswer() }
           startNext()
-        case .waited(let count):
-          // An older delay no longer counts: an error has started the next server since.
-          if count == started { startNext() }
+        case .waited:
+          startNext()
         }
       }
       throw BadAnswer()

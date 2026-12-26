@@ -281,10 +281,10 @@ private let query = """
     
   """
 
+/// Without the third one of the original, in Russia: these get to see where the driver is.
 private let overpassServers = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
-  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ]
 
 private let oneStop = json(
@@ -412,7 +412,7 @@ private func stagger(
   }
 }
 
-@Test(.timeLimit(.minutes(1))) func eachServerStartsThreeSecondsAfterTheOneBefore() async throws {
+@Test(.timeLimit(.minutes(1))) func theSecondServerStartsThreeSecondsAfterTheFirst() async throws {
   let http = HeldHTTP()
   let timers = Timers()
   let find = stagger(http, timers)
@@ -423,15 +423,12 @@ private func stagger(
 
   await timers.release(0, .success(()))
   try await http.held.reach(2)
-  try await timers.reach(2)
-  await timers.release(1, .success(()))
-  try await http.held.reach(3)
   #expect(await http.held.items.map { $0.url!.absoluteString } == overpassServers)
 
   // The first good answer wins, also from a server that started later.
   await http.held.release(1, .success(oneStop))
   #expect(try await find.value.map(\.name) == ["De Kroon"])
-  #expect(await http.held.cancelled == [0, 2])
+  #expect(await http.held.cancelled == [0])
 }
 
 @Test(.timeLimit(.minutes(1))) func aQuickAnswerAsksOneServer() async throws {
@@ -443,7 +440,7 @@ private func stagger(
   #expect(await http.held.items.count == 1)
 }
 
-@Test(.timeLimit(.minutes(1))) func anErrorStartsTheNextServerAtOnce() async throws {
+@Test(.timeLimit(.minutes(1))) func anErrorStartsTheSecondServerAtOnce() async throws {
   let http = HeldHTTP()
   let timers = Timers()
   let find = stagger(http, timers)
@@ -452,15 +449,11 @@ private func stagger(
 
   await http.held.release(0, .failure(Down()))
   try await http.held.reach(2)
-  try await timers.reach(2)
-  // The time of the failed server no longer counts.
+  // The time of the failed server no longer counts, and no server is asked twice.
   await timers.release(0, .success(()))
   try await Task.sleep(for: .milliseconds(50))
   #expect(await http.held.items.count == 2)
 
-  await timers.release(1, .success(()))
-  try await http.held.reach(3)
-  await http.held.release(2, .failure(Down()))
   await http.held.release(1, .success(oneStop))
   #expect(try await find.value.count == 1)
 }
