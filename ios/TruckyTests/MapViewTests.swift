@@ -445,6 +445,62 @@ func theGlideBeginsWithWhatIsOnTheScreen(heading: Double, pitch: CGFloat) throws
   #expect(view.glide(at: 200))
 }
 
+// The edge is only there to be drawn in time: on the screen everything is where it would be on
+// a map without it.
+@MainActor @Test(arguments: [
+  .zoom(home, span: 0.02), .follow(home),
+  .fit([home, Coordinate(latitude: 52.3, longitude: 5.3)], bottom: 240),
+  .fit([home, Coordinate(latitude: 52.1, longitude: 6.9)], bottom: 40),
+] as [CameraMove])
+func theEdgeOfTheMapChangesNothingOnTheScreen(move: CameraMove) throws {
+  // In a window, for the margins of a real screen.
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  let host = UIViewController()
+  window.rootViewController = host
+  window.isHidden = false
+  defer { window.isHidden = true }
+  let plain = TruckMapView()
+  let whole = MapWithEdge(TruckMapView())
+  for view in [plain, whole] as [UIView] {
+    view.frame = host.view.bounds
+    host.view.addSubview(view)
+  }
+  host.view.layoutIfNeeded()
+  #expect(plain.layoutMargins.top > 0 && plain.layoutMargins.left == 0)
+  #expect(whole.map.frame == whole.bounds.insetBy(dx: -100, dy: -100))
+  #expect(whole.clipsToBounds)
+
+  let route = [home, place("a", latitude: 52.2).coordinate]
+  for map in [plain, whole.map] {
+    UIView.performWithoutAnimation {
+      if case .follow = move { show(content(route: route), on: map) }
+      map.move(move, number: 1)
+    }
+    if case .follow = move {
+      #expect(map.glide(at: 0))
+      #expect(map.glide(at: 0.5))
+    }
+  }
+  func spots(_ map: TruckMapView, in view: UIView) -> [CGPoint] {
+    [home, Coordinate(latitude: 52.091, longitude: 5.115), Coordinate(latitude: 52.3, longitude: 5.3)]
+      .map { view.convert(map.convert($0.location, toPointTo: map), from: map) }
+  }
+  func compare() {
+    for (one, other) in zip(spots(plain, in: plain), spots(whole.map, in: whole)) {
+      #expect(hypot(one.x - other.x, one.y - other.y) < 1, "\(one) \(other)")
+    }
+  }
+  // Both have really moved from the start over the Netherlands, 3 degrees wide.
+  #expect(plain.region.span.longitudeDelta < 2.5)
+  compare()
+  if case .follow = move {
+    #expect(!plain.glide(at: 1))
+    #expect(!whole.map.glide(at: 1))
+    compare()
+  }
+}
+
 // The driver may take all stops off the plan while the route is still being made.
 @MainActor @Test func aDriveWithoutAPlanAlsoEndsForTheMap() {
   let view = mapView()

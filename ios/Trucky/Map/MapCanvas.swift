@@ -368,10 +368,11 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
 
   private func showGlide() {
     guard let followed, let glide else { return }
-    // MapKit puts the middle of a region halfway between the margins, not the edges.
+    // MapKit puts a region between the margins, not the edges.
+    let room = bounds.inset(by: layoutMargins)
     let step = glide.way.step(
       to: Self.region(around: followed, span: 0.012), after: glide.seconds,
-      width: bounds.width, middle: bounds.inset(by: layoutMargins).midY)
+      width: room.width, middle: room.midY)
     setRegion(step.region, animated: false)
     // A region always comes with the north at the top.
     if step.heading != 0 || step.pitch != 0, let camera = camera.copy() as? MKMapCamera {
@@ -430,6 +431,43 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
   }
 }
 
+/// Shows the map without its edge. MapKit only starts on a piece of the map when it comes into
+/// the view, and until it is drawn it is dark: at the speed of a simulated drive that shows. So
+/// the map is larger than what is seen of it.
+final class MapWithEdge: UIView {
+  /// On every side. A simulated drive takes a third of a second over it.
+  static let edge: CGFloat = 100
+
+  let map: TruckMapView
+
+  init(_ map: TruckMapView) {
+    self.map = map
+    super.init(frame: .zero)
+    clipsToBounds = true
+    map.insetsLayoutMarginsFromSafeArea = false
+    addSubview(map)
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  override func safeAreaInsetsDidChange() {
+    super.safeAreaInsetsDidChange()
+    setNeedsLayout()
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard !bounds.isEmpty else { return }
+    // MapKit keeps to the margins with all it does: where it puts a region, its logo. A map
+    // has the safe area as its margins, without the 8 points of other views.
+    let room = safeAreaInsets
+    map.layoutMargins = UIEdgeInsets(
+      top: room.top + Self.edge, left: room.left + Self.edge,
+      bottom: room.bottom + Self.edge, right: room.right + Self.edge)
+    map.frame = bounds.insetBy(dx: -Self.edge, dy: -Self.edge)
+  }
+}
+
 /// The map in SwiftUI.
 struct MapCanvas: UIViewRepresentable {
   let model: MapModel
@@ -437,15 +475,15 @@ struct MapCanvas: UIViewRepresentable {
   let truck: UIImage?
   let cabColor: Color
 
-  func makeUIView(context: Context) -> TruckMapView {
-    TruckMapView()
+  func makeUIView(context: Context) -> MapWithEdge {
+    MapWithEdge(TruckMapView())
   }
 
-  func updateUIView(_ view: TruckMapView, context: Context) {
-    view.show(
+  func updateUIView(_ view: MapWithEdge, context: Context) {
+    view.map.show(
       MapLayers(model), truck: truck, cabColor: cabColor,
       textSize: context.environment.dynamicTypeSize,
       displayScale: context.environment.displayScale)
-    view.move(model.camera, number: model.cameraMoves)
+    view.map.move(model.camera, number: model.cameraMoves)
   }
 }

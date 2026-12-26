@@ -35,7 +35,7 @@ struct Glide {
     var pitch: Double
   }
 
-  /// The map is `width` wide and puts the middle of a region at the height `middle`. Both are
+  /// The map gives a region `width` and puts its middle at the height `middle`. Both are
   /// those of now: the map grows when the tab bar goes, just after the start.
   func step(
     to end: MKCoordinateRegion, after seconds: Double, width: CGFloat, middle: CGFloat
