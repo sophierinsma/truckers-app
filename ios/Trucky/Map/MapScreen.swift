@@ -49,7 +49,9 @@ struct MapScreen: View {
     var body: some View {
       DriveBar(
         remainingKm: model.remainingKm, remainingMin: model.remainingMin,
-        arrived: model.hasArrived, onStop: model.stopRoute)
+        arrived: model.hasArrived, onStop: model.stopRoute
+      )
+      .onGeometryChange(for: CGFloat.self, of: \.size.height) { model.driveBarHeight = $0 }
     }
   }
 

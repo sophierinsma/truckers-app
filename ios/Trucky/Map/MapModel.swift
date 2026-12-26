@@ -4,8 +4,8 @@ import Observation
 /// A move the map has to make.
 enum CameraMove: Equatable {
   case zoom(Coordinate, span: Double)
-  /// All in view; `bottom` is what the route panel covers, plus a margin.
-  case fit([Coordinate], bottom: CGFloat)
+  /// All in view, in the part of the map that nothing covers.
+  case fit([Coordinate])
   case follow(Coordinate)
 }
 
@@ -30,6 +30,9 @@ final class MapModel {
   /// Tells a new move from the one before, also when both are the same.
   private(set) var cameraMoves = 0
   var panelHeight: CGFloat = 0 { didSet { if panelHeight != oldValue { fit() } } }
+  var driveBarHeight: CGFloat = 0
+  /// How much of the map lies under the panel or the drive bar, from below.
+  var covered: CGFloat { isDriving ? driveBarHeight : panelHeight }
 
   /// Only while driving.
   private var drive: Drive?
@@ -232,7 +235,7 @@ final class MapModel {
   /// Zooms so that every point is in the part of the map above the panel.
   private func fit() {
     guard !isDriving, !plannedPoints.isEmpty else { return }
-    camera = .fit(routePoints, bottom: panelHeight + 40)
+    camera = .fit(routePoints)
   }
 
   private func follow() {

@@ -140,8 +140,24 @@ func aStoppedDriveMovesNothingMoreAndANewOneStartsAtZero() async {
       garage: GarageStore(defaults: defaults)))
   window.isHidden = false
   defer { window.isHidden = true }
-  while map.drivenKm == 0 { try await Task.sleep(for: .milliseconds(50)) }
+  while map.drivenKm == 0 || map.driveBarHeight == 0 { try await Task.sleep(for: .milliseconds(50)) }
+  let view = try #require(mapView(in: window))
+  // Apple's logo has to stay above the bar.
+  #expect(map.driveBarHeight >= 86 && view.covered == map.driveBarHeight)
   map.stopRoute()
+  // And above the folded card.
+  while map.panelHeight == 0 || view.covered != map.panelHeight {
+    try await Task.sleep(for: .milliseconds(50))
+  }
+}
+
+@MainActor private func mapView(in window: UIView) -> MapWithEdge? {
+  var queue = [window]
+  while let view = queue.popLast() {
+    if let map = view as? MapWithEdge { return map }
+    queue += view.subviews
+  }
+  return nil
 }
 
 // MARK: - The bar

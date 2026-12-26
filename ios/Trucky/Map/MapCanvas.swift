@@ -129,6 +129,8 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
   private var lastMove: CameraMove?
   private var size = CGSize.zero
   private var started = false
+  /// The part of the bottom margin that is there because something lies over the map.
+  var covered: CGFloat = 0
 
   /// The truck the map stays on while driving.
   private var followed: Coordinate?
@@ -312,10 +314,10 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     case .follow: break
     case .zoom(let center, let span):
       setRegion(Self.region(around: center, span: span), animated: true)
-    case .fit(let points, let bottom):
+    case .fit(let points):
       setVisibleMapRect(
         RouteLine.make(points, .planned).boundingMapRect,
-        edgePadding: UIEdgeInsets(top: 100, left: 50, bottom: bottom, right: 50), animated: true)
+        edgePadding: UIEdgeInsets(top: 100, left: 50, bottom: 40, right: 50), animated: true)
     }
   }
 
@@ -338,7 +340,15 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
       }
       glide = (glideFromHere(), nil, 0, clock)
     }
-    if glide == nil { setRegion(Self.region(around: truck, span: 0.012), animated: false) }
+    if glide == nil { setRegionAtOnce(Self.region(around: truck, span: 0.012)) }
+  }
+
+  /// The truck stays in the middle of the whole map, as in the original, and not of what is
+  /// left above the drive bar. An animated move cannot do this: it goes by the last margins.
+  private func setRegionAtOnce(_ region: MKCoordinateRegion) {
+    if covered > 0 { layoutMargins.bottom -= covered }
+    setRegion(region, animated: false)
+    if covered > 0 { layoutMargins.bottom += covered }
   }
 
   private func glideFromHere() -> Glide {
@@ -359,7 +369,7 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     glide?.seconds = now - began
     if now - began >= Glide.seconds {
       endGlide()
-      setRegion(Self.region(around: followed, span: 0.012), animated: false)
+      setRegionAtOnce(Self.region(around: followed, span: 0.012))
       return false
     }
     showGlide()
@@ -369,11 +379,13 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
   private func showGlide() {
     guard let followed, let glide else { return }
     // MapKit puts a region between the margins, not the edges.
-    let room = bounds.inset(by: layoutMargins)
+    var margins = layoutMargins
+    margins.bottom -= covered
+    let room = bounds.inset(by: margins)
     let step = glide.way.step(
       to: Self.region(around: followed, span: 0.012), after: glide.seconds,
       width: room.width, middle: room.midY)
-    setRegion(step.region, animated: false)
+    setRegionAtOnce(step.region)
     // A region always comes with the north at the top.
     if step.heading != 0 || step.pitch != 0, let camera = camera.copy() as? MKMapCamera {
       camera.heading = step.heading
@@ -439,6 +451,9 @@ final class MapWithEdge: UIView {
   static let edge: CGFloat = 100
 
   let map: TruckMapView
+  /// How much of it lies under the panel or the drive bar, from below. Apple's logo, which
+  /// must stay in sight, comes above that.
+  var covered: CGFloat = 0 { didSet { if covered != oldValue { setMargins() } } }
 
   init(_ map: TruckMapView) {
     self.map = map
@@ -458,13 +473,19 @@ final class MapWithEdge: UIView {
   override func layoutSubviews() {
     super.layoutSubviews()
     guard !bounds.isEmpty else { return }
-    // MapKit keeps to the margins with all it does: where it puts a region, its logo. A map
-    // has the safe area as its margins, without the 8 points of other views.
+    setMargins()
+    map.frame = bounds.insetBy(dx: -Self.edge, dy: -Self.edge)
+  }
+
+  /// MapKit keeps to the margins with all it does: where it puts a region, its logo. What is
+  /// on the screen stays where it is when they change. A map has the safe area as its margins,
+  /// without the 8 points of other views.
+  private func setMargins() {
     let room = safeAreaInsets
+    map.covered = max(covered - room.bottom, 0)
     map.layoutMargins = UIEdgeInsets(
       top: room.top + Self.edge, left: room.left + Self.edge,
-      bottom: room.bottom + Self.edge, right: room.right + Self.edge)
-    map.frame = bounds.insetBy(dx: -Self.edge, dy: -Self.edge)
+      bottom: room.bottom + map.covered + Self.edge, right: room.right + Self.edge)
   }
 }
 
@@ -480,6 +501,8 @@ struct MapCanvas: UIViewRepresentable {
   }
 
   func updateUIView(_ view: MapWithEdge, context: Context) {
+    // First: a move goes by what is covered.
+    view.covered = model.covered
     view.map.show(
       MapLayers(model), truck: truck, cabColor: cabColor,
       textSize: context.environment.dynamicTypeSize,

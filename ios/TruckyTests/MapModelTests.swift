@@ -129,9 +129,9 @@ func aRefusedLocationLetsTheAppGoOn(error: any Error) async {
   let map = model()
   let stop = place("a")
   map.addBreak(stop)
-  #expect(map.camera == .fit([stop.coordinate], bottom: 40))
+  #expect(map.camera == .fit([stop.coordinate]))
   await map.findLocation()
-  #expect(map.camera == .fit([home, stop.coordinate], bottom: 40))
+  #expect(map.camera == .fit([home, stop.coordinate]))
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func twoLocationCallsAskOnce() async throws {
@@ -423,19 +423,31 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   let b = place("b", latitude: 52.4)
   let last = place("end", latitude: 52.5)
   map.addBreak(a)
-  #expect(map.camera == .fit([home, a.coordinate], bottom: 240))
+  #expect(map.camera == .fit([home, a.coordinate]))
   map.chooseDestination(last)
   #expect(map.destination == last)
-  #expect(map.camera == .fit([home, a.coordinate, last.coordinate], bottom: 240))
+  #expect(map.camera == .fit([home, a.coordinate, last.coordinate]))
   map.addBreak(b)
   map.panelHeight = 300
-  #expect(map.camera == .fit([home, a.coordinate, b.coordinate, last.coordinate], bottom: 340))
+  #expect(map.camera == .fit([home, a.coordinate, b.coordinate, last.coordinate]))
   try #require(map.stops.count == 2)
   map.moveStopUp(id: map.stops[1].id)
-  #expect(map.camera == .fit([home, b.coordinate, a.coordinate, last.coordinate], bottom: 340))
+  #expect(map.camera == .fit([home, b.coordinate, a.coordinate, last.coordinate]))
   map.removeStop(id: map.stops[0].id)
-  #expect(map.camera == .fit([home, a.coordinate, last.coordinate], bottom: 340))
+  #expect(map.camera == .fit([home, a.coordinate, last.coordinate]))
   #expect(map.routePoints == [home, a.coordinate, last.coordinate])
+}
+
+@MainActor @Test func whatLiesOverTheMapIsThePanelOrTheDriveBar() async {
+  let map = await located()
+  map.panelHeight = 300
+  map.driveBarHeight = 104
+  #expect(map.covered == 300)
+  map.addBreak(place("a", latitude: 52.3))
+  #expect(await map.startRoute())
+  #expect(map.covered == 104)
+  map.stopRoute()
+  #expect(map.covered == 300)
 }
 
 // MARK: - Driving
@@ -570,7 +582,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   #expect(map.destination == last)
   #expect(map.truckPosition == home)
   #expect(map.remainingKm == 0 && map.remainingMin == 0)
-  #expect(map.camera == .fit([home, a.coordinate, last.coordinate], bottom: 240))
+  #expect(map.camera == .fit([home, a.coordinate, last.coordinate]))
 
   // A new start begins at the start.
   #expect(await map.startRoute())

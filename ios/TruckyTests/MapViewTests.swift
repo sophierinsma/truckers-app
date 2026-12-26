@@ -352,9 +352,9 @@ private func drawn(_ picture: UIImage?) throws -> CGRect {
   #expect(view.regions.count == 2)
 
   let far = Coordinate(latitude: 52.3, longitude: 5.3)
-  view.move(.fit([home, far], bottom: 240), number: 3)
+  view.move(.fit([home, far]), number: 3)
   let fit = try #require(view.rects.last)
-  #expect(fit.1 == UIEdgeInsets(top: 100, left: 50, bottom: 240, right: 50))
+  #expect(fit.1 == UIEdgeInsets(top: 100, left: 50, bottom: 40, right: 50))
   #expect(fit.0.contains(MKMapPoint(far.location)) || fit.0.maxX == MKMapPoint(far.location).x)
   #expect(abs(fit.0.minX - MKMapPoint(home.location).x) < 1)
   #expect(fit.2)
@@ -436,7 +436,7 @@ func theGlideBeginsWithWhatIsOnTheScreen(heading: Double, pitch: CGFloat) throws
   let view = mapView()
   view.move(.follow(home), number: 1)
   #expect(view.glide(at: 100))
-  view.move(.fit([home, place("a", latitude: 52.2).coordinate], bottom: 40), number: 2)
+  view.move(.fit([home, place("a", latitude: 52.2).coordinate]), number: 2)
   view.regions = []
   #expect(!view.glide(at: 100.5))
   #expect(view.regions.isEmpty)
@@ -449,8 +449,8 @@ func theGlideBeginsWithWhatIsOnTheScreen(heading: Double, pitch: CGFloat) throws
 // a map without it.
 @MainActor @Test(arguments: [
   .zoom(home, span: 0.02), .follow(home),
-  .fit([home, Coordinate(latitude: 52.3, longitude: 5.3)], bottom: 240),
-  .fit([home, Coordinate(latitude: 52.1, longitude: 6.9)], bottom: 40),
+  .fit([home, Coordinate(latitude: 52.3, longitude: 5.3)]),
+  .fit([home, Coordinate(latitude: 52.1, longitude: 6.9)]),
 ] as [CameraMove])
 func theEdgeOfTheMapChangesNothingOnTheScreen(move: CameraMove) throws {
   // In a window, for the margins of a real screen.
@@ -499,6 +499,73 @@ func theEdgeOfTheMapChangesNothingOnTheScreen(move: CameraMove) throws {
     #expect(!whole.map.glide(at: 1))
     compare()
   }
+}
+
+/// Apple's logo on the map, in a view.
+@MainActor private func logo(in view: UIView) throws -> CGRect {
+  var queue = [view]
+  while let next = queue.popLast() {
+    if String(describing: type(of: next)).contains("AppleLogo") {
+      return view.convert(next.bounds, from: next)
+    }
+    queue += next.subviews
+  }
+  throw Down()
+}
+
+// Apple wants its logo in sight. In the original it lies under the card and the drive bar.
+@MainActor @Test(arguments: [
+  .follow(home), .fit([home, Coordinate(latitude: 52.3, longitude: 5.3)]),
+] as [CameraMove])
+func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove) throws {
+  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+  let window = UIWindow(windowScene: scene)
+  let host = UIViewController()
+  window.rootViewController = host
+  window.isHidden = false
+  defer { window.isHidden = true }
+  let (free, partly) = (MapWithEdge(TruckMapView()), MapWithEdge(TruckMapView()))
+  for view in [free, partly] {
+    view.frame = host.view.bounds
+    host.view.addSubview(view)
+  }
+  host.view.layoutIfNeeded()
+  partly.covered = 204
+  let bottom = host.view.bounds.height
+  #expect(try logo(in: free).maxY > bottom - 60)
+
+  let route = [home, place("a", latitude: 52.2).coordinate]
+  func spots(_ view: MapWithEdge) -> [CGPoint] {
+    [home, Coordinate(latitude: 52.3, longitude: 5.3)]
+      .map { view.convert(view.map.convert($0.location, toPointTo: view.map), from: view.map) }
+  }
+  for view in [free, partly] {
+    UIView.performWithoutAnimation {
+      if case .follow = move { show(content(route: route), on: view.map) }
+      view.map.move(move, number: 1)
+    }
+  }
+  if case .follow = move {
+    // The truck is where it would be without the bar, all the way.
+    for time in [0, 0.5, 1] {
+      _ = free.map.glide(at: time)
+      _ = partly.map.glide(at: time)
+      let (one, other) = (spots(free)[0], spots(partly)[0])
+      #expect(hypot(one.x - other.x, one.y - other.y) < 1, "\(time) \(one) \(other)")
+    }
+    #expect(abs(partly.map.region.span.longitudeDelta - 0.012) < 0.0004)
+  } else {
+    #expect(spots(partly).allSatisfy { $0.y <= bottom - 204 - 39 }, "\(spots(partly))")
+  }
+  host.view.layoutIfNeeded()
+  let place = try logo(in: partly)
+  // Its view has 3 empty points below that hang over the margin.
+  #expect(place.maxY <= bottom - 200 && place.maxY > bottom - 210, "\(place)")
+
+  // Without the panel it goes back.
+  partly.covered = 0
+  host.view.layoutIfNeeded()
+  #expect(try logo(in: partly) == logo(in: free))
 }
 
 // The driver may take all stops off the plan while the route is still being made.
@@ -601,7 +668,7 @@ func theEdgeOfTheMapChangesNothingOnTheScreen(move: CameraMove) throws {
   resize(view)
   #expect(follows(view) == 0)
 
-  view.move(.fit([home, place("a", latitude: 52.2).coordinate], bottom: 40), number: 2)
+  view.move(.fit([home, place("a", latitude: 52.2).coordinate]), number: 2)
   resize(view)
   #expect(view.rects.count == 1)
 
