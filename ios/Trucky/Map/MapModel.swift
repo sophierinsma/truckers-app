@@ -101,9 +101,9 @@ final class MapModel {
     (stops + (destination.map { [$0] } ?? [])).map(\.coordinate)
   }
 
-  /// Asks once: a later call does nothing.
+  /// Asks until the location is known: after a refusal you may still allow it in Settings.
   func findLocation() async {
-    guard status == .loading else { return }
+    guard status != .ready else { return }
     _ = await locating.result(for: .location) { [locationFinder] in
       try? await locationFinder.find()
     } use: { found in

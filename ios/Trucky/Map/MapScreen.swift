@@ -7,6 +7,7 @@ struct MapScreen: View {
   let garage: GarageStore
   /// The truck on the map as drawn from the 3D model, or nil while there is none.
   var truckPicture: UIImage?
+  @Environment(\.scenePhase) private var scenePhase
 
   /// The cab color of the layered picture that stands in until then.
   private var cabColor: Color { Color(hex: garage.saved.look.cab) }
@@ -34,6 +35,11 @@ struct MapScreen: View {
     .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
     .background(Theme.colors.background.ignoresSafeArea())
     .task { await model.findLocation() }
+    // Back from Settings, where you may have allowed it. Not a `.task(id:)`: the question for
+    // permission takes the app out of `.active` too, and would be broken off.
+    .onChange(of: scenePhase) {
+      if scenePhase == .active { Task { await model.findLocation() } }
+    }
     .task(id: model.isDriving) { if model.isDriving { await model.runDrive() } }
     // Nobody touches the screen while driving, and a locked phone stops the drive.
     .onChange(of: model.isDriving) { UIApplication.shared.isIdleTimerDisabled = model.isDriving }

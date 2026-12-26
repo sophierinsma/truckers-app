@@ -1,6 +1,7 @@
 import GameController
 import MapKit
 import SwiftUI
+import Synchronization
 import Testing
 import UIKit
 @testable import Trucky
@@ -677,6 +678,60 @@ func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove) throws {
   resize(view)
   #expect(view.regions.allSatisfy { $0.0.span.latitudeDelta != 0.02 })
   #expect(view.rects.isEmpty)
+}
+
+// MARK: - The location
+
+/// Refuses until it is allowed in Settings.
+private final class LaterFinder: LocationFinder {
+  let allowed = Mutex(false)
+
+  func find() async throws -> Coordinate {
+    guard allowed.withLock({ $0 }) else { throw LocationRefused() }
+    return home
+  }
+}
+
+@Observable @MainActor private final class Phase { var now = ScenePhase.active }
+
+// In the original the app has to be started again.
+@MainActor @Test(.timeLimit(.minutes(1))) func backFromSettingsTheAppAsksForTheLocationAgain()
+  async throws
+{
+  struct App<Screen: View>: View {
+    let phase: Phase
+    let screen: Screen
+    var body: some View { screen.environment(\.scenePhase, phase.now) }
+  }
+  let finder = LaterFinder()
+  let http = FakeHTTP { _ in json("{}") }
+  let map = MapModel(
+    search: PlaceSearch(http: http, geocoder: FakeGeocoder()),
+    router: Router(http: http, server: nil), locationFinder: finder)
+  let (defaults, remove) = scratchDefaults()
+  defer { remove() }
+  let phase = Phase()
+  let window = try testWindow(CGSize(width: 393, height: 756))
+  window.rootViewController = UIHostingController(
+    rootView: App(
+      phase: phase,
+      screen: MapScreen(
+        model: map, truckStops: TruckStops(http: http, server: nil),
+        garage: GarageStore(defaults: defaults))))
+  window.isHidden = false
+  defer { window.isHidden = true }
+  while map.status != .refused { try await Task.sleep(for: .milliseconds(20)) }
+
+  phase.now = .background
+  finder.allowed.withLock { $0 = true }
+  try await Task.sleep(for: .milliseconds(200))
+  #expect(map.status == .refused)
+  phase.now = .active
+  let start = ContinuousClock.now
+  while map.status != .ready, start.duration(to: .now) < .seconds(5) {
+    try await Task.sleep(for: .milliseconds(20))
+  }
+  #expect(map.status == .ready && map.myLocation == home)
 }
 
 // MARK: - The blur while typing

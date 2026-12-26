@@ -162,19 +162,35 @@ func aCancelledLocationCallChangesNothing(succeeds: Bool) async throws {
   #expect(map.camera == nil)
 }
 
-// SwiftUI runs a `.task` again when a view comes back.
-@MainActor @Test(arguments: [true, false])
-func onceKnownTheLocationIsNotAskedAgain(allowed: Bool) async {
-  let finder = CountingFinder(allowed: allowed)
+// The app asks again each time you come back to it.
+@MainActor @Test func onceKnownTheLocationIsNotAskedAgain() async {
+  let finder = CountingFinder()
   let map = model(finder: finder)
   await map.findLocation()
-  let camera = map.camera
   map.addBreak(place("a"))
   let fitted = map.camera
   await map.findLocation()
   #expect(await finder.count.value == 1)
   #expect(map.camera == fitted)
-  #expect(allowed == (camera != nil))
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aLocationThatIsAllowedLaterIsStillFound() async throws {
+  let finder = HeldFinder()
+  let map = model(finder: finder)
+  let first = await begin { await map.findLocation() }
+  try await finder.held.reach(1)
+  await finder.held.release(0, .failure(LocationRefused()))
+  await first.value
+  #expect(map.status == .refused)
+
+  let second = await begin { await map.findLocation() }
+  try await finder.held.reach(2)
+  // The card stays until the location is there.
+  #expect(map.status == .refused)
+  await finder.held.release(1, .success(home))
+  await second.value
+  #expect(map.status == .ready && map.myLocation == home)
+  #expect(map.camera == .zoom(home, span: 0.02))
 }
 
 #if DEBUG
