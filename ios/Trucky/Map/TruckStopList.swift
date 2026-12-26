@@ -37,12 +37,15 @@ struct TruckStopList: View {
   let truckStops: TruckStops
   let fold: PanelFold
   let choose: (Place) -> Void
-  let chooseAddress: (String) async -> AddressSearch
+  let chooseAddress: (Address) async -> AddressSearch
   let back: () -> Void
+
+  private static let top = "suggestions"
 
   @State private var search = TruckStopSearch()
   /// Counts the attempts; "Try again" starts a new search.
   @State private var attempt = 0
+  @State private var entry = AddressEntry()
   @FocusState private var typing: Bool
 
   private struct Question: Equatable {
@@ -56,11 +59,15 @@ struct TruckStopList: View {
       PanelTitle(text: t(title))
       // For places that are not in the list.
       AddressField(
-        placeholder: .endPointPlaceholder, button: .choose, typing: $typing, find: chooseAddress)
+        placeholder: .endPointPlaceholder, button: .choose, entry: entry, typing: $typing,
+        find: chooseAddress)
       Color.clear.frame(height: 8)
-      status
+      // The places offered come first.
+      if entry.suggestions.isEmpty { status }
       ScrollView {
         VStack(spacing: 0) {
+          SuggestionList(entry: entry, suggestions: model.suggestions, find: chooseAddress)
+            .id(Self.top)
           if case .found(let places) = search.state {
             ForEach(places) { row($0) }
           }
@@ -71,6 +78,7 @@ struct TruckStopList: View {
         .onTapGesture { typing = false }
       }
       .scrollDismissesKeyboard(.never)
+      .showsSuggestions(of: entry, at: Self.top)
       .padding(.horizontal, -12)
       .scrolls()
     }

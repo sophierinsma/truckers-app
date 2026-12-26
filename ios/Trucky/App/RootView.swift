@@ -81,7 +81,8 @@ struct RootView: View {
     let services = Services.forApp()
     let driving = DriveSettings(defaults: .standard)
     let map = MapModel(
-      search: PlaceSearch(http: services.http, geocoder: services.geocoder),
+      search: PlaceSearch(
+        http: services.http, geocoder: services.geocoder, suggester: services.suggester),
       router: Router(http: services.http, server: services.server),
       locationFinder: Services.locationFinder(), settings: driving)
     return (

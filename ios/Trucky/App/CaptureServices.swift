@@ -13,7 +13,7 @@
       // The address is never asked: it only makes the app try our own server first.
       return Services(
         http: FixtureHTTP(folder: folder, mode: mode), geocoder: NoGeocoder(),
-        server: OwnServer(url: URL(string: "http://capture.invalid")!))
+        suggester: NoSuggestions(), server: OwnServer(url: URL(string: "http://capture.invalid")!))
     }
   }
 

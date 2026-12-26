@@ -4,6 +4,7 @@ import Foundation
 struct Services {
   var http: any HTTP
   var geocoder: any Geocoder
+  var suggester: any PlaceSuggester
   /// Our own route server, if there is one.
   var server: OwnServer?
 
@@ -15,10 +16,12 @@ struct Services {
     #endif
   }
 
-  static func forApp() -> Services {
+  @MainActor static func forApp() -> Services {
     #if DEBUG
       if let fake = capture(.current) { return fake }
     #endif
-    return Services(http: WebHTTP(), geocoder: AppleGeocoder(), server: Bundle.main.routingServer)
+    return Services(
+      http: WebHTTP(), geocoder: AppleGeocoder(), suggester: AppleSuggester(),
+      server: Bundle.main.routingServer)
   }
 }

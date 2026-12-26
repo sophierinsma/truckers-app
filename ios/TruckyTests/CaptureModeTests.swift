@@ -121,10 +121,11 @@ func aSlowServiceAnswersLateAndStopsWhenCancelled(service: String) async throws 
   }
 }
 
-@Test func withoutFixturesTheServicesAreReal() {
+@MainActor @Test func withoutFixturesTheServicesAreReal() {
   #expect(Services.capture(CaptureMode(arguments: ["Trucky", "-still", "1"])) == nil)
   let services = Services.forApp()
   #expect(services.http is WebHTTP)
   #expect(services.geocoder is AppleGeocoder)
+  #expect(services.suggester is AppleSuggester)
   #expect(services.server == Bundle.main.routingServer)
 }

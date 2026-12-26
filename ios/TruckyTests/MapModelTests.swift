@@ -224,9 +224,9 @@ private enum Search: CaseIterable {
 
   var add: Add {
     switch self {
-    case .stop: { await $0.addStop($1) == .found }
-    case .rest: { await $0.addBreak(address: $1) == .found }
-    case .destination: { await $0.chooseDestination(address: $1) == .found }
+    case .stop: { await $0.addStop(.typed($1)) == .found }
+    case .rest: { await $0.addBreak(address: .typed($1)) == .found }
+    case .destination: { await $0.chooseDestination(address: .typed($1)) == .found }
     }
   }
 
@@ -271,11 +271,11 @@ private func anAddressThatIsNotFoundChangesNothing(search: Search) async {
   let offline = model(
     FakeHTTP { _ in throw URLError(.notConnectedToInternet) },
     geocoder: FakeGeocoder(error: CLError(.network)))
-  #expect(await offline.addStop("kroon") == .noConnection)
-  #expect(await offline.addBreak(address: "kroon") == .noConnection)
-  #expect(await offline.chooseDestination(address: "kroon") == .noConnection)
+  #expect(await offline.addStop(.typed("kroon")) == .noConnection)
+  #expect(await offline.addBreak(address: .typed("kroon")) == .noConnection)
+  #expect(await offline.chooseDestination(address: .typed("kroon")) == .noConnection)
   #expect(offline.stops.isEmpty && offline.destination == nil)
-  #expect(await model(FakeHTTP { _ in nothing }).addStop("kroon") == .notFound)
+  #expect(await model(FakeHTTP { _ in nothing }).addStop(.typed("kroon")) == .notFound)
 }
 
 @MainActor @Test(.timeLimit(.minutes(1)), arguments: Search.allCases)
@@ -297,8 +297,8 @@ private func twoSearchesAtTheSameTimeAskOnce(search: Search) async throws {
 @MainActor @Test func theSameSearchLaterAsksAgain() async {
   let http = FakeHTTP { _ in found("Kroon") }
   let map = model(http)
-  #expect(await map.addStop("kroon") == .found)
-  #expect(await map.addStop("kroon") == .found)
+  #expect(await map.addStop(.typed("kroon")) == .found)
+  #expect(await map.addStop(.typed("kroon")) == .found)
   #expect(map.stops.count == 2)
   #expect(await http.requests.count == 2)
 }
@@ -306,11 +306,11 @@ private func twoSearchesAtTheSameTimeAskOnce(search: Search) async throws {
 @MainActor @Test(.timeLimit(.minutes(1))) func otherSearchesDoNotShareAnAnswer() async throws {
   let http = HeldHTTP()
   let map = model(http)
-  let kroon = await begin { await map.addStop("kroon") == .found }
+  let kroon = await begin { await map.addStop(.typed("kroon")) == .found }
   try await http.held.reach(1)
-  let markt = await begin { await map.addStop("markt") == .found }
+  let markt = await begin { await map.addStop(.typed("markt")) == .found }
   try await http.held.reach(2)
-  let rest = await begin { await map.addBreak(address: "kroon") == .found }
+  let rest = await begin { await map.addBreak(address: .typed("kroon")) == .found }
   try await http.held.reach(3)
   await http.held.release(0, .success(found("Kroon")))
   await http.held.release(1, .success(found("Markt")))
@@ -356,14 +356,14 @@ private func aCancelledSearchChangesNothing(search: Search) async throws {
 @MainActor @Test(.timeLimit(.minutes(1))) func cancellingTheOnlyCallStopsItsRequest() async throws {
   let http = HeldHTTP()
   let map = model(http)
-  let call = await begin { await map.addStop("kroon") == .found }
+  let call = await begin { await map.addStop(.typed("kroon")) == .found }
   try await http.held.reach(1)
   call.cancel()
   try await http.held.reachCancelled(0)
   #expect(await call.value == false)
 
   // The next call asks anew.
-  let again = await begin { await map.addStop("kroon") == .found }
+  let again = await begin { await map.addStop(.typed("kroon")) == .found }
   try await http.held.reach(2)
   await http.held.release(1, .success(found("Kroon")))
   #expect(await again.value)
@@ -374,9 +374,9 @@ private func aCancelledSearchChangesNothing(search: Search) async throws {
 func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   let http = HeldHTTP()
   let map = model(http)
-  let first = await begin { await map.addStop("kroon") == .found }
+  let first = await begin { await map.addStop(.typed("kroon")) == .found }
   try await http.held.reach(1)
-  let second = await begin { await map.addStop("kroon") == .found }
+  let second = await begin { await map.addStop(.typed("kroon")) == .found }
   let calls = [first, second]
   calls[cancelled].cancel()
   // Time for the cancelling to arrive; nothing may come of it.

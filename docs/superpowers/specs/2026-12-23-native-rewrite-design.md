@@ -302,6 +302,20 @@ Faults of the original that are not copied, decided by Chris on 2026-12-26:
 - **`maps.mail.ru` is not asked for truck stops.** That server is in Russia, and would get to see where
   the driver is.
 
+### Places offered while you type
+
+Asked for by Chris on 2026-12-26. The original has none of this either.
+
+- **From the third letter on,** at most four places appear under both address fields: a stop, and a
+  place of your own for a break or the end point. A tap adds the place at once, without the button.
+- **They come from Apple's maps** (`MKLocalSearchCompleter`), as in Chris's driver app: free, without a key, and made
+  for half a word. Photon, asked for "stationsw", gives the same street in Bunnik three times.
+- **Nearby first:** within 50 km of the last stop, or of you if there are none; places further away
+  come after that. The driver app looks within 200 km, but then Apple no longer puts the nearest street first.
+- **The button and its search stay as they were,** for a full address and for when Apple offers nothing.
+- What you type goes to Apple while you type, with the area to look in.
+- The places know nothing of trucks; the route does.
+
 ### Directions, speed and real driving
 
 Asked for by Chris on 2026-12-26, the same as in Chris's driver app. The original has none of

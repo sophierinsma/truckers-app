@@ -69,12 +69,12 @@ final class MapModel {
   /// Without settings a drive is always simulated.
   private let settings: DriveSettings?
 
-  /// The three kinds of address search: the same text twice is only the same search
+  /// The three kinds of address search: the same address twice is only the same search
   /// within one kind.
   private enum Search: Hashable, Sendable {
-    case stop(String)
-    case rest(String)
-    case destination(String)
+    case stop(Address)
+    case rest(Address)
+    case destination(Address)
   }
 
   /// The questions without a text: there is one of each.
@@ -187,7 +187,12 @@ final class MapModel {
 
   // MARK: - Planning
 
-  func addStop(_ address: String) async -> AddressSearch {
+  /// Places to pick from while you type an address.
+  func suggestions(for text: String) -> AsyncStream<[PlaceSuggestion]> {
+    search.suggester.suggestions(for: text, near: searchCenter)
+  }
+
+  func addStop(_ address: Address) async -> AddressSearch {
     await find(.stop(address), address) { stops.append($0) }
   }
 
@@ -200,7 +205,7 @@ final class MapModel {
     stops.append(rest)
   }
 
-  func addBreak(address: String) async -> AddressSearch {
+  func addBreak(address: Address) async -> AddressSearch {
     await find(.rest(address), address) { addBreak($0) }
   }
 
@@ -209,7 +214,7 @@ final class MapModel {
   }
 
   /// For places that are not in the list of truck stops.
-  func chooseDestination(address: String) async -> AddressSearch {
+  func chooseDestination(address: Address) async -> AddressSearch {
     await find(.destination(address), address) { destination = $0 }
   }
 
@@ -224,12 +229,15 @@ final class MapModel {
   }
 
   private func find(
-    _ kind: Search, _ text: String, use: (Place) -> Void
+    _ kind: Search, _ address: Address, use: (Place) -> Void
   ) async -> AddressSearch {
     let near = searchCenter
     return await searching.result(for: kind) { [search] in
       do throws(NoConnection) {
-        return .success(try await search.find(text, near: near))
+        switch address {
+        case .typed(let text): return .success(try await search.find(text, near: near))
+        case .suggested(let suggestion): return .success(try await search.find(suggestion))
+        }
       } catch {
         return .failure(error)
       }

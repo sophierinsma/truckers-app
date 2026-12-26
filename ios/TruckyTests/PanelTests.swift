@@ -307,12 +307,12 @@ func distancesAreWrittenAsToFixedDoes(km: Double, text: String) {
 @MainActor @Test func anAddressThatIsNotFoundSaysSoUntilYouType() async {
   let entry = AddressEntry()
   entry.text = "  Qzxvq 999 "
-  var asked: [String] = []
+  var asked: [Address] = []
   await entry.submit {
     asked.append($0)
     return .notFound
   }
-  #expect(asked == ["Qzxvq 999"])
+  #expect(asked == [.typed("Qzxvq 999")])
   #expect(entry.error == .addressNotFound && !entry.searching)
   #expect(entry.text == "  Qzxvq 999 ")
   // Setting the same text again is not typing.
@@ -351,7 +351,7 @@ func distancesAreWrittenAsToFixedDoes(km: Double, text: String) {
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func oneAddressSearchAtATime() async throws {
-  let held = Held<String, AddressSearch>()
+  let held = Held<Address, AddressSearch>()
   let entry = AddressEntry()
   entry.text = "Domplein"
   let first = Task { await entry.submit { (try? await held.hold($0)) ?? .notFound } }
@@ -369,7 +369,7 @@ func distancesAreWrittenAsToFixedDoes(km: Double, text: String) {
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func aCancelledAddressSearchShowsNoError() async throws {
-  let held = Held<String, AddressSearch>()
+  let held = Held<Address, AddressSearch>()
   let entry = AddressEntry()
   entry.text = "Domplein"
   let search = Task { await entry.submit { (try? await held.hold($0)) ?? .notFound } }

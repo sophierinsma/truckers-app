@@ -1,18 +1,55 @@
 import SwiftUI
 
-/// What the driver typed, and how the search for it went.
+/// What the driver typed, the places offered for it, and how the search went.
 @MainActor @Observable
 final class AddressEntry {
+  /// Places are offered from this many letters on.
+  private static let fewestLetters = 3
+  private static let mostPlaces = 4
+
   var text = "" {
-    didSet { if text != oldValue { error = nil } }
+    didSet {
+      guard text != oldValue else { return }
+      error = nil
+      if typed.count < Self.fewestLetters { offered = [] }
+    }
   }
   private(set) var searching = false
   /// Why the last search found nothing.
   private(set) var error: TextKey?
 
-  func submit(_ find: (String) async -> AddressSearch) async {
-    let address = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !address.isEmpty, !searching else { return }
+  private var offered: [PlaceSuggestion] = []
+  /// The places to pick from: none while one is looked up.
+  var suggestions: [PlaceSuggestion] { searching ? [] : offered }
+
+  private var typed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  /// Asks for places with what is typed. Until they come the ones for the text before stay.
+  func suggest(_ ask: (String) -> AsyncStream<[PlaceSuggestion]>) async {
+    let asked = typed
+    guard asked.count >= Self.fewestLetters else { return }
+    for await places in ask(asked) {
+      // Typed on, or found.
+      guard typed == asked else { return }
+      var seen = Set<PlaceSuggestion>()
+      offered = Array(places.filter { seen.insert($0).inserted }.prefix(Self.mostPlaces))
+    }
+  }
+
+  /// Looks up the place that was tapped.
+  func choose(_ suggestion: PlaceSuggestion, _ find: (Address) async -> AddressSearch) async {
+    await look(for: .suggested(suggestion), find)
+  }
+
+  func submit(_ find: (Address) async -> AddressSearch) async {
+    guard !typed.isEmpty else { return }
+    await look(for: .typed(typed), find)
+  }
+
+  private func look(
+    for address: Address, _ find: (Address) async -> AddressSearch
+  ) async {
+    guard !searching else { return }
     searching = true
     error = nil
     let result = await find(address)
@@ -29,10 +66,10 @@ final class AddressEntry {
 struct AddressField: View {
   let placeholder: TextKey
   let button: TextKey
+  let entry: AddressEntry
   var typing: FocusState<Bool>.Binding
-  let find: (String) async -> AddressSearch
+  let find: (Address) async -> AddressSearch
 
-  @State private var entry = AddressEntry()
   @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
@@ -51,7 +88,8 @@ struct AddressField: View {
   }
 
   private var field: some View {
-    HStack(spacing: 8) {
+    @Bindable var entry = entry
+    return HStack(spacing: 8) {
       Icon(.mapMarkerOutline, size: 22, color: Theme.colors.textMuted)
       TextField(
         "", text: $entry.text,

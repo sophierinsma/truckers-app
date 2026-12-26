@@ -1,4 +1,4 @@
-import CoreLocation
+import MapKit
 
 /// Apple's address search, or nothing in the captures.
 protocol Geocoder: Sendable {
@@ -13,10 +13,26 @@ struct NoConnection: Error {}
 struct PlaceSearch {
   private let http: any HTTP
   private let geocoder: any Geocoder
+  let suggester: any PlaceSuggester
 
-  init(http: any HTTP, geocoder: any Geocoder) {
+  init(
+    http: any HTTP, geocoder: any Geocoder, suggester: any PlaceSuggester = NoSuggestions()
+  ) {
     self.http = http
     self.geocoder = geocoder
+    self.suggester = suggester
+  }
+
+  /// The place that was picked. Nil when it does not exist after all.
+  func find(_ suggestion: PlaceSuggestion) async throws(NoConnection) -> Place? {
+    do {
+      return try await suggester.place(for: suggestion)
+    } catch let error as MKError where error.code == .placemarkNotFound {
+      return nil
+    } catch {
+      if Task.isCancelled { return nil }
+      throw NoConnection()
+    }
   }
 
   /// Tries Photon with the text as typed, then with a space between letters and numbers
@@ -94,9 +110,7 @@ private struct PhotonAnswer: Decodable {
     /// A readable name, e.g. "Eetcafé 55, Bolsward" or "Stationsweg 1, Utrecht".
     func name(typed: String) -> String {
       let address = joined(street, housenumber)
-      let main = name ?? (address.isEmpty ? fixCapitals(typed) : address)
-      guard let city, !city.isEmpty, city != main else { return main }
-      return "\(main), \(city)"
+      return named(name ?? (address.isEmpty ? fixCapitals(typed) : address), in: city)
     }
   }
 
@@ -165,4 +179,10 @@ struct AppleGeocoder: Geocoder {
   func cancel() {
     geocoder.cancelGeocode()
   }
+}
+
+/// "Damrak 1, Amsterdam". No town twice.
+func named(_ name: String, in city: String?) -> String {
+  guard let city, !city.isEmpty, city != name else { return name }
+  return "\(name), \(city)"
 }

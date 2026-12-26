@@ -407,6 +407,13 @@ private func encoded(_ points: [(Double, Double)]) -> String {
   for _ in 0..<20 { await Task.yield() }
 }
 
+/// Questions go out and come back on another thread. On a busy Mac that can take a moment, and
+/// letting others go first a number of times is then not enough.
+@MainActor private func wait(for done: () async -> Bool) async {
+  let end = ContinuousClock.now + .seconds(10)
+  while await !done() && ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(2)) }
+}
+
 @MainActor private func settle(_ map: MapModel, from: Double, seconds: Double = 2) {
   for frame in 0..<Int(seconds * 60) { map.followPhone(at: from + Double(frame) / 60, for: 1.0 / 60) }
 }
@@ -462,14 +469,14 @@ private func encoded(_ points: [(Double, Double)]) -> String {
   for second in 1...3 {
     await give(map, phone, fix(2.1, 0.3, course: 90, time: time + Double(second)))
   }
-  for _ in 0..<200 where await http.requests.count == asked { await Task.yield() }
+  await wait { await http.requests.count > asked }
   let question = try #require(await http.requests.last?.httpBody)
   let text = try #require(String(data: question, encoding: .utf8))
   #expect(text.contains("\"heading\":90"))
   let points = try JSONDecoder().decode(Asked.self, from: question).locations
   #expect(points.count == 2 && abs(points[1].lat - spot(10).latitude) < 1e-9)
 
-  for _ in 0..<200 where map.notice != nil { await Task.yield() }
+  await wait { map.notice == nil }
   #expect(map.notice == nil && map.isDriving && map.drivenKm < 0.001)
   #expect(map.route?.path.count == 2)
   settle(map, from: time + 3)
@@ -522,8 +529,10 @@ private struct Asked: Decodable {
   // 50 km/h to the east is 14 meters each second.
   for second in 1...30 {
     await give(map, phone, fix(0.5, 0.2 + Double(second) * 0.014, course: 90, time: Double(second)))
-    for _ in 0..<50 { await Task.yield() }
+    // An answer may take a few of these seconds, as in a real drive.
+    try await Task.sleep(for: .milliseconds(5))
   }
+  await wait { await http.requests.count >= asked + 3 }
   let tries = await http.requests.count - asked
   // After ten seconds again, and not at every position.
   #expect(tries == 3, "\(tries)")
@@ -534,8 +543,10 @@ private struct Asked: Decodable {
   // The driver waits for it: standing still it asks too.
   for second in 31...45 {
     await give(map, phone, fix(0.5, 0.62, speed: 0, course: nil, time: Double(second)))
-    for _ in 0..<50 { await Task.yield() }
+    // An answer may take a few of these seconds, as in a real drive.
+    try await Task.sleep(for: .milliseconds(5))
   }
+  await wait { map.notice == nil }
   #expect(map.notice == nil)
   run.cancel()
 }
@@ -663,7 +674,9 @@ private final class Flag: Sendable {
     let east = Double(second) * 0.002
     await give(map, phone, fix(0.5, east, speed: 7, course: 90, time: time + Double(second)))
   }
-  #expect(await http.requests.count == asked + 1)
+  await wait { await http.requests.count > asked && map.notice == nil }
+  let questions = await http.requests.count - asked
+  #expect(questions == 1)
   run.cancel()
 }
 

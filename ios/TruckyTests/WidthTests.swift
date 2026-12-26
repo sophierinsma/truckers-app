@@ -141,6 +141,28 @@ private let sizes: [DynamicTypeSize] = [.large, .xxLarge, .accessibility2, .acce
     }
   }
 
+  // Business names and addresses can be long.
+  @Test(arguments: sizes) func thePlacesOfferedAreExactlyAsWideAsTheirRoom(
+    textSize: DynamicTypeSize
+  ) async {
+    let long = PlaceSuggestion(
+      title: String(repeating: "Transportbedrijf ", count: 6),
+      detail: String(repeating: "Industrieweg 1234, ", count: 6))
+    let entry = AddressEntry()
+    entry.text = "transport"
+    await entry.suggest { _ in
+      AsyncStream {
+        $0.yield([long])
+        $0.finish()
+      }
+    }
+    let list = SuggestionList(entry: entry, suggestions: { _ in AsyncStream { $0.finish() } }) {
+      _ in .found
+    }
+    #expect(entry.suggestions == [long])
+    #expect(width(of: list, textSize, in: 351) == 351)
+  }
+
   // The button can take all the room of the folded card. The title then has none, and may
   // not make the card as high as the screen with a letter on each line.
   @Test(arguments: ["nl", "de", "fr"])
@@ -162,9 +184,12 @@ private let sizes: [DynamicTypeSize] = [.large, .xxLarge, .accessibility2, .acce
 
 private struct AddressRow: View {
   let button: TextKey
+  @State private var entry = AddressEntry()
   @FocusState private var typing: Bool
 
   var body: some View {
-    AddressField(placeholder: .addStopPlaceholder, button: button, typing: $typing) { _ in .found }
+    AddressField(
+      placeholder: .addStopPlaceholder, button: button, entry: entry, typing: $typing
+    ) { _ in .found }
   }
 }

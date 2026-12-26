@@ -72,7 +72,7 @@ private struct OpenPanel: View {
 
   private func list(
     _ title: TextKey, choose: @escaping (Place) -> Void,
-    chooseAddress: @escaping (String) async -> AddressSearch
+    chooseAddress: @escaping (Address) async -> AddressSearch
   ) -> some View {
     TruckStopList(
       title: title, model: model, truckStops: truckStops, fold: fold,

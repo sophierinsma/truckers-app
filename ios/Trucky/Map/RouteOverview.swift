@@ -24,6 +24,9 @@ struct RouteOverview: View {
   let openTruckStops: () -> Void
   let openBreakSpots: () -> Void
 
+  private static let field = "address"
+
+  @State private var entry = AddressEntry()
   @FocusState private var typing: Bool
 
   var body: some View {
@@ -38,6 +41,7 @@ struct RouteOverview: View {
           .onTapGesture { typing = false }
       }
       .scrollDismissesKeyboard(.immediately)
+      .showsSuggestions(of: entry, at: Self.field)
       .padding(.horizontal, -12)
       .scrolls()
     }
@@ -60,9 +64,12 @@ struct RouteOverview: View {
     ForEach(Array(model.stops.enumerated()), id: \.element.id) { index, stop in
       stopRow(stop, number: numbers[index], first: index == 0)
     }
-    AddressField(placeholder: .addStopPlaceholder, button: .add, typing: $typing) {
-      await model.addStop($0)
-    }
+    AddressField(
+      placeholder: .addStopPlaceholder, button: .add, entry: entry, typing: $typing,
+      find: model.addStop
+    )
+    .id(Self.field)
+    SuggestionList(entry: entry, suggestions: model.suggestions, find: model.addStop)
     GradientButton(label: t(.addBreak), icon: .pauseCircleOutline, action: openBreakSpots)
       .padding(.top, 10)
 
