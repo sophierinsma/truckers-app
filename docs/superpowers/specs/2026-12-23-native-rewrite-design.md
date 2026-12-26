@@ -248,7 +248,7 @@ location or was refused, with a maximum of about 6 seconds.
 - Search near the last stop, or near you if there are none. Order: Photon, Photon with a space
   between letters and numbers, then Apple's own address search.
 - Truck stops within 25 km, at most 15, nearest first, from our own server. If it does not answer,
-  the three Overpass servers, each asked 3 seconds after the one before instead of 20.
+  two public Overpass servers, the second asked 3 seconds after the first instead of 20.
 - The panel starts folded, and unfolds or folds by tapping or dragging.
 - The map zooms so that all points stay visible above the panel.
 
@@ -276,7 +276,7 @@ Colors, sizes, spacing, texts, icons, animations and the way screens open are al
   is captured there. Each new screen is put next to its capture on the same simulated iPhone.
   Maps, blur and text may differ by a few pixels; anything else is a mistake to fix.
 
-Only these things differ. In English only the routes themselves look different:
+Only these things differ:
 
 - **Routes and truck stops come from our own server,** with truck rules (see "Routing server").
 - **The location question, the default name "Driver" and the season theme "Retro Trucks" get
@@ -285,6 +285,20 @@ Only these things differ. In English only the routes themselves look different:
   list, so the list may never be reordered. A fixed name such as `racing-red` removes that
   limit. Android and the later server can use the same names.
 - **Labels for screen readers** are added to buttons that only have an icon.
+
+Faults of the original that are not copied, decided by Chris on 2026-12-26:
+
+- **The simulated drive is smooth.** The original moves the truck 133 meters every 0.2 seconds, and
+  the map jumps along with it. The speed is the same.
+- **Pins and truck stand on their place.** In the original the truck stands next to the blue line,
+  and the ring around it is flat instead of round.
+- **The "Apple Maps" logo and "Legal" stay in sight** above the cards on the map. Apple requires it.
+- **Without internet the address search says so,** instead of "Address not found".
+- **A location that is allowed later in Settings** is found without starting the app again.
+- **Long texts stay inside their card:** "arrived" in the drive bar, and the about text of the profile.
+- **Starting a drive always shows the map.** In the original another tab can stay in front of it.
+- **`maps.mail.ru` is not asked for truck stops.** That server is in Russia, and would get to see where
+  the driver is.
 
 ### Texts
 
@@ -318,7 +332,11 @@ OpenRouteService key is not needed any more.
 - **Before real driving:** the silent fallback to a car route has to go. A car route can lead a
   truck under a low bridge. For the simulated drive it is fine.
 
-**Running it online:** on a DigitalOcean droplet in Amsterdam, chosen by Chris. Proposed size: 4 GB
+**Running it online:** since 2026-12-26, with https and a key against use by strangers. The app sends
+the key only to this server. The server writes down no positions, also when something goes wrong. How it
+is set up is in `online/README.md` of its own repository.
+
+The plan for it: on a DigitalOcean droplet in Amsterdam, chosen by Chris. Proposed size: 4 GB
 of memory and 80 GB of disk ($24 a month). It only needs the finished map file: tested with the
 present map and 1 GB of memory at most, it used 0.5 GB. That file is about 0.66 times the size of
 the downloaded maps: 1.4 GB now, about 24 GB for all of Europe (estimate). A large server, rented
@@ -326,7 +344,7 @@ for a few hours, prepares all countries together and the list of truck stops. A 
 in the same region carries the result to the droplet. Its own web address and https, and a key
 against use by strangers.
 
-The address of the server is a build setting. A phone can only reach a server on this Mac over the
+The address and the key of the server are build settings (`ios/Config/Local.example.xcconfig`). A phone can only reach a server on this Mac over the
 same Wi-Fi, so for use elsewhere it has to run somewhere on the internet, with https.
 
 ### When something goes wrong
