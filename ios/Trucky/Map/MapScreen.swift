@@ -26,9 +26,7 @@ struct MapScreen: View {
           .aboveKeyboard()
       }
       if model.isDriving {
-        DriveBar(
-          remainingKm: model.remainingKm, remainingMin: model.remainingMin,
-          arrived: model.hasArrived, onStop: model.stopRoute)
+        DriveNumbers(model: model)
       }
     }
     // Never taller than its room, whatever lies over the map: what is higher hangs out at
@@ -36,12 +34,23 @@ struct MapScreen: View {
     .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
     .background(Theme.colors.background.ignoresSafeArea())
     .task { await model.findLocation() }
-    // The timer of the drive.
-    .task(id: model.isDriving && !model.hasArrived) { await model.runDrive() }
+    .task(id: model.isDriving) { if model.isDriving { await model.runDrive() } }
     // Nobody touches the screen while driving, and a locked phone stops the drive.
     .onChange(of: model.isDriving) { UIApplication.shared.isIdleTimerDisabled = model.isDriving }
     // A keyboard that is open at the start of a drive must go.
     .onChange(of: model.isDriving) { if model.isDriving { closeKeyboard() } }
+  }
+
+  /// On its own, so that only this is made again when the truck moves, at every refresh of
+  /// the screen.
+  private struct DriveNumbers: View {
+    let model: MapModel
+
+    var body: some View {
+      DriveBar(
+        remainingKm: model.remainingKm, remainingMin: model.remainingMin,
+        arrived: model.hasArrived, onStop: model.stopRoute)
+    }
   }
 
   /// A card at the bottom of the screen while the location is unknown.

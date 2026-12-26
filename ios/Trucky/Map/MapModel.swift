@@ -189,28 +189,28 @@ final class MapModel {
     fit()
   }
 
-  /// One step of the simulated truck.
-  func tick() {
+  /// The simulated truck drives on for so long.
+  func drive(for seconds: Double) {
     guard isDriving, !hasArrived else { return }
     #if DEBUG
       if captureDrivenKm != nil { return }
     #endif
-    drivenKm += Simulation.kmPerTick
+    drivenKm += Simulation.km(in: seconds)
     follow()
   }
 
-  /// The timer of a drive: a step every `Simulation.tick` seconds, until the truck has
-  /// arrived or the drive or the timer is stopped. A later timer takes over from an earlier
-  /// one. Time the app was asleep is not caught up, as in the original.
-  func runDrive(
-    wait: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
-  ) async {
+  /// Moves the truck at every refresh of the screen, until it has arrived or the drive or
+  /// this is stopped. A later call takes over from an earlier one. `times` are those of the
+  /// refreshes, in seconds.
+  func runDrive(_ times: some AsyncSequence<Double, Never> = ScreenClock.times()) async {
     timer += 1
     let mine = timer
-    while isDriving && !hasArrived {
-      do { try await wait(.seconds(Simulation.tick)) } catch { return }
+    var last: Double?
+    for await now in times {
       guard !Task.isCancelled, mine == timer else { return }
-      tick()
+      if let last { drive(for: min(now - last, Simulation.longestStep)) }
+      last = now
+      guard isDriving, !hasArrived else { return }
     }
   }
 

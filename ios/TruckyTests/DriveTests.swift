@@ -2,7 +2,8 @@ import SwiftUI
 import Testing
 @testable import Trucky
 
-// The drive bar of src/components/DriveBar.tsx and the timer of src/screens/MapScreen.tsx.
+// The drive bar of src/components/DriveBar.tsx, and the simulated drive. The original moves the
+// truck in steps of 0.2 s, which jerks; here it moves at every refresh of the screen.
 
 @Test(arguments: [
   (75, "1 h 15 min"),
@@ -19,7 +20,7 @@ import Testing
   #expect(formatMinutes(minutes) == text)
 }
 
-// MARK: - The timer
+// MARK: - The simulated drive
 
 private struct Finder: LocationFinder {
   func find() async throws -> Coordinate { Coordinate(latitude: 52.0894, longitude: 5.11) }
@@ -40,59 +41,92 @@ private struct Finder: LocationFinder {
   return map
 }
 
-@MainActor @Test func theTruckMovesAStepEveryTickUntilItArrives() async throws {
-  let map = await driving()
-  let steps = Int((try #require(map.route).totalKm / Simulation.kmPerTick).rounded(.up))
-  var waits: [Duration] = []
-  await map.runDrive { waits.append($0) }
-  #expect(map.hasArrived)
-  #expect(waits == Array(repeating: .milliseconds(200), count: steps))
+/// Refreshes of the screen at these times, and then no more. Only when it `ends` does the
+/// stream end a drive that does not end by itself.
+private func refreshes(_ times: [Double], ends: Bool = true) -> AsyncStream<Double> {
+  let (stream, refresh) = AsyncStream<Double>.makeStream()
+  for time in times { refresh.yield(time) }
+  if ends { refresh.finish() }
+  return stream
 }
 
-@MainActor @Test func theTimerStopsWithTheDriveAndANewOneStartsAtZero() async {
+@MainActor @Test(.timeLimit(.minutes(1))) func theTruckDrivesAsLongAsTheRefreshesAreApart() async {
   let map = await driving()
-  var waits = 0
-  await map.runDrive { _ in
-    waits += 1
-    if waits == 3 { map.stopRoute() }
-    try #require(waits < 10)
-  }
-  #expect(waits == 3)
+  await map.runDrive(refreshes([100, 100.02, 100.03, 100.07]))
+  #expect(abs(map.drivenKm - Simulation.km(in: 0.07)) < 1e-9)
+  #expect(map.camera == map.truckPosition.map(CameraMove.follow))
+}
+
+// A locked phone or a hitch: the truck goes on from where it was.
+@MainActor @Test(.timeLimit(.minutes(1))) func timeWithoutRefreshesIsNotCaughtUp() async {
+  let map = await driving()
+  await map.runDrive(refreshes([100, 100.02, 160]))
+  #expect(abs(map.drivenKm - Simulation.km(in: 0.02 + Simulation.longestStep)) < 1e-9)
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theDriveEndsByItselfAtTheEnd() async throws {
+  let map = await driving()
+  let total = try #require(map.route).totalKm
+  let steps = Int((total / Simulation.km(in: 0.1)).rounded(.up))
+  await map.runDrive(refreshes((0...steps + 5).map { Double($0) * 0.1 }, ends: false))
+  #expect(map.hasArrived)
+  #expect(map.drivenKm < total + Simulation.km(in: 0.1) + 1e-9)
+}
+
+@MainActor @Test(.timeLimit(.minutes(1)))
+func aStoppedDriveMovesNothingMoreAndANewOneStartsAtZero() async {
+  let map = await driving()
+  let (times, refresh) = AsyncStream<Double>.makeStream()
+  let drive = Task { await map.runDrive(times) }
+  refresh.yield(0)
+  refresh.yield(0.1)
+  while map.drivenKm == 0 { await Task.yield() }
+  map.stopRoute()
+  refresh.yield(0.2)
+  await drive.value
   _ = await map.startRoute()
   #expect(map.isDriving && map.drivenKm == 0)
 }
 
-@MainActor @Test func aCancelledTimerMovesNothingMore() async {
+@MainActor @Test(.timeLimit(.minutes(1))) func aCancelledDriveMovesNothingMore() async {
   let map = await driving()
-  var waits = 0
-  await map.runDrive { _ in
-    waits += 1
-    if waits == 2 { throw CancellationError() }
-    try #require(waits < 10)
-  }
-  #expect(map.drivenKm == Simulation.kmPerTick)
+  let (times, refresh) = AsyncStream<Double>.makeStream()
+  let drive = Task { await map.runDrive(times) }
+  refresh.yield(0)
+  refresh.yield(0.1)
+  while map.drivenKm == 0 { await Task.yield() }
+  refresh.yield(0.2)
+  drive.cancel()
+  await drive.value
+  #expect(abs(map.drivenKm - Simulation.km(in: 0.1)) < 1e-9)
 }
 
-@MainActor @Test func aSecondTimerTakesOverFromTheFirst() async {
+@MainActor @Test(.timeLimit(.minutes(1))) func aSecondCallTakesOverFromTheFirst() async {
   let map = await driving()
-  var first = 0
-  var second = 0
-  await map.runDrive { _ in
-    first += 1
-    try #require(first < 10)
-    guard first == 2 else { return }
-    await map.runDrive { _ in
-      second += 1
-      if second == 3 { throw CancellationError() }
-      try #require(second < 10)
-    }
-  }
-  // One step of the first and two of the second; after that the first does nothing.
-  #expect(first == 2 && second == 3)
-  #expect(map.drivenKm == 3 * Simulation.kmPerTick)
+  let (times, refresh) = AsyncStream<Double>.makeStream()
+  let first = Task { await map.runDrive(times) }
+  refresh.yield(0)
+  refresh.yield(0.1)
+  while map.drivenKm == 0 { await Task.yield() }
+
+  await map.runDrive(refreshes([0.1, 0.2, 0.3]))
+  refresh.yield(0.2)
+  refresh.yield(0.3)
+  // Ends by itself: one step of the first and two of the second.
+  await first.value
+  #expect(abs(map.drivenKm - 3 * Simulation.km(in: 0.1)) < 1e-9)
 }
 
-// The timer in the screen: that it runs at all. How long it takes does not matter.
+@MainActor @Test(.timeLimit(.minutes(1))) func theScreenTellsEachRefresh() async {
+  var seen: [Double] = []
+  for await time in ScreenClock.times() {
+    seen.append(time)
+    if seen.count == 10 { break }
+  }
+  #expect(zip(seen, seen.dropFirst()).allSatisfy { $0 < $1 })
+}
+
+// In the screen: that it drives at all. How long it takes does not matter.
 @MainActor @Test(.timeLimit(.minutes(1))) func theMapScreenDrivesTheTruck() async throws {
   let map = await driving()
   let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)

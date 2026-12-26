@@ -10,7 +10,7 @@ private let home = Coordinate(latitude: 52.0894, longitude: 5.11)
 
 /// Eight steps of the simulated truck straight north of home, in 10 minutes.
 private let end = Coordinate(
-  latitude: home.latitude + 8 * Simulation.kmPerTick / (6371 * .pi / 180),
+  latitude: home.latitude + 8 * Simulation.km(in: 0.2) / (6371 * .pi / 180),
   longitude: home.longitude)
 
 private let carRoute = json(
@@ -507,13 +507,13 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
 
 @MainActor @Test func theTruckDrivesToTheEndAndStaysThere() async throws {
   let map = await located()
-  map.tick()
+  map.drive(for: 0.2)
   #expect(map.drivenKm == 0)
   #expect(await map.startRoute())
   let total = try #require(map.route?.totalKm)
 
-  for _ in 1...4 { map.tick() }
-  #expect(abs(map.drivenKm - 4 * Simulation.kmPerTick) < 1e-9)
+  for _ in 1...4 { map.drive(for: 0.2) }
+  #expect(abs(map.drivenKm - 4 * Simulation.km(in: 0.2)) < 1e-9)
   #expect(abs(map.remainingKm - total / 2) < 1e-9)
   #expect(abs(map.remainingMin - 5) < 1e-9)
   #expect(!map.hasArrived)
@@ -521,7 +521,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   #expect(abs(halfway.latitude - (home.latitude + end.latitude) / 2) < 1e-9)
   #expect(map.camera == .follow(halfway))
 
-  for _ in 1...10 { map.tick() }
+  for _ in 1...10 { map.drive(for: 0.2) }
   #expect(map.hasArrived)
   #expect(map.isDriving)
   #expect(map.remainingKm == 0)
@@ -529,7 +529,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   #expect(map.truckPosition == end)
   #expect(map.camera == .follow(end))
   // Not further than the step that got there.
-  #expect(map.drivenKm < total + Simulation.kmPerTick)
+  #expect(map.drivenKm < total + Simulation.km(in: 0.2))
 }
 
 @MainActor @Test func theMapDoesNotZoomOutWhileDriving() async {
@@ -549,7 +549,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   map.chooseDestination(last)
   let stops = map.stops
   #expect(await map.startRoute())
-  map.tick()
+  map.drive(for: 0.2)
   map.stopRoute()
 
   #expect(!map.isDriving && !map.hasArrived)
@@ -570,7 +570,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
     let map = await located()
     map.captureDrivenKm = 0.5
     #expect(await map.startRoute())
-    map.tick()
+    map.drive(for: 0.2)
     #expect(map.drivenKm == 0.5)
     #expect(map.camera == map.truckPosition.map(CameraMove.follow))
     #expect(map.truckPosition != home)

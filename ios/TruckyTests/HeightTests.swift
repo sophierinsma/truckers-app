@@ -31,7 +31,7 @@ enum Over: CaseIterable { case locationLoading, locationRefused, foldedCard, dri
     router: Router(http: http, server: nil), locationFinder: finder)
   if over != .locationLoading { await map.findLocation() }
   if over == .driveBar || over == .arrived { _ = await map.startRoute() }
-  if over == .arrived { map.tick() }
+  if over == .arrived { map.drive(for: 0.2) }
   return map
 }
 

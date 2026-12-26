@@ -315,17 +315,134 @@ private func content(
   view.move(.zoom(home, span: 0.02), number: 2)
   #expect(view.regions.count == 2)
 
-  view.move(.follow(home), number: 3)
-  #expect(view.regions.last?.0.span.latitudeDelta == 0.012)
-  #expect(view.regions.last?.1 == true)
-
   let far = Coordinate(latitude: 52.3, longitude: 5.3)
-  view.move(.fit([home, far], bottom: 240), number: 4)
+  view.move(.fit([home, far], bottom: 240), number: 3)
   let fit = try #require(view.rects.last)
   #expect(fit.1 == UIEdgeInsets(top: 100, left: 50, bottom: 240, right: 50))
   #expect(fit.0.contains(MKMapPoint(far.location)) || fit.0.maxX == MKMapPoint(far.location).x)
   #expect(abs(fit.0.minX - MKMapPoint(home.location).x) < 1)
   #expect(fit.2)
+}
+
+// MapKit's own animations would break each other off, sixty times a second.
+@MainActor @Test func theMapGlidesToTheTruckAndThenGoesAlong() throws {
+  let view = mapView()
+  view.move(.follow(home), number: 1)
+  #expect(view.regions.isEmpty)
+  #expect(view.glide(at: 100))
+  #expect(view.glide(at: 100.5))
+  // The truck drives on meanwhile, and the glide ends where it is then.
+  let further = Coordinate(latitude: 52.1, longitude: 5.12)
+  view.move(.follow(further), number: 2)
+  #expect(view.regions.count == 2)
+  #expect(!view.glide(at: 101))
+  let spans = view.regions.map(\.0.span.longitudeDelta)
+  try #require(spans.count == 3)
+  #expect(spans[0] > spans[1] && spans[1] > spans[2] && spans[2] == 0.012)
+  #expect(view.regions[2].0.center.latitude == 52.1)
+  #expect(view.regions[2].0.center.longitude == 5.12)
+
+  // From here on with every step, at once.
+  view.move(.follow(home), number: 3)
+  #expect(view.regions.count == 4)
+  #expect(view.regions[3].0.center.latitude == home.latitude)
+  #expect(view.regions[3].0.span.longitudeDelta == 0.012)
+  #expect(view.regions.allSatisfy { !$0.1 })
+  #expect(!view.glide(at: 102))
+}
+
+// The tab bar goes just after the start, and the map grows below. The driver may have turned
+// and tilted the map.
+@MainActor @Test(arguments: [(0, 0), (40, 0), (320, 0), (0, 30)] as [(Double, CGFloat)])
+func theGlideBeginsWithWhatIsOnTheScreen(heading: Double, pitch: CGFloat) throws {
+  let view = mapView()
+  // The status bar, and later the home bar.
+  view.insetsLayoutMarginsFromSafeArea = false
+  view.layoutMargins = UIEdgeInsets(top: 59, left: 0, bottom: 0, right: 0)
+  view.layoutIfNeeded()
+  view.setRegion(
+    MKCoordinateRegion(
+      center: home.location, span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)),
+    animated: false)
+  let camera = try #require(view.camera.copy() as? MKMapCamera)
+  camera.heading = heading
+  camera.pitch = pitch
+  view.setCamera(camera, animated: false)
+  let spots = [CGPoint(x: 100, y: 378), CGPoint(x: 300, y: 378)]
+  let ground = spots.map { view.convert($0, toCoordinateFrom: view) }
+  /// How far the ground has moved over the screen. In a tilted map what is farther away is
+  /// smaller, and that changes a little with the height of the map.
+  func moved() -> CGFloat {
+    let now = ground.map { view.convert($0, toPointTo: view) }
+    return zip(spots, now).map { hypot($0.x - $1.x, $0.y - $1.y) }.max()!
+  }
+  let atMost: CGFloat = pitch == 0 ? 1 : 25
+
+  view.move(.follow(home), number: 1)
+  view.layoutMargins.bottom = 34
+  view.frame.size.height += 100
+  view.layoutIfNeeded()
+  // Already before the first refresh of the screen.
+  #expect(moved() < atMost)
+  #expect(view.glide(at: 100))
+  #expect(moved() < atMost)
+  #expect(abs(view.camera.heading - heading) < 0.1 && abs(view.camera.pitch - pitch) < 0.1)
+
+  // It ends with the north at the top and without a tilt, as every move of the map.
+  #expect(view.glide(at: 100.9))
+  let left = min(view.camera.heading, 360 - view.camera.heading)
+  #expect(left < 5 && view.camera.pitch < 5)
+  #expect(!view.glide(at: 101))
+  #expect(abs(view.camera.heading) < 0.1 && view.camera.pitch < 0.1)
+}
+
+@MainActor @Test func aStopEndsTheGlideAndTheNextDriveGlidesAgain() {
+  let view = mapView()
+  view.move(.follow(home), number: 1)
+  #expect(view.glide(at: 100))
+  view.move(.fit([home, place("a", latitude: 52.2).coordinate], bottom: 40), number: 2)
+  view.regions = []
+  #expect(!view.glide(at: 100.5))
+  #expect(view.regions.isEmpty)
+  view.move(.follow(home), number: 3)
+  #expect(view.regions.isEmpty)
+  #expect(view.glide(at: 200))
+}
+
+@Test func theGlideComesCloserEvenlyWithTheTruckInView() {
+  func point(_ latitude: Double, _ longitude: Double) -> MKMapPoint {
+    MKMapPoint(CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+  }
+  // A map 400 points wide with its middle at 300.
+  let degree = MKMapSize.world.width / 360
+  func step(_ glide: Glide, after seconds: Double) -> MKCoordinateRegion {
+    glide.step(to: end, after: seconds, width: 400, middle: 300).region
+  }
+  let end = MKCoordinateRegion(
+    center: CLLocationCoordinate2D(latitude: 52, longitude: 5),
+    span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012))
+  let glide = Glide(place: point(52.4, 5.4), y: 300, scale: 1.2 * degree / 400)
+  let start = step(glide, after: 0)
+  #expect(abs(start.center.latitude - 52.4) < 1e-6 && abs(start.span.longitudeDelta - 1.2) < 1e-6)
+  let last = step(glide, after: Glide.seconds)
+  #expect(abs(last.center.longitude - 5) < 1e-6)
+  #expect(abs(last.span.longitudeDelta - 0.012) < 1e-6)
+  #expect(abs(last.span.latitudeDelta - 0.012) < 1e-6)
+  // Halfway ten times closer of the hundred times.
+  let half = step(glide, after: Glide.seconds / 2)
+  #expect(abs(half.span.longitudeDelta - 0.12) < 1e-6)
+  // On the screen the truck only comes nearer to the middle.
+  let offsets = (0...20).map { part in
+    let region = step(glide, after: Glide.seconds * Double(part) / 20)
+    return (region.center.longitude - 5) / region.span.longitudeDelta
+  }
+  #expect(zip(offsets, offsets.dropFirst()).allSatisfy { $0 >= $1 - 1e-9 })
+
+  // As close as the end already: it only moves over.
+  let level = step(
+    Glide(place: point(52, 5.01), y: 300, scale: 0.012 * degree / 400), after: Glide.seconds / 2)
+  #expect(abs(level.center.longitude - 5.005) < 1e-6)
+  #expect(abs(level.span.longitudeDelta - 0.012) < 1e-6)
 }
 
 // A move that is there before the map has a size is made when it gets one.
@@ -367,6 +484,7 @@ private func content(
   let view = mapView()
   show(content(route: [home, place("a", latitude: 52.2).coordinate]), on: view)
   view.move(.follow(home), number: 1)
+  while view.glide(at: Double(view.regions.count)) {}
   resize(view)
   #expect(follows(view) == 1)
 

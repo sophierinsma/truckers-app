@@ -5,9 +5,11 @@ enum Simulation {
   static let speedKmh = 80.0
   /// 30 times real life: a real minute is 30 minutes of driving.
   static let speedUp = 30.0
-  /// Seconds between two steps.
-  static let tick = 0.2
-  static let kmPerTick = speedKmh * speedUp * tick / 3600
+  /// The longest step in seconds. After a hitch or a pause of the app the truck goes on from
+  /// where it was and does not jump ahead.
+  static let longestStep = 0.1
+
+  static func km(in seconds: Double) -> Double { speedKmh * speedUp * seconds / 3600 }
 }
 
 /// The line of a route, to find where the truck is after some kilometers.

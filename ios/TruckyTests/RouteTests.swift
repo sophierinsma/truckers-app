@@ -87,10 +87,9 @@ private let wholeCorner = 24.780567898701108
   #expect(path.position(atKm: 1) == point(0, 0))
 }
 
-// 80 km/h, played 30 times as fast, a step every 0.2 seconds.
-@Test func simulatedDrive() {
+// 80 km/h, played 30 times as fast.
+@Test func theTruckDrivesThirtyTimesEighty() {
   #expect(Simulation.speedKmh == 80)
   #expect(Simulation.speedUp == 30)
-  #expect(Simulation.tick == 0.2)
-  #expect(abs(Simulation.kmPerTick - 0.1333) < 0.0001)
+  #expect(abs(Simulation.km(in: 0.2) - 80.0 * 30 * 0.2 / 3600) < 1e-12)
 }

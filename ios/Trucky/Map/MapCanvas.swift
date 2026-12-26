@@ -131,6 +131,11 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
   private var size = CGSize.zero
   private var started = false
 
+  /// The truck the map stays on while driving.
+  private var followed: Coordinate?
+  /// Until the map is there.
+  private var glide: (way: Glide, began: Double?, seconds: Double, clock: Task<Void, Never>)?
+
   override init(frame: CGRect) {
     super.init(frame: frame)
     delegate = self
@@ -270,6 +275,8 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
       // for the old size is off. The tab bar goes and comes back in the same update as the
       // move of a start or stop, and the new size may come after it.
       if moveStillHolds { waitingMove = lastMove }
+      // Before it is drawn: MapKit has moved what is on the screen to the new middle.
+      showGlide()
     }
     makeMoves()
   }
@@ -292,10 +299,14 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     }
     guard let move = waitingMove else { return }
     waitingMove = nil
+    if case .follow(let truck) = move { return follow(truck) }
+    followed = nil
+    endGlide()
     // Animated as MapKit does it: react-native-maps drops the duration it is given.
     switch move {
-    case .zoom(let center, let span): show(center, span: span)
-    case .follow(let center): show(center, span: 0.012)
+    case .follow: break
+    case .zoom(let center, let span):
+      setRegion(Self.region(around: center, span: span), animated: true)
     case .fit(let points, let bottom):
       setVisibleMapRect(
         RouteLine.make(points, .planned).boundingMapRect,
@@ -303,11 +314,71 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     }
   }
 
-  private func show(_ center: Coordinate, span: Double) {
-    let region = MKCoordinateRegion(
+  private static func region(around center: Coordinate, span: Double) -> MKCoordinateRegion {
+    MKCoordinateRegion(
       center: center.location,
       span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span))
-    setRegion(region, animated: true)
+  }
+
+  /// The truck moves at every refresh of the screen and takes the map along. Not with an
+  /// animation of MapKit: each one would break off the one before, and the map would jerk.
+  private func follow(_ truck: Coordinate) {
+    let begins = followed == nil
+    followed = truck
+    if begins {
+      let clock = Task { [weak self] in
+        for await now in ScreenClock.times() {
+          guard let self, self.glide(at: now) else { return }
+        }
+      }
+      glide = (glideFromHere(), nil, 0, clock)
+    }
+    if glide == nil { setRegion(Self.region(around: truck, span: 0.012), animated: false) }
+  }
+
+  private func glideFromHere() -> Glide {
+    let y = bounds.midY
+    let points = [-50, 0, 50].map { x in
+      MKMapPoint(convert(CGPoint(x: bounds.midX + x, y: y), toCoordinateFrom: self))
+    }
+    let across = hypot(points[2].x - points[0].x, points[2].y - points[0].y)
+    return Glide(
+      place: points[1], y: y, scale: across / 100, heading: camera.heading, pitch: camera.pitch)
+  }
+
+  /// One step of the zoom to the truck. False when the map is there.
+  func glide(at now: Double) -> Bool {
+    guard let followed, let current = glide else { return false }
+    let began = current.began ?? now
+    glide?.began = began
+    glide?.seconds = now - began
+    if now - began >= Glide.seconds {
+      endGlide()
+      setRegion(Self.region(around: followed, span: 0.012), animated: false)
+      return false
+    }
+    showGlide()
+    return true
+  }
+
+  private func showGlide() {
+    guard let followed, let glide else { return }
+    // MapKit puts the middle of a region halfway between the margins, not the edges.
+    let step = glide.way.step(
+      to: Self.region(around: followed, span: 0.012), after: glide.seconds,
+      width: bounds.width, middle: bounds.inset(by: layoutMargins).midY)
+    setRegion(step.region, animated: false)
+    // A region always comes with the north at the top.
+    if step.heading != 0 || step.pitch != 0, let camera = camera.copy() as? MKMapCamera {
+      camera.heading = step.heading
+      camera.pitch = step.pitch
+      setCamera(camera, animated: false)
+    }
+  }
+
+  private func endGlide() {
+    glide?.clock.cancel()
+    glide = nil
   }
 
   // MARK: - MKMapViewDelegate
