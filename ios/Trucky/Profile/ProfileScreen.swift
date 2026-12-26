@@ -10,10 +10,12 @@ struct ProfileScreen: View {
   ]
 
   private let store: ProfileStore
+  private let driving: DriveSettings
   @State private var opened: Opened?
 
-  init(store: ProfileStore, opened: Opened? = nil) {
+  init(store: ProfileStore, driving: DriveSettings, opened: Opened? = nil) {
     self.store = store
+    self.driving = driving
     _opened = State(initialValue: opened)
   }
 
@@ -25,7 +27,7 @@ struct ProfileScreen: View {
         .accessibilityHidden(opened != nil)
       // They open and close at once, without animation.
       switch opened {
-      case .settings: SettingsScreen(store: store) { opened = nil }
+      case .settings: SettingsScreen(store: store, driving: driving) { opened = nil }
       case .picture: AvatarPickerScreen(store: store) { opened = nil }
       case nil: EmptyView()
       }

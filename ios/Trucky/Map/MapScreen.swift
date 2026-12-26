@@ -42,6 +42,7 @@ struct MapScreen: View {
       if scenePhase == .active { Task { await model.findLocation() } }
     }
     .task(id: model.isDriving) { if model.isDriving { await model.runDrive() } }
+    .task(id: model.isDriving) { if model.isDriving { await model.runPhone() } }
     // Nobody touches the screen while driving, and a locked phone stops the drive.
     .onChange(of: model.isDriving) { UIApplication.shared.isIdleTimerDisabled = model.isDriving }
     // A keyboard that is open at the start of a drive must go.

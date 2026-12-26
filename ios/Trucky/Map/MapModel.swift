@@ -43,7 +43,17 @@ final class MapModel {
   private var drive: Drive?
   @ObservationIgnored private var simulation: Simulation?
   /// What the speedometer says, in km/h.
-  private(set) var speedKmh = 0.0
+  private(set) var speedKmh: Double? = 0
+
+  /// Follows the phone, only while driving for real.
+  @ObservationIgnored private var tracker: RouteTracker?
+  /// Where the phone is while the truck has left the route.
+  private var offRoad: Fix?
+  /// What is left of a jump: the truck is drawn this far from where it is.
+  private var slip = Slip()
+  /// The question for a new route, and where and when the last one was asked.
+  @ObservationIgnored private var rerouting: Task<Void, Never>?
+  @ObservationIgnored private var asked: Fix?
 
   #if DEBUG
     /// Where the drive of a capture holds still.
@@ -53,6 +63,9 @@ final class MapModel {
   private let search: PlaceSearch
   private let router: Router
   private let locationFinder: any LocationFinder
+  private let phone: any PositionSource
+  /// Without settings a drive is always simulated.
+  private let settings: DriveSettings?
 
   /// The three kinds of address search: the same text twice is only the same search
   /// within one kind.
@@ -74,10 +87,15 @@ final class MapModel {
   /// Makes the id of each break differ, also for two in the same millisecond.
   private var lastBreakStamp = 0
 
-  init(search: PlaceSearch, router: Router, locationFinder: any LocationFinder) {
+  init(
+    search: PlaceSearch, router: Router, locationFinder: any LocationFinder,
+    phone: any PositionSource = PhonePositions(), settings: DriveSettings? = nil
+  ) {
     self.search = search
     self.router = router
     self.locationFinder = locationFinder
+    self.phone = phone
+    self.settings = settings
   }
 
   var route: DrivePath? { drive?.path }
@@ -85,11 +103,20 @@ final class MapModel {
   var routeIsForTrucks: Bool { drive?.forTrucks ?? false }
   var hasArrived: Bool { drive.map { drivenKm >= $0.path.totalKm } ?? false }
 
-  /// Where you are, or where the simulated truck is while driving.
-  var truckPosition: Coordinate? { drive?.path.position(atKm: drivenKm) ?? myLocation }
+  /// Where you are, or where the truck is while driving.
+  var truckPosition: Coordinate? {
+    guard let drive else { return myLocation }
+    let place = offRoad?.coordinate ?? drive.path.position(atKm: drivenKm)
+    return Coordinate(
+      latitude: place.latitude + slip.latitude, longitude: place.longitude + slip.longitude)
+  }
 
   /// Which way the truck drives, in degrees from the north.
-  var truckHeading: Double { drive?.path.heading(atKm: drivenKm) ?? 0 }
+  var truckHeading: Double {
+    guard let drive else { return 0 }
+    let heading = offRoad?.course ?? drive.path.heading(atKm: drivenKm)
+    return (heading + slip.heading + 720).truncatingRemainder(dividingBy: 360)
+  }
 
   /// What you have to do next, if that is known: which way in degrees to the right, how far it is,
   /// and the street, the signpost or the name of the place.
@@ -110,7 +137,9 @@ final class MapModel {
   private(set) var notice: TextKey?
 
   /// How fast a truck may drive here, in km/h, if that is known.
-  var limitKmh: Double? { hasArrived ? nil : drive?.path.limit(atKm: drivenKm) }
+  var limitKmh: Double? {
+    hasArrived || offRoad != nil ? nil : drive?.path.limit(atKm: drivenKm)
+  }
 
   var remainingKm: Double { drive.map { max(0, $0.path.totalKm - drivenKm) } ?? 0 }
 
@@ -216,21 +245,28 @@ final class MapModel {
   /// Calculates the route over the roads and starts driving. False when that failed.
   func startRoute() async -> Bool {
     guard myLocation != nil else { return false }
-    let points = routePoints
     let places = plannedPlaces
-    return await routing.result(for: .route) { [router] in
-      try? await router.route(through: points)
+    let real = settings?.simulates == false
+    return await routing.result(for: .route) { [self] in
+      // Since the app started you may have driven a long way.
+      if real, let now = await phonePosition() { myLocation = now }
+      return try? await router.route(
+        through: (myLocation.map { [$0] } ?? []) + places.map(\.coordinate), trucksOnly: real)
     } use: { route in
       guard let route else { return false }
       drivenKm = 0
+      slip = Slip()
+      offRoad = nil
+      asked = nil
       #if DEBUG
         if let km = captureDrivenKm { drivenKm = km }
       #endif
       let path = DrivePath(route)
       drive = Drive(
         path: path, places: places, durationMin: route.durationMin, forTrucks: route.forTrucks)
-      simulation = Simulation(path)
-      speedKmh = simulation?.speed ?? 0
+      simulation = real ? nil : Simulation(path)
+      tracker = real ? RouteTracker(path, places: places.map(\.coordinate)) : nil
+      speedKmh = simulation?.speed
       mapHeading = truckHeading
       follow()
       return true
@@ -238,7 +274,10 @@ final class MapModel {
   }
 
   func stopRoute() {
+    if let last = tracker?.lastFix { myLocation = last.coordinate }
     drive = nil
+    tracker = nil
+    leaveRerouting()
     fit()
   }
 
@@ -263,10 +302,142 @@ final class MapModel {
     var last: Double?
     for await now in times {
       guard !Task.isCancelled, mine == timer else { return }
-      if let last { drive(for: min(now - last, Simulation.longestStep)) }
+      if let last {
+        let seconds = min(now - last, Simulation.longestStep)
+        if tracker == nil { drive(for: seconds) } else { followPhone(at: now, for: seconds) }
+      }
       last = now
       guard isDriving, !hasArrived else { return }
     }
+  }
+
+  // MARK: - Driving for real
+
+  /// Takes in where the phone is, until the truck has arrived or the drive or this is stopped.
+  /// Does nothing in a simulated drive: then nothing asks the phone where it is.
+  func runPhone() async {
+    guard tracker != nil else { return }
+    for await fix in phone.positions() {
+      guard !Task.isCancelled, tracker != nil, !hasArrived else { return }
+      take(fix)
+    }
+  }
+
+  /// A position of the phone from the first few seconds that is good enough to start from.
+  private func phonePosition() async -> Coordinate? {
+    let positions = phone.positions()
+    return await withTaskGroup(of: Coordinate?.self) { group in
+      group.addTask {
+        for await fix in positions where fix.accuracy <= RouteTracker.worstAccuracy {
+          return fix.coordinate
+        }
+        return nil
+      }
+      group.addTask {
+        try? await Task.sleep(for: .seconds(5))
+        return nil
+      }
+      defer { group.cancelAll() }
+      return await group.next() ?? nil
+    }
+  }
+
+  private func take(_ fix: Fix) {
+    guard var tracker, let drive else { return }
+    let event = tracker.take(fix)
+    self.tracker = tracker
+    switch event {
+    case .unsure:
+      if offRoad != nil, tracker.lastFix == fix { glide { offRoad = fix } }
+    case .onRoute:
+      leaveRerouting()
+      if offRoad != nil {
+        glide {
+          offRoad = nil
+          drivenKm = tracker.km
+        }
+      }
+    case .offRoute:
+      glide { offRoad = fix }
+      reroute(from: fix, past: Array(drive.places.dropFirst(tracker.visited)))
+    case .arrived:
+      leaveRerouting()
+      glide {
+        offRoad = nil
+        drivenKm = drive.path.totalKm
+      }
+    }
+    speedKmh = hasArrived ? 0 : tracker.lastFix?.speedKmh
+  }
+
+  /// Asks for a route from here past what is left. Not while standing still, as when parked beside
+  /// the road, and not again before the truck is somewhere else.
+  private func reroute(from fix: Fix, past places: [Place]) {
+    guard rerouting == nil, (fix.speedKmh ?? 0) >= RouteTracker.moving else { return }
+    if let asked {
+      let far = distanceKm(asked.coordinate, fix.coordinate) >= 0.1
+      guard far, fix.time - asked.time >= 5 else { return }
+    }
+    asked = fix
+    notice = .newRoute
+    rerouting = Task { [router] in
+      let route = try? await router.route(
+        through: [fix.coordinate] + places.map(\.coordinate), heading: fix.course,
+        trucksOnly: true)
+      guard !Task.isCancelled, isDriving else { return }
+      rerouting = nil
+      if let route { change(to: route, past: places) }
+    }
+  }
+
+  private func change(to route: Route, past places: [Place]) {
+    let last = tracker?.lastFix
+    let path = DrivePath(route)
+    leaveRerouting()
+    glide {
+      drive = Drive(
+        path: path, places: places, durationMin: route.durationMin, forTrucks: route.forTrucks)
+      drivenKm = 0
+      offRoad = nil
+    }
+    tracker = RouteTracker(path, places: places.map(\.coordinate))
+    // Meanwhile the truck drove on.
+    if let last { take(last) }
+    if let tracker, offRoad == nil, !hasArrived { glide { drivenKm = tracker.km } }
+  }
+
+  private func leaveRerouting() {
+    rerouting?.cancel()
+    rerouting = nil
+    notice = nil
+  }
+
+  /// One refresh of the screen in a real drive.
+  func followPhone(at now: Double, for seconds: Double) {
+    guard isDriving, !hasArrived, let tracker else { return }
+    if offRoad == nil {
+      let next = tracker.shownKm(after: drivenKm, now: now, for: seconds)
+      if abs(next - drivenKm) > 0.1 { glide { drivenKm = next } } else { drivenKm = next }
+    }
+    slip.fade(for: seconds)
+    let blind = tracker.lastFix.map { now - $0.time } ?? .infinity
+    if blind > RouteTracker.longestBlind { speedKmh = nil }
+    if notice != .newRoute { notice = blind > 5 ? .searchingGPS : nil }
+    turnMap(for: seconds)
+    follow()
+  }
+
+  /// Changes where the truck is; on the map it glides there.
+  private func glide(_ change: () -> Void) {
+    let (place, heading) = (truckPosition, truckHeading)
+    slip = Slip()
+    change()
+    guard let place, let now = truckPosition else { return }
+    slip.heading = shortestTurn(from: truckHeading, to: heading)
+    // Very far, as after a long tunnel: racing over the map there shows nothing.
+    guard distanceKm(place, now) < 1 else { return }
+    slip.latitude = place.latitude - now.latitude
+    slip.longitude = place.longitude - now.longitude
   }
 
   // MARK: - Map
@@ -296,6 +467,18 @@ private struct Drive {
   let places: [Place]
   let durationMin: Double
   let forTrucks: Bool
+}
+
+private struct Slip {
+  var latitude = 0.0, longitude = 0.0, heading = 0.0
+
+  mutating func fade(for seconds: Double) {
+    guard latitude != 0 || longitude != 0 || heading != 0 else { return }
+    let left = exp(-seconds / 0.4)
+    self = Slip(latitude: latitude * left, longitude: longitude * left, heading: heading * left)
+    // Less than a centimeter and a tenth of a degree.
+    if abs(latitude) < 1e-7, abs(longitude) < 1e-7, abs(heading) < 0.1 { self = Slip() }
+  }
 }
 
 /// The questions that are under way, so that a second tap does not ask again.

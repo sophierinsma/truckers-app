@@ -91,16 +91,17 @@ private let sizes: [DynamicTypeSize] = [.large, .xxLarge, .accessibility2, .acce
     let (defaults, remove) = scratchDefaults()
     defer { remove() }
     let store = ProfileStore(defaults: defaults)
+    let driving = DriveSettings(defaults: defaults)
     // A long name and about text.
     store.save(
       name: String(repeating: "W", count: Profile.nameLimit),
       bio: String(repeating: "Long haul ", count: 14))
     try Texts.$bundle.withValue(texts(language)) {
       expectTexts(in: language, textSize)
-      #expect(width(of: ProfileScreen(store: store), textSize) == screen.width, "profile")
+      #expect(width(of: ProfileScreen(store: store, driving: driving), textSize) == screen.width, "profile")
       // As the app shows them: over the profile.
       for opened in [ProfileScreen.Opened.settings, .picture] {
-        let over = ProfileScreen(store: store, opened: opened)
+        let over = ProfileScreen(store: store, driving: driving, opened: opened)
         #expect(width(of: over, textSize) == screen.width, "\(opened)")
       }
       // The picker opens on the characters.

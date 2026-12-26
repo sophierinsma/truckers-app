@@ -9,7 +9,7 @@ struct RootView: View {
   @State private var tab = Tab.map
   typealias Parts = (
     map: MapModel, truckStops: TruckStops, garage: GarageStore, mapTruck: MapTruck,
-    profile: ProfileStore
+    profile: ProfileStore, driving: DriveSettings
   )
   /// Made once, and it lives as long as the app, so the route is kept. This struct is made
   /// again and again.
@@ -79,13 +79,15 @@ struct RootView: View {
 
   private static func makeParts() -> Parts {
     let services = Services.forApp()
+    let driving = DriveSettings(defaults: .standard)
     let map = MapModel(
       search: PlaceSearch(http: services.http, geocoder: services.geocoder),
       router: Router(http: services.http, server: services.server),
-      locationFinder: Services.locationFinder())
+      locationFinder: Services.locationFinder(), settings: driving)
     return (
       map, TruckStops(http: services.http, server: services.server),
-      GarageStore(defaults: .standard), MapTruck.onThePhone(), ProfileStore(defaults: .standard))
+      GarageStore(defaults: .standard), MapTruck.onThePhone(), ProfileStore(defaults: .standard),
+      driving)
   }
 
   /// The other tabs lie on top of the map.
@@ -95,7 +97,7 @@ struct RootView: View {
     case .garage: GarageScreen(store: parts.garage)
     case .cabin: CabinScreen()
     case .season: SeasonScreen()
-    case .profile: ProfileScreen(store: parts.profile)
+    case .profile: ProfileScreen(store: parts.profile, driving: parts.driving)
     }
   }
 }

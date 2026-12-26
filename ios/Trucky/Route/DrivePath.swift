@@ -96,13 +96,16 @@ struct DrivePath: Sendable {
   }
 
   /// The place on the road nearest to a spot, between two distances from the start. `heading`: only
-  /// pieces that do not go the opposite way.
+  /// pieces that do not go the opposite way. `near`: when more pieces are about as near, as on a
+  /// road that is driven twice, the one closest to this distance from the start.
   func nearest(
-    to spot: Coordinate, from: Double = 0, to: Double = .infinity, heading: Double? = nil
+    to spot: Coordinate, from: Double = 0, to: Double = .infinity, heading: Double? = nil,
+    near: Double? = nil
   ) -> (km: Double, meters: Double)? {
     guard let first = piece(atKm: from), let last = piece(atKm: to) else { return nil }
     let wide = cos(spot.latitude * .pi / 180)
     var best: (km: Double, meters: Double)?
+    var lowest = Double.infinity
     for i in first...last {
       let (a, b) = (path[i], path[i + 1])
       // On a flat map around the spot, in degrees of latitude.
@@ -111,11 +114,15 @@ struct DrivePath: Sendable {
       let length = dx * dx + dy * dy
       let share = length == 0 ? 0 : min(max(-(ax * dx + ay * dy) / length, 0), 1)
       let meters = hypot(ax + share * dx, ay + share * dy) * 111_195
-      guard meters < best?.meters ?? .infinity else { continue }
+      let km = kmAt[i] + share * (kmAt[i + 1] - kmAt[i])
+      // A kilometer further along the road weighs as much as 5 meters beside it.
+      let cost = meters + (near.map { abs(km - $0) * 5 } ?? 0)
+      guard cost < lowest else { continue }
       if let heading, let way = a.heading(to: b), abs(shortestTurn(from: way, to: heading)) > 100 {
         continue
       }
-      best = (kmAt[i] + share * (kmAt[i + 1] - kmAt[i]), meters)
+      lowest = cost
+      best = (km, meters)
     }
     return best
   }

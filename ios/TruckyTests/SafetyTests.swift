@@ -37,8 +37,9 @@ private struct NoAnswer: LocationFinder {
     rootView: RootView(
       parts: (
         map: map, truckStops: TruckStops(http: FakeHTTP { _ in throw Down() }, server: nil),
-        garage: GarageStore(defaults: defaults), mapTruck: MapTruck { _ in TruckPictures(parked: picture, driving: picture) },
-        profile: ProfileStore(defaults: defaults))))
+        garage: GarageStore(defaults: defaults),
+        mapTruck: MapTruck { _ in TruckPictures(parked: picture, driving: picture) },
+        profile: ProfileStore(defaults: defaults), driving: DriveSettings(defaults: defaults))))
   window.makeKeyAndVisible()
   return window
 }

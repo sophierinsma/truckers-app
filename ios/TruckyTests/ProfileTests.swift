@@ -349,7 +349,8 @@ func theAboutTextStaysInItsCard(bio: String, textSize: DynamicTypeSize) throws {
   store.save(name: "Sam", bio: bio)
   let window = try testWindow(CGSize(width: 393, height: 852))
   window.rootViewController = UIHostingController(
-    rootView: ProfileScreen(store: store).dynamicTypeSize(textSize))
+    rootView: ProfileScreen(store: store, driving: DriveSettings(defaults: defaults))
+      .dynamicTypeSize(textSize))
   window.isHidden = false
   defer { window.isHidden = true }
   window.layoutIfNeeded()
