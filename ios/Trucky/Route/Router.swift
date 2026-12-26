@@ -8,6 +8,13 @@ struct Route: Equatable, Sendable {
   var durationMin: Double
   /// True if the route takes truck rules into account.
   var forTrucks: Bool
+  // The rest comes from our own server only. The numbers count the points of the path.
+  var maneuvers: [Maneuver] = []
+  /// For each piece between two points how fast a truck may drive there, in km/h, or nil when
+  /// that is not known.
+  var limits: [Double?] = []
+  /// Where each planned place after the start is.
+  var legEnds: [Int] = []
 }
 
 /// The truck our server plans for, as Valhalla names it: meters, tonnes and km/h.
@@ -24,16 +31,34 @@ struct TruckProfile: Encodable, Sendable {
 struct Router {
   private let http: any HTTP
   private let server: OwnServer?
+  /// The language of the directions, as Valhalla names it.
+  private let language: String
 
-  init(http: any HTTP, server: OwnServer?) {
+  init(http: any HTTP, server: OwnServer?, language: String = Router.appLanguage) {
     self.http = http
     self.server = server
+    self.language = language
   }
 
-  /// A route past all points, in order.
-  func route(through points: [Coordinate]) async throws -> Route {
+  /// The language the texts of the app are in.
+  static var appLanguage: String {
+    let languages = ["nl": "nl-NL", "de": "de-DE", "fr": "fr-FR"]
+    return Bundle.main.preferredLocalizations.first.flatMap { languages[$0] } ?? "en-US"
+  }
+
+  /// A route past all points, in order. `heading`: which way the truck drives already, in degrees
+  /// from the north, so that the route does not begin with turning around. `trucksOnly`: fails
+  /// when there is no route for trucks, instead of giving one for cars.
+  func route(
+    through points: [Coordinate], heading: Double? = nil, trucksOnly: Bool = false
+  ) async throws -> Route {
+    guard !trucksOnly else {
+      guard let server else { throw NoTruckRoute() }
+      // A long route takes longer, and there is nothing else to fall back on.
+      return try await truckRoute(server, points, heading: heading, timeout: 20)
+    }
     if let server {
-      let truck = try? await truckRoute(server, points)
+      let truck = try? await truckRoute(server, points, heading: heading, timeout: 5)
       // A cancelled route must not go on to OSRM.
       try Task.checkCancellation()
       if let truck { return truck }
@@ -41,20 +66,37 @@ struct Router {
     return try await carRoute(points)
   }
 
-  private func truckRoute(_ server: OwnServer, _ points: [Coordinate]) async throws -> Route {
+  private func truckRoute(
+    _ server: OwnServer, _ points: [Coordinate], heading: Double?, timeout: Double
+  ) async throws -> Route {
     struct Question: Encodable {
-      struct Location: Encodable { var lat, lon: Double }
+      struct Location: Encodable {
+        var lat, lon: Double
+        var heading, heading_tolerance: Int?
+      }
+      /// Only what the app uses of what the server knows about each piece of the road.
+      struct Filters: Encodable {
+        var action = "include"
+        var attributes = ["shape_attributes.speed_limit"]
+      }
       var locations: [Location]
       var costing = "truck"
       var costing_options = ["truck": TruckProfile.standard]
       var format = "osrm"
       var shape_format = "polyline6"
+      var banner_instructions = true
+      var language: String
+      var filters = Filters()
     }
-    var request = server.request("route", timeout: 5)
+    var request = server.request("route", timeout: timeout)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.httpBody = try JSONEncoder().encode(
-      Question(locations: points.map { .init(lat: $0.latitude, lon: $0.longitude) }))
+    var locations = points.map { Question.Location(lat: $0.latitude, lon: $0.longitude) }
+    if let heading, !locations.isEmpty {
+      locations[0].heading = (Int(heading.rounded()) % 360 + 360) % 360
+      locations[0].heading_tolerance = 60
+    }
+    request.httpBody = try JSONEncoder().encode(Question(locations: locations, language: language))
 
     let answer: RouteAnswer<String> = try await ask(request)
     return try answer.route(forTrucks: true, path: decodePolyline6)
@@ -83,12 +125,15 @@ struct Router {
   }
 }
 
+struct NoTruckRoute: Error {}
+
 /// The OSRM format, which our server speaks too. Only the shape of the line differs.
 private struct RouteAnswer<Geometry: Decodable>: Decodable {
   struct Line: Decodable {
     var distance: Double  // meters
     var duration: Double  // seconds
     var geometry: Geometry
+    var legs: Directions?
   }
 
   var routes: [Line]
@@ -97,10 +142,114 @@ private struct RouteAnswer<Geometry: Decodable>: Decodable {
     guard let first = routes.first else { throw BadAnswer() }
     let points = try path(first.geometry)
     guard !points.isEmpty else { throw BadAnswer() }
-    return Route(
+    var route = Route(
       path: points, distanceKm: first.distance / 1000, durationMin: first.duration / 60,
       forTrucks: forTrucks)
+    if forTrucks { first.legs?.fill(&route) }
+    return route
   }
+}
+
+/// The turns and the limits in the answer of our server: one leg to each planned place. Whatever is
+/// not as expected leaves them out: the line of the route is what counts.
+private struct Directions: Decodable {
+  struct Leg: Decodable {
+    struct Annotation: Decodable {
+      /// `none`: there is no limit, on a German motorway.
+      struct Limit: Decodable { var speed: Double?, none: Bool? }
+      var maxspeed: [Limit]
+    }
+    struct Admin: Decodable { var iso_3166_1: String? }
+    struct Step: Decodable {
+      struct Maneuver: Decodable {
+        var type: String
+        var modifier: String?
+        var exit: Int?
+        var instruction: String?
+      }
+      /// What to show on the way to the maneuver at the end of the step.
+      struct Banner: Decodable {
+        struct Text: Decodable { var text: String }
+        var primary: Text
+      }
+      struct Crossing: Decodable {
+        var geometry_index: Int
+        var admin_index: Int?
+        var classes: [String]?
+      }
+      var maneuver: Maneuver
+      var bannerInstructions: [Banner]?
+      var intersections: [Crossing]
+    }
+    var annotation: Annotation
+    var admins: [Admin]?
+    var steps: [Step]
+  }
+
+  var legs: [Leg]
+
+  init(from decoder: any Decoder) throws {
+    legs = (try? decoder.singleValueContainer().decode([Leg].self)) ?? []
+  }
+
+  func fill(_ route: inout Route) {
+    // Each piece of the path belongs to one leg. The numbers in a leg start at zero.
+    let pieces = legs.map(\.annotation.maxspeed.count)
+    guard !legs.isEmpty, pieces.reduce(0, +) == route.path.count - 1 else { return }
+    var start = 0
+    for (leg, count) in zip(legs, pieces) {
+      let end = start + count
+      route.limits += limits(leg)
+      route.maneuvers += maneuvers(leg, from: start, to: end)
+      route.legEnds.append(end)
+      start = end
+    }
+  }
+
+  private func limits(_ leg: Leg) -> [Double?] {
+    var crossings = leg.steps.flatMap(\.intersections)[...]
+    var road: Leg.Step.Crossing?
+    return leg.annotation.maxspeed.enumerated().map { piece, limit in
+      while let next = crossings.first, next.geometry_index <= piece {
+        road = crossings.removeFirst()
+      }
+      guard let sign = limit.none == true ? .infinity : limit.speed else { return nil }
+      let admins = leg.admins ?? []
+      let country = road?.admin_index.flatMap { admins.indices.contains($0) ? admins[$0] : nil }
+      return TruckLimits.limit(
+        sign: sign, country: country?.iso_3166_1,
+        motorway: road?.classes?.contains("motorway") ?? false)
+    }
+  }
+
+  private func maneuvers(_ leg: Leg, from start: Int, to end: Int) -> [Maneuver] {
+    var found: [Maneuver] = []
+    for (before, step) in zip(leg.steps, leg.steps.dropFirst()) {
+      let what = step.maneuver
+      let at = min(start + (step.intersections.first?.geometry_index ?? 0), end)
+      let kind: Maneuver.Kind
+      switch what.type {
+      case "exit roundabout", "exit rotary":
+        // Part of the roundabout before it.
+        if let last = found.indices.last { found[last].end = at }
+        continue
+      case "roundabout", "rotary": kind = .roundabout(exit: what.exit)
+      case "arrive": kind = .arrive
+      default: kind = .turn(Self.degrees[what.modifier ?? ""] ?? 0)
+      }
+      found.append(
+        Maneuver(
+          kind: kind, text: kind == .arrive ? "" : before.bannerInstructions?.first?.primary.text ?? "",
+          spoken: what.instruction ?? "", at: kind == .arrive ? end : at,
+          end: kind == .arrive ? end : at))
+    }
+    return found
+  }
+
+  private static let degrees: [String: Double] = [
+    "uturn": 180, "sharp right": 135, "right": 90, "slight right": 45, "straight": 0,
+    "slight left": -45, "left": -90, "sharp left": -135,
+  ]
 }
 
 /// Reads Google's polyline format with 6 decimals, latitude first. Empty when the text

@@ -12,7 +12,7 @@ private let badAnswers = ["{}", "[]", "<!DOCTYPE html><html>Bad gateway</html>",
 
 private final class BundleMarker {}
 
-private func fixture(_ name: String) throws -> Data {
+func fixture(_ name: String) throws -> Data {
   let url = try #require(
     Bundle(for: BundleMarker.self).url(forResource: name, withExtension: "json"), "\(name)")
   return try Data(contentsOf: url)
@@ -570,7 +570,7 @@ private struct Points: Decodable {
 @Test func asksOurServerForATruckRoute() async throws {
   let answer = try fixture("server-route")
   let http = FakeHTTP { _ in answer }
-  _ = try await Router(http: http, server: server).route(through: stops)
+  _ = try await Router(http: http, server: server, language: "nl-NL").route(through: stops)
 
   #expect(await http.urls == ["http://route.test:8003/route"])
   let request = try #require(await http.requests.first)
@@ -592,6 +592,8 @@ private struct Points: Decodable {
         "axle_count": 5, "top_speed": 90,
       ]
     ],
+    "banner_instructions": true, "language": "nl-NL",
+    "filters": ["action": "include", "attributes": ["shape_attributes.speed_limit"]],
   ]
   #expect(sent == expected)
 }
