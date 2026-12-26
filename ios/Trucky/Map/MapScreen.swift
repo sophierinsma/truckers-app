@@ -5,8 +5,8 @@ struct MapScreen: View {
   let model: MapModel
   let truckStops: TruckStops
   let garage: GarageStore
-  /// The truck on the map as drawn from the 3D model, or nil while there is none.
-  var truckPicture: UIImage?
+  /// The truck on the map as drawn from the 3D model, or nil while there are none.
+  var truckPictures: TruckPictures?
   @Environment(\.scenePhase) private var scenePhase
 
   /// The cab color of the layered picture that stands in until then.
@@ -16,7 +16,7 @@ struct MapScreen: View {
     ZStack(alignment: .bottom) {
       // Only the container's safe area: ignoring the keyboard's too would stretch the map
       // under the tab bar while you type, and MapKit zooms out when it shrinks back.
-      MapCanvas(model: model, truck: truckPicture, cabColor: cabColor)
+      MapCanvas(model: model, truck: truckPictures, cabColor: cabColor)
         .ignoresSafeArea(.container)
       banner
       TypingBlur()
@@ -27,6 +27,7 @@ struct MapScreen: View {
           .aboveKeyboard()
       }
       if model.isDriving {
+        DriveSigns(model: model)
         DriveNumbers(model: model)
       }
     }

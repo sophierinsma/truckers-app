@@ -20,10 +20,12 @@ struct MapLayers: Equatable {
   var pins: [Pin]
   var line: Line?
   var truck: Coordinate?
+  /// Which way it drives, in degrees from the north, or nil when it does not.
+  var truckHeading: Double?
 
   init(
     stops: [Place], destination: Place?, route: [Coordinate]?, routePoints: [Coordinate],
-    truck: Coordinate?
+    truck: Coordinate?, truckHeading: Double? = nil
   ) {
     pins = zip(stops, stopNumbers(stops)).map { stop, number in
       Pin(
@@ -42,6 +44,7 @@ struct MapLayers: Equatable {
       line = .planned(routePoints)
     }
     self.truck = truck
+    self.truckHeading = truckHeading
   }
 }
 
@@ -49,7 +52,8 @@ extension MapLayers {
   @MainActor init(_ map: MapModel) {
     self.init(
       stops: map.stops, destination: map.destination, route: map.route?.path,
-      routePoints: map.routePoints, truck: map.truckPosition)
+      routePoints: map.routePoints, truck: map.truckPosition,
+      truckHeading: map.isDriving ? map.truckHeading : nil)
   }
 }
 
@@ -116,13 +120,15 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
   private var line: MapLayers.Line?
   private var pins: [String: PinAnnotation] = [:]
   private var truck: TruckAnnotation?
+  private var truckHeading: Double?
 
-  private var cab: (picture: UIImage?, color: Color) = (nil, .clear)
+  private var cab: (pictures: TruckPictures?, color: Color) = (nil, .clear)
   private var textSize = DynamicTypeSize.large
   private var scale: CGFloat = 3
   /// Each look is drawn once.
   private var pinPictures: [PinLook: UIImage] = [:]
-  private var truckPicture: UIImage?
+  /// The marker of the truck where it stands, and while it drives.
+  private var truckPictures: [Bool: UIImage] = [:]
 
   private var movesSeen = 0
   private var waitingMove: CameraMove?
@@ -132,8 +138,12 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
   /// The part of the bottom margin that is there because something lies over the map.
   var covered: CGFloat = 0
 
-  /// The truck the map stays on while driving.
-  private var followed: Coordinate?
+  /// The truck the map stays on while driving, and which way is up then.
+  private var followed: (truck: Coordinate, heading: Double)?
+  /// How high the camera is over the truck, at the equator, for a map with this room.
+  private var height: (size: CGSize, margins: UIEdgeInsets, meters: Double)?
+  /// Which way is up on the map as it was last put.
+  private var turned = 0.0
   /// Until the map is there.
   private var glide: (way: Glide, began: Double?, seconds: Double, clock: Task<Void, Never>)?
 
@@ -148,28 +158,31 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
   // MARK: - What lies on the map
 
   func show(
-    _ layers: MapLayers, truck picture: UIImage?, cabColor: Color, textSize: DynamicTypeSize,
-    displayScale: CGFloat
+    _ layers: MapLayers, truck pictures: TruckPictures?, cabColor: Color,
+    textSize: DynamicTypeSize, displayScale: CGFloat
   ) {
     let resized = textSize != self.textSize || displayScale != scale
-    let repainted = picture !== cab.picture || cabColor != cab.color
+    let repainted = pictures !== cab.pictures || cabColor != cab.color
     // Stored first: what is drawn again must be drawn with the new values.
     self.textSize = textSize
     scale = displayScale
-    cab = (picture, cabColor)
+    cab = (pictures, cabColor)
     if resized {
       pinPictures = [:]
       for pin in pins.values {
         if let view = view(for: pin) as? MarkerView { dress(view, pin.pin.look) }
       }
     }
-    if resized || repainted {
-      truckPicture = nil
+    let starts = (layers.truckHeading == nil) != (truckHeading == nil)
+    truckHeading = layers.truckHeading
+    if resized || repainted { truckPictures = [:] }
+    if resized || repainted || starts {
       if let truck, let view = view(for: truck) as? MarkerView { dress(view) }
     }
     show(layers.line)
     // The truck comes first, as in the original: it lies under the pins.
     show(truck: layers.truck)
+    pointTruck()
     show(layers.pins)
   }
 
@@ -185,6 +198,8 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
       endGlide()
     }
     line = new
+    // It would come up in the corner while the map turns with the road.
+    if case .driving = new { showsCompass = false } else { showsCompass = true }
     removeOverlays(overlays)
     switch new {
     case .planned(let points): addOverlay(RouteLine.make(points, .planned))
@@ -251,15 +266,31 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
 
   /// The truck.
   private func dress(_ view: MarkerView) {
-    truckPicture =
-      truckPicture
+    let drives = truckHeading != nil
+    let picture =
+      truckPictures[drives]
       ?? markerPicture(
-        TruckMarker(picture: cab.picture, cabColor: cab.color), textSize: textSize,
-        displayScale: scale)
-    view.picture.image = truckPicture
+        TruckMarker(
+          picture: drives ? cab.pictures?.driving : cab.pictures?.parked, cabColor: cab.color),
+        textSize: textSize, displayScale: scale)
+    truckPictures[drives] = picture
+    view.picture.image = picture
     view.bounds.size = CGSize(width: TruckMarker.ring, height: TruckMarker.ring)
+    // A turned view has no frame of its own.
+    view.picture.transform = .identity
     view.picture.frame = view.bounds.insetBy(
       dx: -TruckMarker.glowRoom, dy: -TruckMarker.glowRoom)
+    point(view)
+  }
+
+  /// The truck points along the road, on a map that may be on its way to that still.
+  private func pointTruck() {
+    if let truck, let view = view(for: truck) as? MarkerView { point(view) }
+  }
+
+  private func point(_ view: MarkerView) {
+    let degrees = truckHeading.map { shortestTurn(from: turned, to: $0) } ?? 0
+    view.picture.transform = CGAffineTransform(rotationAngle: degrees * .pi / 180)
   }
 
   // MARK: - Camera
@@ -306,7 +337,7 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     }
     guard let move = waitingMove else { return }
     waitingMove = nil
-    if case .follow(let truck) = move { return follow(truck) }
+    if case .follow(let truck, let heading) = move { return follow(truck, heading) }
     followed = nil
     endGlide()
     // Animated as MapKit does it: react-native-maps drops the duration it is given.
@@ -329,9 +360,9 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
 
   /// The truck moves at every refresh of the screen and takes the map along. Not with an
   /// animation of MapKit: each one would break off the one before, and the map would jerk.
-  private func follow(_ truck: Coordinate) {
+  private func follow(_ truck: Coordinate, _ heading: Double) {
     let begins = followed == nil
-    followed = truck
+    followed = (truck, heading)
     if begins {
       let clock = Task { [weak self] in
         for await now in ScreenClock.times() {
@@ -340,15 +371,49 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
       }
       glide = (glideFromHere(), nil, 0, clock)
     }
-    if glide == nil { goToTruck(truck) }
+    if glide == nil { goToTruck(truck, heading) }
   }
 
-  private func goToTruck(_ truck: Coordinate) {
-    asUncovered { setRegion(Self.region(around: truck, span: 0.012), animated: false) }
+  private func goToTruck(_ truck: Coordinate, _ heading: Double) {
+    asUncovered {
+      // A turned map cannot be put with a region, and the height for one is only known afterwards.
+      let round = cos(truck.latitude * .pi / 180)
+      if height?.size != bounds.size || height?.margins != layoutMargins {
+        setRegion(region(following: truck, heading), animated: false)
+        height = (bounds.size, layoutMargins, camera.centerCoordinateDistance / round)
+      }
+      setCamera(
+        MKMapCamera(
+          lookingAtCenter: region(following: truck, heading).center,
+          fromDistance: (height?.meters ?? 0) * round, pitch: 0, heading: heading),
+        animated: false)
+      turned = heading
+    }
+    pointTruck()
   }
 
-  /// The truck stays in the middle of the whole map, as in the original, and not of what is
-  /// left above the drive bar. An animated move cannot do this: it goes by the last margins.
+  /// How far below the middle the truck stands, as a share of the height of the map: what lies
+  /// ahead of it matters more than what lies behind.
+  private static let lower = 0.17
+  /// How much map is beside the truck, in degrees from left to right.
+  private static let across = 0.012
+
+  /// What the map shows of the road ahead. Only the width counts: a turned map is not as high as
+  /// a region says.
+  private func region(following truck: Coordinate, _ heading: Double) -> MKCoordinateRegion {
+    let room = bounds.inset(by: layoutMargins)
+    let perPoint = Self.across / 360 * MKMapSize.world.width / max(room.width, 1)
+    let ahead = Self.lower * room.height * perPoint
+    let place = MKMapPoint(truck.location)
+    let turned = heading * .pi / 180
+    return MKCoordinateRegion(
+      center: MKMapPoint(x: place.x + ahead * sin(turned), y: place.y - ahead * cos(turned))
+        .coordinate,
+      span: MKCoordinateSpan(latitudeDelta: Self.across / 2, longitudeDelta: Self.across))
+  }
+
+  /// The truck stays on its place in the whole map, and not in what is left above the drive bar.
+  /// An animated move cannot do this: it goes by the last margins.
   private func asUncovered(_ move: () -> Void) {
     if covered > 0 { layoutMargins.bottom -= covered }
     move()
@@ -373,7 +438,7 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     glide?.seconds = now - began
     if now - began >= Glide.seconds {
       endGlide()
-      goToTruck(followed)
+      goToTruck(followed.truck, followed.heading)
       return false
     }
     showGlide()
@@ -386,16 +451,18 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
       // MapKit puts a region between the margins, not the edges.
       let room = bounds.inset(by: layoutMargins)
       let step = glide.way.step(
-        to: Self.region(around: followed, span: 0.012), after: glide.seconds,
-        width: room.width, middle: room.midY)
+        to: region(following: followed.truck, followed.heading), turned: followed.heading,
+        after: glide.seconds, width: room.width, middle: room.midY)
       setRegion(step.region, animated: false)
+      turned = step.heading
       // A region always comes with the north at the top.
       if step.heading != 0 || step.pitch != 0, let camera = camera.copy() as? MKMapCamera {
-        camera.heading = step.heading
+        camera.heading = step.heading.truncatingRemainder(dividingBy: 360)
         camera.pitch = step.pitch
         setCamera(camera, animated: false)
       }
     }
+    pointTruck()
   }
 
   private func endGlide() {
@@ -497,7 +564,7 @@ final class MapWithEdge: UIView {
 struct MapCanvas: UIViewRepresentable {
   let model: MapModel
   /// The truck as drawn from the 3D model, or nil for the layered picture.
-  let truck: UIImage?
+  let truck: TruckPictures?
   let cabColor: Color
 
   func makeUIView(context: Context) -> MapWithEdge {

@@ -54,7 +54,7 @@ private func refreshes(_ times: [Double], ends: Bool = true) -> AsyncStream<Doub
   let map = await driving()
   await map.runDrive(refreshes([100, 100.02, 100.03, 100.07]))
   #expect(abs(map.drivenKm - Simulation.km(in: 0.07)) < 1e-9)
-  #expect(map.camera == map.truckPosition.map(CameraMove.follow))
+  #expect(map.camera == map.truckPosition.map { .follow($0, heading: 0) })
 }
 
 // A locked phone or a hitch: the truck goes on from where it was.

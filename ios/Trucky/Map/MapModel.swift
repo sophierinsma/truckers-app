@@ -6,7 +6,8 @@ enum CameraMove: Equatable {
   case zoom(Coordinate, span: Double)
   /// All in view, in the part of the map that nothing covers.
   case fit([Coordinate])
-  case follow(Coordinate)
+  /// The truck, with this heading up.
+  case follow(Coordinate, heading: Double)
 }
 
 /// How a search for an address went.
@@ -25,6 +26,9 @@ final class MapModel {
   private(set) var stops: [Place] = [] { didSet { fit() } }
   private(set) var destination: Place? { didSet { if destination != oldValue { fit() } } }
   private(set) var drivenKm = 0.0
+  /// Which way is up on the map while driving, in degrees from the north. It turns after the truck
+  /// a little softer than the road does.
+  private(set) var mapHeading = 0.0
   /// The last move the map must make.
   private(set) var camera: CameraMove? { didSet { cameraMoves += 1 } }
   /// Tells a new move from the one before, also when both are the same.
@@ -34,8 +38,12 @@ final class MapModel {
   /// How much of the map lies under the panel or the drive bar, from below.
   var covered: CGFloat { isDriving ? driveBarHeight : panelHeight }
 
-  /// Only while driving.
+  /// Only while driving. It does not change with every refresh of the screen: that would make
+  /// the whole map screen again.
   private var drive: Drive?
+  @ObservationIgnored private var simulation: Simulation?
+  /// What the speedometer says, in km/h.
+  private(set) var speedKmh = 0.0
 
   #if DEBUG
     /// Where the drive of a capture holds still.
@@ -80,6 +88,30 @@ final class MapModel {
   /// Where you are, or where the simulated truck is while driving.
   var truckPosition: Coordinate? { drive?.path.position(atKm: drivenKm) ?? myLocation }
 
+  /// Which way the truck drives, in degrees from the north.
+  var truckHeading: Double { drive?.path.heading(atKm: drivenKm) ?? 0 }
+
+  /// What you have to do next, if that is known: which way in degrees to the right, how far it is,
+  /// and the street, the signpost or the name of the place.
+  var next: (maneuver: Maneuver, degrees: Double, km: Double, text: String)? {
+    guard !hasArrived, let drive, let (maneuver, km) = drive.path.next(atKm: drivenKm) else {
+      return nil
+    }
+    var text = maneuver.text
+    if maneuver.kind == .arrive, let leg = drive.path.route.legEnds.firstIndex(of: maneuver.end),
+      drive.places.indices.contains(leg)
+    {
+      text = drive.places[leg].name
+    }
+    return (maneuver, drive.path.turn(of: maneuver), km, text)
+  }
+
+  /// Said at the top of the map instead of the next turn.
+  private(set) var notice: TextKey?
+
+  /// How fast a truck may drive here, in km/h, if that is known.
+  var limitKmh: Double? { hasArrived ? nil : drive?.path.limit(atKm: drivenKm) }
+
   var remainingKm: Double { drive.map { max(0, $0.path.totalKm - drivenKm) } ?? 0 }
 
   /// The same share of the time as of the distance.
@@ -97,9 +129,9 @@ final class MapModel {
     (myLocation.map { [$0] } ?? []) + plannedPoints
   }
 
-  private var plannedPoints: [Coordinate] {
-    (stops + (destination.map { [$0] } ?? [])).map(\.coordinate)
-  }
+  private var plannedPoints: [Coordinate] { plannedPlaces.map(\.coordinate) }
+
+  private var plannedPlaces: [Place] { stops + (destination.map { [$0] } ?? []) }
 
   /// Asks until the location is known: after a refusal you may still allow it in Settings.
   func findLocation() async {
@@ -185,6 +217,7 @@ final class MapModel {
   func startRoute() async -> Bool {
     guard myLocation != nil else { return false }
     let points = routePoints
+    let places = plannedPlaces
     return await routing.result(for: .route) { [router] in
       try? await router.route(through: points)
     } use: { route in
@@ -193,8 +226,12 @@ final class MapModel {
       #if DEBUG
         if let km = captureDrivenKm { drivenKm = km }
       #endif
+      let path = DrivePath(route)
       drive = Drive(
-        path: DrivePath(route.path), durationMin: route.durationMin, forTrucks: route.forTrucks)
+        path: path, places: places, durationMin: route.durationMin, forTrucks: route.forTrucks)
+      simulation = Simulation(path)
+      speedKmh = simulation?.speed ?? 0
+      mapHeading = truckHeading
       follow()
       return true
     }
@@ -211,7 +248,9 @@ final class MapModel {
     #if DEBUG
       if captureDrivenKm != nil { return }
     #endif
-    drivenKm += Simulation.km(in: seconds)
+    drivenKm = simulation?.drive(from: drivenKm, for: seconds) ?? drivenKm
+    speedKmh = hasArrived ? 0 : simulation?.speed ?? 0
+    turnMap(for: seconds)
     follow()
   }
 
@@ -232,6 +271,14 @@ final class MapModel {
 
   // MARK: - Map
 
+  /// The map turns after the truck: softly, and never so fast that you lose your way on it.
+  private func turnMap(for seconds: Double) {
+    let turn = shortestTurn(from: mapHeading, to: truckHeading) * (1 - exp(-seconds / 0.35))
+    let most = 150 * seconds
+    mapHeading = (mapHeading + min(max(turn, -most), most) + 360)
+      .truncatingRemainder(dividingBy: 360)
+  }
+
   /// Zooms so that every point is in the part of the map above the panel.
   private func fit() {
     guard !isDriving, !plannedPoints.isEmpty else { return }
@@ -239,12 +286,14 @@ final class MapModel {
   }
 
   private func follow() {
-    if let truckPosition { camera = .follow(truckPosition) }
+    if let truckPosition { camera = .follow(truckPosition, heading: mapHeading) }
   }
 }
 
 private struct Drive {
   let path: DrivePath
+  /// The stops and the end it goes to.
+  let places: [Place]
   let durationMin: Double
   let forTrucks: Bool
 }

@@ -36,6 +36,7 @@ private struct Finder: LocationFinder {
 private final class RecordingMapView: TruckMapView {
   var regions: [(MKCoordinateRegion, Bool)] = []
   var rects: [(MKMapRect, UIEdgeInsets, Bool)] = []
+  var cameras: [MKMapCamera] = []
   /// Stands for the view MapKit would make of the truck.
   var truckView: MarkerView?
 
@@ -46,6 +47,11 @@ private final class RecordingMapView: TruckMapView {
   override func setRegion(_ region: MKCoordinateRegion, animated: Bool) {
     regions.append((region, animated))
     super.setRegion(region, animated: animated)
+  }
+
+  override func setCamera(_ camera: MKMapCamera, animated: Bool) {
+    if !animated { cameras.append(camera) }
+    super.setCamera(camera, animated: animated)
   }
 
   override func setVisibleMapRect(_ rect: MKMapRect, edgePadding: UIEdgeInsets, animated: Bool) {
@@ -59,6 +65,7 @@ private final class RecordingMapView: TruckMapView {
   view.layoutIfNeeded()
   view.regions = []
   view.rects = []
+  view.cameras = []
   return view
 }
 
@@ -68,11 +75,12 @@ private final class RecordingMapView: TruckMapView {
 
 private func content(
   stops: [Place] = [], destination: Place? = nil, route: [Coordinate]? = nil,
-  truck: Coordinate? = home
+  truck: Coordinate? = home, heading: Double? = nil
 ) -> MapLayers {
   let points = (truck.map { [$0] } ?? []) + (stops + [destination].compactMap { $0 }).map(\.coordinate)
   return MapLayers(
-    stops: stops, destination: destination, route: route, routePoints: points, truck: truck)
+    stops: stops, destination: destination, route: route, routePoints: points, truck: truck,
+    truckHeading: heading)
 }
 
 @MainActor private func pins(_ view: MKMapView) -> [PinAnnotation] {
@@ -304,7 +312,7 @@ private func drawn(_ picture: UIImage?) throws -> CGRect {
   window.rootViewController = UIHostingController(
     rootView: MapScreen(
       model: model(), truckStops: truckStops, garage: GarageStore(defaults: defaults),
-      truckPicture: drawn))
+      truckPictures: TruckPictures(parked: drawn, driving: drawn)))
   window.makeKeyAndVisible()
   defer { window.isHidden = true }
   let expected = markerPicture(
@@ -364,26 +372,28 @@ private func drawn(_ picture: UIImage?) throws -> CGRect {
 // MapKit's own animations would break each other off, sixty times a second.
 @MainActor @Test func theMapGlidesToTheTruckAndThenGoesAlong() throws {
   let view = mapView()
-  view.move(.follow(home), number: 1)
+  view.move(.follow(home, heading: 0), number: 1)
   #expect(view.regions.isEmpty)
   #expect(view.glide(at: 100))
   #expect(view.glide(at: 100.5))
   // The truck drives on meanwhile, and the glide ends where it is then.
   let further = Coordinate(latitude: 52.1, longitude: 5.12)
-  view.move(.follow(further), number: 2)
+  view.move(.follow(further, heading: 0), number: 2)
   #expect(view.regions.count == 2)
   #expect(!view.glide(at: 101))
   let spans = view.regions.map(\.0.span.longitudeDelta)
   try #require(spans.count == 3)
   #expect(spans[0] > spans[1] && spans[1] > spans[2] && spans[2] == 0.012)
-  #expect(view.regions[2].0.center.latitude == 52.1)
-  #expect(view.regions[2].0.center.longitude == 5.12)
+  func middleAcross() -> Double {
+    view.convert(CGPoint(x: view.bounds.midX, y: 0), toCoordinateFrom: view).longitude
+  }
+  #expect(abs(middleAcross() - 5.12) < 1e-5)
 
   // From here on with every step, at once.
-  view.move(.follow(home), number: 3)
-  #expect(view.regions.count == 4)
-  #expect(view.regions[3].0.center.latitude == home.latitude)
-  #expect(view.regions[3].0.span.longitudeDelta == 0.012)
+  view.move(.follow(home, heading: 0), number: 3)
+  #expect(view.regions.count == 3)
+  #expect(abs(middleAcross() - home.longitude) < 1e-5)
+  #expect(abs(view.region.span.longitudeDelta - 0.012) < 0.0002)
   #expect(view.regions.allSatisfy { !$0.1 })
   #expect(!view.glide(at: 102))
 }
@@ -415,7 +425,7 @@ func theGlideBeginsWithWhatIsOnTheScreen(heading: Double, pitch: CGFloat) throws
   }
   let atMost: CGFloat = pitch == 0 ? 1 : 25
 
-  view.move(.follow(home), number: 1)
+  view.move(.follow(home, heading: 0), number: 1)
   view.layoutMargins.bottom = 34
   view.frame.size.height += 100
   view.layoutIfNeeded()
@@ -425,7 +435,7 @@ func theGlideBeginsWithWhatIsOnTheScreen(heading: Double, pitch: CGFloat) throws
   #expect(moved() < atMost)
   #expect(abs(view.camera.heading - heading) < 0.1 && abs(view.camera.pitch - pitch) < 0.1)
 
-  // It ends with the north at the top and without a tilt, as every move of the map.
+  // It ends with the heading of the truck at the top and without a tilt.
   #expect(view.glide(at: 100.9))
   let left = min(view.camera.heading, 360 - view.camera.heading)
   #expect(left < 5 && view.camera.pitch < 5)
@@ -435,21 +445,106 @@ func theGlideBeginsWithWhatIsOnTheScreen(heading: Double, pitch: CGFloat) throws
 
 @MainActor @Test func aStopEndsTheGlideAndTheNextDriveGlidesAgain() {
   let view = mapView()
-  view.move(.follow(home), number: 1)
+  view.move(.follow(home, heading: 0), number: 1)
   #expect(view.glide(at: 100))
   view.move(.fit([home, place("a", latitude: 52.2).coordinate]), number: 2)
   view.regions = []
   #expect(!view.glide(at: 100.5))
   #expect(view.regions.isEmpty)
-  view.move(.follow(home), number: 3)
+  view.move(.follow(home, heading: 0), number: 3)
   #expect(view.regions.isEmpty)
   #expect(view.glide(at: 200))
+}
+
+// MARK: - The map turns with the road
+
+/// Where the truck stands on the screen, and where something is that lies ahead of it.
+@MainActor private func spots(
+  _ view: TruckMapView, truck: Coordinate, heading: Double
+) -> (truck: CGPoint, ahead: CGPoint) {
+  let turned = heading * .pi / 180
+  let ahead = Coordinate(
+    latitude: truck.latitude + 0.002 * cos(turned),
+    longitude: truck.longitude + 0.002 * sin(turned) / cos(truck.latitude * .pi / 180))
+  return (
+    view.convert(truck.location, toPointTo: view), view.convert(ahead.location, toPointTo: view)
+  )
+}
+
+@MainActor private func following(_ heading: Double, covered: CGFloat = 0) -> RecordingMapView {
+  let view = mapView()
+  view.insetsLayoutMarginsFromSafeArea = false
+  view.layoutMargins = UIEdgeInsets(top: 59, left: 0, bottom: 34 + covered, right: 0)
+  view.covered = covered
+  show(content(route: [home, place("a", latitude: 52.2).coordinate], heading: heading), on: view)
+  view.move(.follow(home, heading: heading), number: 1)
+  while view.glide(at: Double(view.regions.count)) {}
+  return view
+}
+
+@MainActor @Test(arguments: [0, 37, 90, 200, 359] as [Double], [0, 86] as [CGFloat])
+func whatLiesAheadIsUpAndTheTruckStaysOnItsPlace(heading: Double, covered: CGFloat) {
+  let view = following(heading, covered: covered)
+  let (truck, ahead) = spots(view, truck: home, heading: heading)
+  #expect(abs(truck.x - ahead.x) < 1 && ahead.y < truck.y - 50, "\(truck) \(ahead)")
+  // Below the middle, on the same place for every heading and with or without the drive bar.
+  let room = CGRect(x: 0, y: 59, width: 393, height: 756 - 59 - 34)
+  #expect(abs(truck.x - 196.5) < 1, "\(truck)")
+  #expect(abs(truck.y - (room.midY + 0.17 * room.height)) < 1.5, "\(truck)")
+
+  // And with every step after it, also far away.
+  let further = Coordinate(latitude: 52.6, longitude: 5.3)
+  view.move(.follow(further, heading: heading + 10), number: 2)
+  let then = spots(view, truck: further, heading: heading + 10)
+  #expect(abs(then.truck.x - truck.x) < 1 && abs(then.truck.y - truck.y) < 2, "\(then)")
+  #expect(abs(then.truck.x - then.ahead.x) < 1 && then.ahead.y < then.truck.y)
+}
+
+@MainActor @Test func theTruckPointsAlongTheRoadAlsoWhenTheMapIsNotThereYet() throws {
+  let view = mapView()
+  let route = [home, place("a", latitude: 52.2).coordinate]
+  show(content(), on: view)
+  let truck = try #require(view.annotations.compactMap { $0 as? TruckAnnotation }.first)
+  let marker = try #require(view.mapView(view, viewFor: truck) as? MarkerView)
+  view.truckView = marker
+  func points() -> Double { atan2(marker.picture.transform.b, marker.picture.transform.a) * 180 / .pi }
+  let parked = marker.picture.image
+  #expect(points() == 0)
+
+  // The north is still up.
+  show(content(route: route, heading: 90), on: view)
+  view.move(.follow(home, heading: 90), number: 1)
+  #expect(marker.picture.image !== parked)
+  #expect(view.glide(at: 0))
+  #expect(abs(points() - 90) < 0.1)
+  #expect(view.glide(at: 0.5))
+  #expect(points() > 5 && points() < 85)
+  while view.glide(at: 1) {}
+  #expect(abs(points()) < 0.1)
+  // In a corner the truck turns before the map does.
+  show(content(route: route, heading: 60), on: view)
+  view.move(.follow(home, heading: 80), number: 2)
+  #expect(abs(points() + 20) < 0.1)
+  #expect(marker.picture.bounds.size == CGSize(width: 116, height: 116))
+
+  show(content(), on: view)
+  #expect(points() == 0 && marker.picture.image === parked)
+}
+
+@MainActor @Test func afterADriveTheNorthIsUpAgain() {
+  let view = following(120)
+  #expect(!view.showsCompass)
+  show(content(stops: [place("a", latitude: 52.2)]), on: view)
+  view.move(.fit([home, place("a", latitude: 52.2).coordinate]), number: 2)
+  view.layoutIfNeeded()
+  #expect(view.showsCompass)
+  #expect(view.rects.count == 1)
 }
 
 // The edge is only there to be drawn in time: on the screen everything is where it would be on
 // a map without it.
 @MainActor @Test(arguments: [
-  .zoom(home, span: 0.02), .follow(home),
+  .zoom(home, span: 0.02), .follow(home, heading: 0),
   .fit([home, Coordinate(latitude: 52.3, longitude: 5.3)]),
   .fit([home, Coordinate(latitude: 52.1, longitude: 6.9)]),
 ] as [CameraMove])
@@ -516,7 +611,7 @@ func theEdgeOfTheMapChangesNothingOnTheScreen(move: CameraMove) throws {
 
 // Apple wants its logo in sight. In the original it lies under the card and the drive bar.
 @MainActor @Test(arguments: [
-  (.follow(home), 0), (.follow(home), 40),
+  (.follow(home, heading: 0), 0), (.follow(home, heading: 0), 40),
   (.fit([home, Coordinate(latitude: 52.3, longitude: 5.3)]), 0),
 ] as [(CameraMove, Double)])
 func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove, turned: Double) throws {
@@ -586,13 +681,13 @@ func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove, turned: Double) thro
   let view = mapView()
   let route = [home, place("a", latitude: 52.2).coordinate]
   show(content(route: route), on: view)
-  view.move(.follow(home), number: 1)
+  view.move(.follow(home, heading: 0), number: 1)
   while view.glide(at: Double(view.regions.count)) {}
   show(content(), on: view)
   view.regions = []
 
   show(content(route: route), on: view)
-  view.move(.follow(home), number: 2)
+  view.move(.follow(home, heading: 0), number: 2)
   #expect(view.regions.isEmpty)
   #expect(view.glide(at: 200))
 }
@@ -604,7 +699,7 @@ func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove, turned: Double) thro
   // A map 400 points wide with its middle at 300.
   let degree = MKMapSize.world.width / 360
   func step(_ glide: Glide, after seconds: Double) -> MKCoordinateRegion {
-    glide.step(to: end, after: seconds, width: 400, middle: 300).region
+    glide.step(to: end, turned: 0, after: seconds, width: 400, middle: 300).region
   }
   let end = MKCoordinateRegion(
     center: CLLocationCoordinate2D(latitude: 52, longitude: 5),
@@ -667,11 +762,11 @@ func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove, turned: Double) thro
     view.layoutIfNeeded()
   }
   func follows(_ view: RecordingMapView) -> Int {
-    view.regions.filter { $0.0.span.latitudeDelta == 0.012 }.count
+    view.regions.filter { $0.0.span.longitudeDelta == 0.012 }.count
   }
   let view = mapView()
   show(content(route: [home, place("a", latitude: 52.2).coordinate]), on: view)
-  view.move(.follow(home), number: 1)
+  view.move(.follow(home, heading: 0), number: 1)
   while view.glide(at: Double(view.regions.count)) {}
   resize(view)
   #expect(follows(view) == 1)

@@ -16,30 +16,46 @@ struct Simulation: Sendable {
   static func km(in seconds: Double) -> Double { speedKmh * speedUp * seconds / 3600 }
 
   private let path: DrivePath
-  /// How far from the start each bend is.
-  private let bends: [Double]
+  /// How many times faster than real life it goes at each stretch of the road.
+  private let speedUps: [Double]
+  /// The length of a stretch, in km.
+  private static let stretch = 0.025
   /// What the truck's own speedometer says.
   private(set) var speed: Double
 
   init(_ path: DrivePath) {
     self.path = path
-    // Every turn, and every corner of the road that is sharp enough to swing the map around.
-    let turns = path.route.maneuvers.filter { $0.kind != .turn(0) }
-      .flatMap { [path.kmAt[$0.at], path.kmAt[$0.end]] }
-    let corners = path.kmAt.filter { km in
-      let before = path.heading(atKm: km - 0.03), after = path.heading(atKm: km + 0.03)
-      return abs(shortestTurn(from: before, to: after)) > 30
+    var fast = (0...Int(path.totalKm / Self.stretch)).map { index in
+      // How sharp the road bends decides how fast the map would turn: at most 60 degrees a second.
+      let km = Double(index) * Self.stretch
+      let bend = abs(
+        shortestTurn(from: path.heading(atKm: km - 0.03), to: path.heading(atKm: km + 0.03)))
+      let turning = bend / 60 * Self.speedKmh / 3.6
+      return min(max(60 / max(turning, 0.1), Self.speedUpInBends), Self.speedUp)
     }
-    bends = (turns + corners).sorted()
+    // Every turn takes a while to read, from well before it to just after it.
+    for turn in path.route.maneuvers where turn.kind != .turn(0) {
+      let from = Int((path.kmAt[turn.at] - 0.15) / Self.stretch)
+      let to = Int((path.kmAt[turn.end] + 0.05) / Self.stretch)
+      for index in max(from, 0)...max(min(to, fast.count - 1), 0) { fast[index] = Self.speedUpInBends }
+    }
+    // It slows down in 1.35 km, and is fast again after 750 m.
+    let range = Self.speedUp - Self.speedUpInBends
+    for index in fast.indices.dropLast().reversed() {
+      fast[index] = min(fast[index], fast[index + 1] + range * Self.stretch / 1.35)
+    }
+    for index in fast.indices.dropFirst() {
+      fast[index] = min(fast[index], fast[index - 1] + range * Self.stretch / 0.75)
+    }
+    speedUps = fast
     speed = min(path.limit(atKm: 0) ?? Self.speedKmh, Self.speedKmh)
   }
 
-  /// How many times faster than real life it goes: slower from well before a bend to just after it.
+  /// How many times faster than real life it goes.
   func speedUp(atKm km: Double) -> Double {
-    let next = bends.first { $0 >= km }.map { ($0 - km - 0.15) / 1.35 } ?? 1
-    let last = bends.last { $0 <= km }.map { (km - $0 - 0.05) / 0.75 } ?? 1
-    let share = min(max(min(next, last), 0), 1)
-    return Self.speedUpInBends + (Self.speedUp - Self.speedUpInBends) * share
+    let at = min(max(km / Self.stretch, 0), Double(speedUps.count - 1))
+    let (one, share) = (Int(at), at - at.rounded(.down))
+    return speedUps[one] + (speedUps[min(one + 1, speedUps.count - 1)] - speedUps[one]) * share
   }
 
   /// Where the truck is after so many seconds more.

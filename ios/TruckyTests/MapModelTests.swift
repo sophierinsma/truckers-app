@@ -502,7 +502,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   #expect(map.drivenKm == 0)
   #expect(map.truckPosition == home)
   #expect(map.remainingMin == 10)
-  #expect(map.camera == .follow(home))
+  #expect(map.camera == .follow(home, heading: map.truckHeading))
 }
 
 @MainActor @Test func aRouteFromOurServerIsForTrucks() async {
@@ -559,7 +559,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   #expect(!map.hasArrived)
   let halfway = try #require(map.truckPosition)
   #expect(abs(halfway.latitude - (home.latitude + end.latitude) / 2) < 1e-9)
-  #expect(map.camera == .follow(halfway))
+  #expect(map.camera == .follow(halfway, heading: map.truckHeading))
 
   for _ in 1...10 { map.drive(for: 0.2) }
   #expect(map.hasArrived)
@@ -567,7 +567,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   #expect(map.remainingKm == 0)
   #expect(map.remainingMin == 0)
   #expect(map.truckPosition == end)
-  #expect(map.camera == .follow(end))
+  #expect(map.camera == .follow(end, heading: map.truckHeading))
   // Not further than the step that got there.
   #expect(map.drivenKm < total + Simulation.km(in: 0.2))
 }
@@ -577,7 +577,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   map.addBreak(place("a"))
   #expect(await map.startRoute())
   map.panelHeight = 100
-  #expect(map.camera == .follow(home))
+  #expect(map.camera == .follow(home, heading: map.truckHeading))
 }
 
 @MainActor @Test func stoppingKeepsThePlanAndShowsItAgain() async {
@@ -612,7 +612,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
     #expect(await map.startRoute())
     map.drive(for: 0.2)
     #expect(map.drivenKm == 0.5)
-    #expect(map.camera == map.truckPosition.map(CameraMove.follow))
+    #expect(map.camera == map.truckPosition.map { .follow($0, heading: map.truckHeading) })
     #expect(map.truckPosition != home)
   }
 #endif

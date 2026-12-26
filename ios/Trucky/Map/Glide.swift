@@ -1,7 +1,7 @@
 import MapKit
 
 /// The zoom from the overview to the truck at the start of a drive. The truck is on its way
-/// already, so where it ends may move.
+/// already, so where it ends and which way it points may change.
 struct Glide {
   static let seconds = 1.0
 
@@ -17,8 +17,7 @@ struct Glide {
     self.place = place
     self.y = y
     self.scale = scale
-    // The short way around to the north.
-    self.heading = heading > 180 ? heading - 360 : heading
+    self.heading = heading
     self.pitch = pitch
   }
 
@@ -36,9 +35,11 @@ struct Glide {
   }
 
   /// The map gives a region `width` and puts its middle at the height `middle`. Both are
-  /// those of now: the map grows when the tab bar goes, just after the start.
+  /// those of now: the map grows when the tab bar goes, just after the start. `turned`: the
+  /// heading it ends with.
   func step(
-    to end: MKCoordinateRegion, after seconds: Double, width: CGFloat, middle: CGFloat
+    to end: MKCoordinateRegion, turned: Double, after seconds: Double, width: CGFloat,
+    middle: CGFloat
   ) -> Step {
     let t = min(max(seconds / Self.seconds, 0), 1)
     let eased = t * t * (3 - 2 * t)
@@ -60,6 +61,7 @@ struct Glide {
           latitude: end.center.latitude + (from.latitude - end.center.latitude) * left,
           longitude: end.center.longitude + (from.longitude - end.center.longitude) * left),
         span: MKCoordinateSpan(latitudeDelta: high, longitudeDelta: across)),
-      heading: heading * (1 - eased), pitch: pitch * (1 - eased))
+      heading: heading + shortestTurn(from: heading, to: turned) * eased,
+      pitch: pitch * (1 - eased))
   }
 }

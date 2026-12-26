@@ -32,7 +32,7 @@ struct RootView: View {
             // The map always stays alive, so the route is kept when you switch tabs.
             MapScreen(
               model: map, truckStops: parts.truckStops, garage: parts.garage,
-              truckPicture: parts.mapTruck.picture
+              truckPictures: parts.mapTruck.pictures
             )
               .environment(\.bottomSafeArea, screen.safeAreaInsets.bottom)
               // A screen reader must not find what lies under another tab or under the

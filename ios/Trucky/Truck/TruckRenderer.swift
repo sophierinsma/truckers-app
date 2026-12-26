@@ -4,7 +4,7 @@ import RealityKit
 import UIKit
 import simd
 
-enum TruckCamera { case garage, map }
+enum TruckCamera { case garage, map, drive }
 
 /// Draws the truck, for the garage and for the picture on the map.
 @MainActor
@@ -131,7 +131,7 @@ final class TruckRenderer {
     let ring = d.bands[look?.tires ?? .standard] ?? .zero
     let values: [SIMD4<Float>] = [
       .init(linearColor(look?.lights ?? 0xffffff), look?.lights == nil ? 0 : 1),
-      [chosen.contains(.lightBar) && barLight != nil ? 1 : 0, beacon, camera == .map ? 1 : 0,
+      [chosen.contains(.lightBar) && barLight != nil ? 1 : 0, beacon, camera == .garage ? 0 : 1,
         time.map { 0.4 + (sin($0 * 6) + 1) / 2 * 1.6 } ?? 1],
       .init(d.axleZ, d.axleY),
       [d.frontZ, d.spareAboveY, d.ringOutsideFromX ?? 0, camera == .garage ? Garage.turntableZ : 0],
@@ -181,9 +181,13 @@ final class TruckRenderer {
         translation: [0, 0, Garage.turntableZ])
       camera.transform = Transform(rotation: .init(angle: .pi, axis: [0, 1, 0]), translation: Garage.eye)
       camera.components.set(ProjectiveTransformCameraComponent(projectionMatrix: garageProjection(viewSize: viewSize)))
-    case .map:
+    case .map, .drive:
       turntable.transform = .identity
-      camera.look(at: MapView.center, from: MapView.eye, relativeTo: nil)
+      if kind == .map {
+        camera.look(at: MapView.center, from: MapView.eye, relativeTo: nil)
+      } else {
+        camera.look(at: MapView.centerBehind, from: MapView.eyeBehind, relativeTo: nil)
+      }
       let t = Double(tan(MapView.halfAngle))
       camera.components.set(ProjectiveTransformCameraComponent(
         projectionMatrix: projection(tanHalfWidth: t, tanHalfHeight: t, near: 0.1, far: 200)))
@@ -226,13 +230,15 @@ final class TruckRenderer {
     }
   }
 
-  /// The truck for the map: square, without long beams, see-through around it. `before` is
-  /// awaited ahead of each use of the graphics chip.
+  /// The truck for the map: square, without long beams, see-through around it. `camera`: as it
+  /// stands there, or from behind for a drive. `before` is awaited ahead of each use of the
+  /// graphics chip.
   func mapPicture(
-    _ look: TruckLook, pixels: Int, before: @MainActor () async throws -> Void = {}
+    _ look: TruckLook, pixels: Int, camera: TruckCamera = .map,
+    before: @MainActor () async throws -> Void = {}
   ) async throws -> UIImage {
     let data = try await picture(
-      width: pixels, height: pixels, angle: 0, time: nil, camera: .map, look: look, before: before)
+      width: pixels, height: pixels, angle: 0, time: nil, camera: camera, look: look, before: before)
     guard let provider = CGDataProvider(data: data as CFData),
       let image = CGImage(
         width: pixels, height: pixels, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: pixels * 4,

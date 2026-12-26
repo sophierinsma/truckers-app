@@ -214,10 +214,18 @@ private let cornered = DrivePath(
   let bend = path.kmAt[1]
   let drive = Simulation(path)
   #expect(drive.speedUp(atKm: 0) == 30 && drive.speedUp(atKm: bend - 2) == 30)
-  #expect(drive.speedUp(atKm: bend - 0.1) == 5 && drive.speedUp(atKm: bend) == 5)
-  #expect(drive.speedUp(atKm: bend + 0.04) == 5 && drive.speedUp(atKm: bend + 1) == 30)
+  #expect(drive.speedUp(atKm: bend) == 5 && drive.speedUp(atKm: bend + 1) == 30)
   let between = drive.speedUp(atKm: bend - 0.8)
   #expect(between > 5 && between < 30)
+}
+
+@Test func theSimulationIsSlowFromWellBeforeATurnToJustAfterIt() {
+  let drive = Simulation(cornered)
+  for at in cornered.kmAt[1...2] {
+    #expect(drive.speedUp(atKm: at - 0.12) == 5 && drive.speedUp(atKm: at + 0.03) == 5)
+  }
+  // A path without a length.
+  #expect(Simulation(DrivePath([corners[0]])).speedUp(atKm: 3) >= 5)
 }
 
 @Test func theSimulationKeepsToTheLimits() {
@@ -235,4 +243,60 @@ private let cornered = DrivePath(
   // Where no limit is known it speeds up, and it slows down before the last part.
   #expect(seen.map(\.speed).max()! > 75)
   #expect(seen.last { $0.km < cornered.kmAt[2] }!.speed < 45)
+}
+
+private struct Finder: LocationFinder {
+  let place: Coordinate
+  func find() async throws -> Coordinate { place }
+}
+
+@MainActor private func driving(_ change: (MapModel) -> Void = { _ in }) async throws -> MapModel {
+  let answer = try fixture("server-directions")
+  let http = FakeHTTP { _ in answer }
+  let map = MapModel(
+    search: PlaceSearch(http: http, geocoder: FakeGeocoder()),
+    router: Router(http: http, server: server), locationFinder: Finder(place: points[0]))
+  await map.findLocation()
+  change(map)
+  #expect(await map.startRoute())
+  return map
+}
+
+@MainActor @Test func theDriveKnowsWhatIsNextHowFastItMayAndHowFastItGoes() async throws {
+  let map = try await driving()
+  #expect(map.limitKmh == 30 && map.speedKmh == 30)
+  #expect(map.next?.maneuver.text == "Minderbroedersstraat")
+  let far = try #require(map.next?.km)
+  map.drive(for: 0.1)
+  let near = try #require(map.next?.km)
+  #expect(near < far && map.drivenKm > 0)
+
+  while !map.hasArrived { map.drive(for: 0.1) }
+  #expect(map.next == nil && map.limitKmh == nil && map.speedKmh == 0)
+}
+
+@MainActor @Test func theMapTurnsAfterTheTruckAndNeverAllAtOnce() async throws {
+  let map = try await driving()
+  #expect(map.mapHeading == map.truckHeading)
+  var fastest = 0.0
+  var road: [Double] = []
+  var straight = 0
+  while !map.hasArrived {
+    let before = map.mapHeading
+    map.drive(for: 1.0 / 60)
+    #expect((0..<360).contains(map.mapHeading))
+    fastest = max(fastest, abs(shortestTurn(from: before, to: map.mapHeading)))
+    // Once the road has gone straight on for a second and a half, that way is up: so long takes
+    // turning around at the stop, the sharpest turn there is.
+    road.append(map.truckHeading)
+    if road.count > 90 { road.removeFirst() }
+    if road.count == 90, road.allSatisfy({ abs(shortestTurn(from: $0, to: road[89])) < 2 }) {
+      straight += 1
+      #expect(abs(shortestTurn(from: map.mapHeading, to: map.truckHeading)) < 12)
+    }
+    #expect(map.camera == map.truckPosition.map { .follow($0, heading: map.mapHeading) })
+  }
+  // In a corner it lags behind: a quarter turn takes more than half a second.
+  #expect(fastest > 1 && fastest <= 2.5 + 1e-9, "\(fastest)")
+  #expect(straight > 100)
 }

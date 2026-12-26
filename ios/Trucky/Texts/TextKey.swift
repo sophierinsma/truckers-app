@@ -126,6 +126,13 @@ enum TextKey: String, CaseIterable {
   case close
   case foldPanel
   case colorNumber
+  case speedLimitLabel
+  case yourSpeedLabel
+  case newRoute
+  case searchingGPS
+  case developer
+  case simulateDrive
+  case simulateDriveHint
 }
 
 /// Where `t` finds the texts. The tests set another language here.

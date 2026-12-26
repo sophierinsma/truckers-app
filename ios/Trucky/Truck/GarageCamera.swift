@@ -48,5 +48,8 @@ func turntableAngle(from angle: Float, seconds: Double) -> Float {
 enum MapView {
   static let center = SIMD3<Float>(0, 1.4, -1.1)
   static let eye = center + simd_normalize(SIMD3<Float>(-0.5, 0.95, -1)) * 16.5
+  /// While driving: from behind and high up, so that the truck points up on the map.
+  static let centerBehind = SIMD3<Float>(0, 1.4, -0.35)
+  static let eyeBehind = centerBehind + simd_normalize(SIMD3<Float>(0, 1.5, 1)) * 21.5
   static let halfAngle: Float = 11 * .pi / 180
 }
