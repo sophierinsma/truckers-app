@@ -245,6 +245,25 @@ private let cornered = DrivePath(
   #expect(seen.last { $0.km < cornered.kmAt[2] }!.speed < 45)
 }
 
+// Numbers outside the route must not crash the drive.
+@Test func oddPlacesOfTurnsStayInsideTheRoute() async throws {
+  let text = String(decoding: try fixture("server-directions"), as: UTF8.self)
+  let odd = text.replacing(#/"geometry_index":(\d+)/#) { found in
+    let number = Int(found.1)!
+    return "\"geometry_index\":\(number % 3 == 0 ? -number : number * 7)"
+  }
+  #expect(odd != text)
+  let answer = Data(odd.utf8)
+  let route = try await Router(http: FakeHTTP { _ in answer }, server: server)
+    .route(through: points)
+  #expect(!route.maneuvers.isEmpty)
+  for turn in route.maneuvers {
+    #expect(route.path.indices.contains(turn.at) && route.path.indices.contains(turn.end))
+    #expect(turn.at <= turn.end)
+  }
+  _ = Simulation(DrivePath(route))
+}
+
 private struct Finder: LocationFinder {
   let place: Coordinate
   func find() async throws -> Coordinate { place }

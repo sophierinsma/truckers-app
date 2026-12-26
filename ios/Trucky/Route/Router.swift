@@ -226,12 +226,12 @@ private struct Directions: Decodable {
     var found: [Maneuver] = []
     for (before, step) in zip(leg.steps, leg.steps.dropFirst()) {
       let what = step.maneuver
-      let at = min(start + (step.intersections.first?.geometry_index ?? 0), end)
+      let at = min(max(start, start + (step.intersections.first?.geometry_index ?? 0)), end)
       let kind: Maneuver.Kind
       switch what.type {
       case "exit roundabout", "exit rotary":
         // Part of the roundabout before it.
-        if let last = found.indices.last { found[last].end = at }
+        if let last = found.indices.last { found[last].end = max(at, found[last].at) }
         continue
       case "roundabout", "rotary": kind = .roundabout(exit: what.exit)
       case "arrive": kind = .arrive

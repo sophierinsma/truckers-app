@@ -28,23 +28,55 @@ private func north(_ kms: [Double]) -> (path: DrivePath, places: [Coordinate]) {
   return (DrivePath(route), kms.map { spot($0) })
 }
 
-private func tracker(_ kms: [Double] = [10]) -> RouteTracker {
+/// Gives a tracker a position each second, or after longer.
+private struct Follower {
+  var tracker: RouteTracker
+  var clock = 0.0
+  var km: Double { tracker.km }
+  var visited: Int { tracker.visited }
+
+  mutating func take(_ fix: Fix, after seconds: Double = 1) -> RouteTracker.Event {
+    clock += seconds
+    var fix = fix
+    fix.time = clock
+    return tracker.take(fix)
+  }
+
+  /// Drives north or south at 72 km/h, with a position each second.
+  mutating func drive(from: Double, to: Double, east: Double = 0) -> [RouteTracker.Event] {
+    let course = to > from ? 0.0 : 180
+    let steps = Int((abs(to - from) / 0.02).rounded())
+    return (0...steps).map { step in
+      let north = from + (to - from) * Double(step) / Double(max(steps, 1))
+      return take(fix(north, east, speed: 72, course: course))
+    }
+  }
+}
+
+private func tracker(_ kms: [Double] = [10]) -> Follower {
   let (path, places) = north(kms)
-  return RouteTracker(path, places: places)
+  return Follower(tracker: RouteTracker(path, places: places))
+}
+
+/// Past these points; a stop at each of the numbers, and the end at the last point.
+private func tracker(_ points: [Coordinate], stops: [Int]) -> Follower {
+  let ends = stops + [points.count - 1]
+  let route = Route(
+    path: points, distanceKm: 1, durationMin: 10, forTrucks: true, legEnds: ends)
+  return Follower(tracker: RouteTracker(DrivePath(route), places: ends.map { points[$0] }))
 }
 
 // MARK: - Following the route
 
 @Test func aPositionBesideTheRoadIsPutOnTheRoad() {
   var tracker = tracker()
-  #expect(tracker.take(fix(0.5, 0.01)) == .onRoute)
-  #expect(abs(tracker.km - 0.5) < 0.001)
-  #expect(tracker.lastFix == fix(0.5, 0.01))
+  #expect(tracker.take(fix(0.2, 0.01)) == .onRoute)
+  #expect(abs(tracker.km - 0.2) < 0.001)
 }
 
 @Test func onlyThreeInARowBesideTheRoadLeaveTheRoute() {
   var tracker = tracker()
-  #expect(tracker.take(fix(1)) == .onRoute)
+  #expect(tracker.drive(from: 0, to: 1).allSatisfy { $0 == .onRoute })
   #expect(tracker.take(fix(1.01, 0.2)) == .unsure)
   #expect(tracker.take(fix(1.02, 0.2)) == .unsure)
   #expect(tracker.take(fix(1.03)) == .onRoute)
@@ -57,18 +89,30 @@ private func tracker(_ kms: [Double] = [10]) -> RouteTracker {
 
 @Test func anInaccuratePositionSaysNothing() {
   var tracker = tracker()
-  _ = tracker.take(fix(1))
+  _ = tracker.drive(from: 0, to: 1)
+  let last = tracker.tracker.lastFix
   for accuracy in [51, 1000, .infinity, -1] as [Double] {
     for _ in 1...4 { #expect(tracker.take(fix(2, 5, accuracy: accuracy)) == .unsure) }
   }
-  #expect(tracker.lastFix == fix(1) && abs(tracker.km - 1) < 0.001)
+  #expect(tracker.tracker.lastFix == last && abs(tracker.km - 1) < 0.001)
   // A little inaccurate: further from the road still counts as on it.
   #expect(tracker.take(fix(1.1, 0.08, accuracy: 45)) == .onRoute)
 }
 
+// The phone sometimes gives its last position twice, or an older one again.
+@Test func anOldPositionSaysNothing() {
+  var tracker = tracker()
+  _ = tracker.drive(from: 0, to: 1)
+  let last = tracker.tracker.lastFix
+  for seconds in [0, 0, 0, -5, -5] as [Double] {
+    #expect(tracker.take(fix(0.5, 3), after: seconds) == .unsure)
+  }
+  #expect(tracker.tracker.lastFix == last)
+}
+
 @Test func drivingTheOtherWayLeavesTheRouteAndStandingDoesNot() {
   var tracker = tracker()
-  _ = tracker.take(fix(1))
+  _ = tracker.drive(from: 0, to: 1)
   // At a standstill the phone does not know which way it points.
   for _ in 1...4 { #expect(tracker.take(fix(1, speed: 2, course: 180)) == .onRoute) }
   _ = tracker.take(fix(1, course: 180))
@@ -78,62 +122,139 @@ private func tracker(_ kms: [Double] = [10]) -> RouteTracker {
 
 // There and back over one road: the truck must not jump to the way back.
 @Test func ofTwoPartsOnOneRoadTheTruckKeepsTheOneItIsOn() {
-  let route = Route(
-    path: [spot(0), spot(5), spot(0)], distanceKm: 10, durationMin: 10, forTrucks: true,
-    legEnds: [1, 2])
-  var tracker = RouteTracker(DrivePath(route), places: [spot(5), spot(0)])
-  for km in stride(from: 0.1, through: 4.9, by: 0.1) {
-    #expect(tracker.take(fix(km, speed: 5, course: nil)) == .onRoute)
+  var tracker = tracker([spot(0), spot(5), spot(0)], stops: [1])
+  for km in stride(from: 0.02, through: 4.94, by: 0.02) {
+    #expect(tracker.take(fix(km, speed: 5, course: nil), after: 15) == .onRoute)
     #expect(abs(tracker.km - km) < 0.001)
   }
+  _ = tracker.take(fix(4.99))
   #expect(tracker.visited == 1)
-  for km in stride(from: 4.9, through: 0.3, by: -0.1) {
-    #expect(tracker.take(fix(km, course: 180)) == .onRoute)
+  for km in stride(from: 4.98, through: 0.06, by: -0.02) {
+    #expect(tracker.take(fix(km, speed: 72, course: 180)) == .onRoute)
     #expect(abs(tracker.km - (10 - km)) < 0.001)
   }
   #expect(tracker.take(fix(0.02, course: 180)) == .arrived)
 }
 
+// It turns around before the stop: that is no reason to forget the stop.
+@Test func turningAroundBeforeAStopLeavesTheRoute() {
+  var tracker = tracker([spot(0), spot(5), spot(0)], stops: [1])
+  _ = tracker.drive(from: 0, to: 3)
+  let events = tracker.drive(from: 2.98, to: 2.5)
+  #expect(events.last == .offRoute && tracker.visited == 0)
+  #expect(tracker.km < 3.1)
+}
+
+// The stop lies a kilometer beside the main road, and the driver misses the side road.
+@Test func aMissedSideRoadDoesNotSkipTheStop() {
+  var tracker = tracker([spot(0), spot(2), spot(2, 1), spot(2), spot(6)], stops: [2])
+  _ = tracker.drive(from: 0, to: 2)
+  let events = tracker.drive(from: 2.02, to: 2.6)
+  #expect(events.last == .offRoute && tracker.visited == 0, "\(events)")
+}
+
+// From the depot to a customer and back: leaving the wrong way is not being back already.
+@Test func aRoundTripDoesNotEndAtItsStart() {
+  var tracker = tracker([spot(0), spot(0, 5), spot(0)], stops: [1])
+  let events = (1...10).map { tracker.take(fix(0, Double($0) * -0.006, speed: 20, course: 270)) }
+  #expect(!events.contains(.arrived) && tracker.visited == 0, "\(events)")
+}
+
+// A ramp that turns under itself: the road below crosses the one the truck is on.
+@Test(arguments: [40, 60, 80] as [Double], [0.06, 0.1]) func onALoopTheTruckDoesNotJumpAhead(
+  speed: Double, radius: Double
+) {
+  // North, three quarters of a circle to the right, and then to the west over the same place.
+  let circle = (0...54).map { step in
+    let turned = Double(step) * 5 * .pi / 180
+    return spot(1 + radius * sin(turned), radius - radius * cos(turned))
+  }
+  let points = [spot(0)] + circle + [spot(1 - radius, -2)]
+  let path = DrivePath(points)
+  let side = 0.005
+  for phase in 0..<20 {
+    var tracker = Follower(tracker: RouteTracker(path, places: [points.last!]))
+    var km = 0.01 + Double(phase) * 0.0005
+    while km < path.totalKm - 0.1 {
+      let way = path.heading(atKm: km), place = path.position(atKm: km)
+      // Five meters beside the line.
+      let right = (way + 90) * .pi / 180
+      let seen = Coordinate(
+        latitude: place.latitude + side * cos(right) / 111.195,
+        longitude: place.longitude + side * sin(right) / (111.195 * cos(52 * .pi / 180)))
+      _ = tracker.take(
+        Fix(coordinate: seen, accuracy: 5, speedKmh: speed, course: way, time: 0))
+      #expect(abs(tracker.km - km) < 0.04, "\(km) \(tracker.km)")
+      km += speed / 3600
+    }
+  }
+}
+
 @Test func afterATunnelTheTruckIsFoundFurtherOn() {
   var tracker = tracker()
-  _ = tracker.take(fix(1))
-  #expect(tracker.take(fix(6)) == .onRoute)
+  _ = tracker.drive(from: 0, to: 1)
+  #expect(tracker.take(fix(6, speed: 80), after: 230) == .onRoute)
   #expect(abs(tracker.km - 6) < 0.001)
 }
 
 @Test func aStopIsVisitedAlsoFromAParkingLotBesideTheRoad() {
   var tracker = tracker([2, 4, 10])
-  _ = tracker.take(fix(1.8))
+  _ = tracker.drive(from: 0, to: 1.8)
   #expect(tracker.visited == 0)
-  _ = tracker.take(fix(1.95, 0.12))
+  // Past it on another road is not a visit, standing there is.
+  _ = tracker.take(fix(1.95, 0.12, speed: 80))
+  #expect(tracker.visited == 0)
+  _ = tracker.take(fix(1.95, 0.12, speed: 0, course: nil))
   #expect(tracker.visited == 1)
-  // Driven past the next one, without having been near it for the phone.
-  _ = tracker.take(fix(4.5))
+  // The next one lies on the road itself.
+  #expect(tracker.drive(from: 1.95, to: 4).last == .onRoute)
   #expect(tracker.visited == 2)
-  #expect(tracker.take(fix(9.9)) == .onRoute)
+  #expect(tracker.drive(from: 4, to: 9.94).allSatisfy { $0 == .onRoute })
   #expect(tracker.visited == 2)
 }
 
-@Test func theEndCountsOnTheRoadAndBesideIt() {
+// In a traffic jam on the motorway beside a customer, who is still kilometers away by road.
+@Test func standingNearAStopThatIsFarByRoadIsNoVisit() {
+  var tracker = tracker([spot(0), spot(6), spot(6, 0.1), spot(2, 0.1), spot(1, 0.1)], stops: [3])
+  _ = tracker.drive(from: 0, to: 2)
+  for _ in 1...5 { #expect(tracker.take(fix(2, speed: 0, course: nil)) == .onRoute) }
+  #expect(tracker.visited == 0)
+}
+
+@Test func theEndCountsOnTheRoadAndParkedBesideIt() {
   var onRoad = tracker()
-  #expect(onRoad.take(fix(9.94)) == .onRoute)
+  #expect(onRoad.drive(from: 0, to: 9.94).allSatisfy { $0 == .onRoute })
   #expect(onRoad.take(fix(9.96)) == .arrived)
   var beside = tracker()
-  _ = beside.take(fix(9.8))
-  #expect(beside.take(fix(9.95, 0.12)) == .arrived)
-  // Near the end, but a stop is still to come.
-  let route = Route(
-    path: [spot(0.3), spot(5), spot(0)], distanceKm: 10, durationMin: 10, forTrucks: true,
-    legEnds: [1, 2])
-  var early = RouteTracker(DrivePath(route), places: [spot(5), spot(0)])
-  #expect(early.take(fix(0.05, 0.1)) == .unsure)
+  _ = beside.drive(from: 0, to: 9.8)
+  // Passing by does not end it, and neither does a single position.
+  #expect(beside.take(fix(9.9, 0.12)) == .unsure)
+  #expect(beside.take(fix(9.92, 0.12)) == .unsure)
+  #expect(beside.take(fix(9.94, 0.12)) == .offRoute)
+  #expect(beside.take(fix(9.95, 0.12, speed: 0, course: nil)) == .arrived)
+}
+
+// The last turn is missed, and the gate is just across the canal.
+@Test func standingNearTheEndThatIsFarByRoadIsNoArrival() {
+  var tracker = tracker([spot(0), spot(1), spot(1, 2), spot(1.5, 2), spot(1.5, 0.1)], stops: [])
+  _ = tracker.drive(from: 0, to: 1)
+  let events = tracker.drive(from: 1.02, to: 1.5)
+  #expect(events.last == .offRoute)
+  for _ in 1...5 { #expect(tracker.take(fix(1.5, speed: 0, course: nil)) == .offRoute) }
 }
 
 // MARK: - Between two positions
 
+/// At 1 km after 100 seconds, with 20 meters a second.
+private func atOne() -> RouteTracker {
+  var follower = tracker()
+  follower.clock = 49
+  _ = follower.drive(from: 0, to: 1)
+  return follower.tracker
+}
+
 @Test func betweenPositionsTheTruckDrivesOnSmoothly() {
-  var tracker = tracker()
-  _ = tracker.take(fix(1, speed: 72, time: 100))
+  var tracker = atOne()
   var km = 1.0
   var steps: [Double] = []
   for frame in 1...300 {
@@ -152,8 +273,7 @@ private func tracker(_ kms: [Double] = [10]) -> RouteTracker {
 }
 
 @Test func withoutPositionsTheTruckStopsAndNeverGoesBack() {
-  var tracker = tracker()
-  _ = tracker.take(fix(1, speed: 72, time: 100))
+  var tracker = atOne()
   var km = 1.0
   for frame in 1...600 {
     let next = tracker.shownKm(after: km, now: 100 + Double(frame) / 60, for: 1.0 / 60)
@@ -169,9 +289,11 @@ private func tracker(_ kms: [Double] = [10]) -> RouteTracker {
 }
 
 @Test func theShownTruckNeverPassesTheEnd() {
-  var tracker = tracker([1])
-  _ = tracker.take(fix(0.93, speed: 80, time: 0))
-  var km = 0.93
+  var follower = tracker([1])
+  follower.clock = -48
+  _ = follower.drive(from: 0, to: 0.94)
+  let tracker = follower.tracker
+  var km = 0.94
   for frame in 1...180 { km = tracker.shownKm(after: km, now: Double(frame) / 60, for: 1.0 / 60) }
   // Only a real position near the end means that you are there.
   #expect(km < 1 && km > 0.95)
@@ -191,6 +313,8 @@ private func tracker(_ kms: [Double] = [10]) -> RouteTracker {
   #expect(known.speedKmh == 72 && abs(known.time - 49.6) < 0.001)
   let unknown = Fix(location(accuracy: -1, speed: -1, course: -1), now: 50, date: now)
   #expect(unknown.accuracy == .infinity && unknown.speedKmh == nil && unknown.course == nil)
+  // The phone begins with its last position, also when that is hours old.
+  #expect(known.isFresh(at: 59) && !known.isFresh(at: 61))
 }
 
 // MARK: - The whole drive
@@ -265,6 +389,18 @@ private func encoded(_ points: [(Double, Double)]) -> String {
   return map
 }
 
+/// Drives north, with a position each second at 72 km/h. The time it is then.
+@MainActor private func go(
+  _ map: MapModel, _ phone: FakePhone, from: Double = 0, to: Double, at begin: Double
+) async -> Double {
+  let steps = Int(((to - from) / 0.02).rounded())
+  for step in 0...steps {
+    let north = from + (to - from) * Double(step) / Double(max(steps, 1))
+    await give(map, phone, fix(north, speed: 72, time: begin + Double(step)))
+  }
+  return begin + Double(steps)
+}
+
 /// Gives the drive a position and lets it take that in.
 @MainActor private func give(_ map: MapModel, _ phone: FakePhone, _ fix: Fix) async {
   phone.listeners.last?.yield(fix)
@@ -291,13 +427,13 @@ private func encoded(_ points: [(Double, Double)]) -> String {
   phone.first = []
   let run = Task { await map.runPhone() }
   for _ in 0..<20 { await Task.yield() }
-  await give(map, phone, fix(0.4, speed: 72, time: 10))
+  await give(map, phone, fix(0.35, speed: 72, time: 10))
   #expect(map.speedKmh == 72)
   // It glides there, and drives on meanwhile: 20 meters a second.
   settle(map, from: 10, seconds: 0.1)
-  #expect(away(map, from: spot(0.4)) > 100)
+  #expect(away(map, from: spot(0.35)) > 100)
   settle(map, from: 10.1, seconds: 2.4)
-  #expect(away(map, from: spot(0.45)) < 3, "\(away(map, from: spot(0.45)))")
+  #expect(away(map, from: spot(0.4)) < 3, "\(away(map, from: spot(0.4)))")
   #expect(map.notice == nil)
 
   // The clock of the simulation moves nothing.
@@ -306,9 +442,9 @@ private func encoded(_ points: [(Double, Double)]) -> String {
   #expect(map.drivenKm == km)
 
   map.stopRoute()
-  #expect(map.myLocation == spot(0.4))
+  #expect(map.myLocation == spot(0.35))
   await give(map, phone, fix(0.5, time: 11))
-  #expect(map.truckPosition == spot(0.4))
+  #expect(map.truckPosition == spot(0.35))
   run.cancel()
 }
 
@@ -322,8 +458,10 @@ private func encoded(_ points: [(Double, Double)]) -> String {
   let run = Task { await map.runPhone() }
   for _ in 0..<20 { await Task.yield() }
   // Past the stop, and then to the east.
-  await give(map, phone, fix(2.1, time: 0))
-  for second in 1...3 { await give(map, phone, fix(2.1, 0.3, course: 90, time: Double(second))) }
+  let time = await go(map, phone, to: 2.1, at: 1)
+  for second in 1...3 {
+    await give(map, phone, fix(2.1, 0.3, course: 90, time: time + Double(second)))
+  }
   for _ in 0..<200 where await http.requests.count == asked { await Task.yield() }
   let question = try #require(await http.requests.last?.httpBody)
   let text = try #require(String(data: question, encoding: .utf8))
@@ -334,7 +472,7 @@ private func encoded(_ points: [(Double, Double)]) -> String {
   for _ in 0..<200 where map.notice != nil { await Task.yield() }
   #expect(map.notice == nil && map.isDriving && map.drivenKm < 0.001)
   #expect(map.route?.path.count == 2)
-  settle(map, from: 3)
+  settle(map, from: time + 3)
   #expect(away(map, from: spot(2.1, 0.3)) < 45)
   run.cancel()
 }
@@ -351,6 +489,8 @@ private struct Asked: Decodable {
   phone.first = [fix(0)]
   #expect(await map.startRoute())
   let asked = await http.requests.count
+  // The truck stands there from the start.
+  phone.first = []
   let run = Task { await map.runPhone() }
   for _ in 0..<20 { await Task.yield() }
   for second in 1...10 {
@@ -385,12 +525,15 @@ private struct Asked: Decodable {
     for _ in 0..<50 { await Task.yield() }
   }
   let tries = await http.requests.count - asked
-  #expect(tries >= 3 && tries <= 5, "\(tries)")
+  // After ten seconds again, and not at every position.
+  #expect(tries == 3, "\(tries)")
+  #expect(map.next == nil)
   #expect(map.notice == .newRoute)
   #expect(map.isDriving)
   working.on = true
+  // The driver waits for it: standing still it asks too.
   for second in 31...45 {
-    await give(map, phone, fix(0.5, 0.2 + Double(second) * 0.014, course: 90, time: Double(second)))
+    await give(map, phone, fix(0.5, 0.62, speed: 0, course: nil, time: Double(second)))
     for _ in 0..<50 { await Task.yield() }
   }
   #expect(map.notice == nil)
@@ -412,15 +555,15 @@ private final class Flag: Sendable {
   #expect(await map.startRoute())
   let run = Task { await map.runPhone() }
   for _ in 0..<20 { await Task.yield() }
-  await give(map, phone, fix(1, speed: 72, time: 100))
+  #expect(await go(map, phone, to: 1, at: 50) == 100)
   settle(map, from: 100, seconds: 10)
   #expect(map.notice == .searchingGPS && map.speedKmh == nil)
   let km = map.drivenKm
   settle(map, from: 110, seconds: 5)
   #expect(map.drivenKm == km || map.drivenKm - km < 0.0001)
   // Out of the tunnel, 4 kilometers on.
-  await give(map, phone, fix(5, speed: 72, time: 116))
-  settle(map, from: 116, seconds: 1.5)
+  await give(map, phone, fix(5, speed: 72, time: 300))
+  settle(map, from: 300, seconds: 1.5)
   #expect(map.notice == nil && map.speedKmh == 72)
   #expect(away(map, from: spot(5.03)) < 5, "\(away(map, from: spot(5.03)))")
   run.cancel()
@@ -428,17 +571,21 @@ private final class Flag: Sendable {
 
 @MainActor @Test(.timeLimit(.minutes(1))) func arrivingEndsIt() async {
   let phone = FakePhone()
-  let map = await realDrive(phone, stops: [])
+  let map = await realDrive(phone, stops: [], end: 1)
   phone.first = [fix(0)]
   #expect(await map.startRoute())
   let run = Task { await map.runPhone() }
   for _ in 0..<20 { await Task.yield() }
-  await give(map, phone, fix(9.97, time: 1))
+  let time = await go(map, phone, to: 0.93, at: 1)
+  await give(map, phone, fix(0.97, 0.01, time: time + 2))
+  // No refresh of the screen follows any more: the map is there at once.
+  #expect(map.truckPosition == spot(0.97, 0.01))
+  #expect(map.camera == .follow(spot(0.97, 0.01), heading: map.mapHeading))
   #expect(map.hasArrived && map.remainingKm == 0 && map.next == nil && map.speedKmh == 0)
-  phone.listeners.last?.yield(fix(9.98, time: 2))
+  phone.listeners.last?.yield(fix(0.98, time: time + 3))
   await run.value
   map.stopRoute()
-  #expect(map.myLocation == spot(9.97) && !map.isDriving)
+  #expect(map.myLocation == spot(0.97, 0.01) && !map.isDriving)
 }
 
 // A car route could lead under a bridge that is too low.
@@ -480,4 +627,59 @@ private final class Flag: Sendable {
   #expect(!DriveSettings(defaults: defaults).simulates)
   settings.simulates = true
   #expect(DriveSettings(defaults: defaults).simulates)
+}
+
+// At a traffic light, or before leaving, the phone may have nothing new to tell.
+@MainActor @Test(.timeLimit(.minutes(1))) func standingStillIsNoSearchForGPS() async {
+  let phone = FakePhone()
+  let map = await realDrive(phone)
+  phone.first = [fix(0)]
+  #expect(await map.startRoute())
+  let run = Task { await map.runPhone() }
+  for _ in 0..<20 { await Task.yield() }
+  _ = await go(map, phone, to: 0.98, at: 50)
+  await give(map, phone, fix(1, speed: 0, course: nil, time: 100))
+  settle(map, from: 100, seconds: 20)
+  #expect(map.notice == nil && map.speedKmh == 0)
+  // But not for ever: it could have lost the truck.
+  settle(map, from: 120, seconds: 15)
+  #expect(map.notice == .searchingGPS && map.speedKmh == nil)
+  run.cancel()
+}
+
+// A traffic jam on the wrong road: slower than the phone knows its course.
+@MainActor @Test(.timeLimit(.minutes(1))) func crawlingOnTheWrongRoadGetsANewRouteToo() async {
+  let phone = FakePhone()
+  let http = FakeHTTP(straight)
+  let map = await realDrive(phone, http: http)
+  phone.first = [fix(0)]
+  #expect(await map.startRoute())
+  let run = Task { await map.runPhone() }
+  for _ in 0..<20 { await Task.yield() }
+  let time = await go(map, phone, to: 0.5, at: 1)
+  let asked = await http.requests.count
+  // 7 km/h is 2 meters each second.
+  for second in 1...90 {
+    let east = Double(second) * 0.002
+    await give(map, phone, fix(0.5, east, speed: 7, course: 90, time: time + Double(second)))
+  }
+  #expect(await http.requests.count == asked + 1)
+  run.cancel()
+}
+
+// The map asks the phone where it is as soon as a real drive starts.
+extension SafetyTests {
+  @Test func theAppFollowsThePhoneDuringARealDrive() async throws {
+    let (defaults, remove) = scratchDefaults()
+    defer { remove() }
+    let phone = FakePhone()
+    phone.first = [fix(0)]
+    let map = await realDrive(phone)
+    let window = try app(map, defaults)
+    defer { window.isHidden = true }
+    let before = phone.listeners.count
+    #expect(await map.startRoute())
+    // One for the start, and one for the drive.
+    try await until { phone.listeners.count == before + 2 }
+  }
 }

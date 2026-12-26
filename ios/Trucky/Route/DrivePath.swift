@@ -96,7 +96,7 @@ struct DrivePath: Sendable {
   }
 
   /// The place on the road nearest to a spot, between two distances from the start. `heading`: only
-  /// pieces that do not go the opposite way. `near`: when more pieces are about as near, as on a
+  /// pieces that go about that way. `near`: when more pieces are about as near, as on a
   /// road that is driven twice, the one closest to this distance from the start.
   func nearest(
     to spot: Coordinate, from: Double = 0, to: Double = .infinity, heading: Double? = nil,
@@ -118,7 +118,7 @@ struct DrivePath: Sendable {
       // A kilometer further along the road weighs as much as 5 meters beside it.
       let cost = meters + (near.map { abs(km - $0) * 5 } ?? 0)
       guard cost < lowest else { continue }
-      if let heading, let way = a.heading(to: b), abs(shortestTurn(from: way, to: heading)) > 100 {
+      if let heading, let way = a.heading(to: b), abs(shortestTurn(from: way, to: heading)) > 70 {
         continue
       }
       lowest = cost

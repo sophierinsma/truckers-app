@@ -51,9 +51,11 @@ final class MapModel {
   private var offRoad: Fix?
   /// What is left of a jump: the truck is drawn this far from where it is.
   private var slip = Slip()
-  /// The question for a new route, and where and when the last one was asked.
+  /// The question for a new route that is under way, and how the last one went.
   @ObservationIgnored private var rerouting: Task<Void, Never>?
-  @ObservationIgnored private var asked: Fix?
+  @ObservationIgnored private var lastQuestion: (time: Double, failed: Bool)?
+  /// Where the truck was when it was on the route last, or asked for a new one.
+  @ObservationIgnored private var anchor: Fix?
 
   #if DEBUG
     /// Where the drive of a capture holds still.
@@ -121,7 +123,9 @@ final class MapModel {
   /// What you have to do next, if that is known: which way in degrees to the right, how far it is,
   /// and the street, the signpost or the name of the place.
   var next: (maneuver: Maneuver, degrees: Double, km: Double, text: String)? {
-    guard !hasArrived, let drive, let (maneuver, km) = drive.path.next(atKm: drivenKm) else {
+    // Off the route its turns help nobody; but before the first meter they say where to begin.
+    guard !hasArrived, offRoad == nil || drivenKm == 0, let drive,
+      let (maneuver, km) = drive.path.next(atKm: drivenKm) else {
       return nil
     }
     var text = maneuver.text
@@ -249,7 +253,7 @@ final class MapModel {
     let real = settings?.simulates == false
     return await routing.result(for: .route) { [self] in
       // Since the app started you may have driven a long way.
-      if real, let now = await phonePosition() { myLocation = now }
+      if real, let now = await freshPosition() { myLocation = now }
       return try? await router.route(
         through: (myLocation.map { [$0] } ?? []) + places.map(\.coordinate), trucksOnly: real)
     } use: { route in
@@ -257,7 +261,8 @@ final class MapModel {
       drivenKm = 0
       slip = Slip()
       offRoad = nil
-      asked = nil
+      anchor = nil
+      lastQuestion = nil
       #if DEBUG
         if let km = captureDrivenKm { drivenKm = km }
       #endif
@@ -323,6 +328,12 @@ final class MapModel {
     }
   }
 
+  /// Where the phone is now; nil when it cannot find that out.
+  private func freshPosition() async -> Coordinate? {
+    if let good = await phonePosition() { return good }
+    return try? await locationFinder.find()
+  }
+
   /// A position of the phone from the first few seconds that is good enough to start from.
   private func phonePosition() async -> Coordinate? {
     let positions = phone.positions()
@@ -346,11 +357,17 @@ final class MapModel {
     guard var tracker, let drive else { return }
     let event = tracker.take(fix)
     self.tracker = tracker
+    // Too inaccurate or too old to say anything.
+    guard tracker.lastFix == fix else { return }
+    anchor = anchor ?? fix
+    var here = fix
+    here.course = tracker.course
     switch event {
     case .unsure:
-      if offRoad != nil, tracker.lastFix == fix { glide { offRoad = fix } }
+      if offRoad != nil { glide { offRoad = here } }
     case .onRoute:
       leaveRerouting()
+      anchor = fix
       if offRoad != nil {
         glide {
           offRoad = nil
@@ -358,27 +375,32 @@ final class MapModel {
         }
       }
     case .offRoute:
-      glide { offRoad = fix }
-      reroute(from: fix, past: Array(drive.places.dropFirst(tracker.visited)))
+      glide { offRoad = here }
+      reroute(from: here, past: Array(drive.places.dropFirst(tracker.visited)))
     case .arrived:
       leaveRerouting()
-      glide {
-        offRoad = nil
-        drivenKm = drive.path.totalKm
-      }
+      // No refresh of the screen follows any more: at once where the phone is.
+      slip = Slip()
+      offRoad = here
+      drivenKm = drive.path.totalKm
+      follow()
     }
-    speedKmh = hasArrived ? 0 : tracker.lastFix?.speedKmh
+    speedKmh = hasArrived ? 0 : fix.speedKmh
   }
 
-  /// Asks for a route from here past what is left. Not while standing still, as when parked beside
-  /// the road, and not again before the truck is somewhere else.
+  /// Asks for a route from here past what is left. Not when parked beside the road: only when the
+  /// truck drives or has gone on, and not again before it is somewhere else. A question that
+  /// failed is asked again after a while, also when the driver stands still to wait for it.
   private func reroute(from fix: Fix, past places: [Place]) {
-    guard rerouting == nil, (fix.speedKmh ?? 0) >= RouteTracker.moving else { return }
-    if let asked {
-      let far = distanceKm(asked.coordinate, fix.coordinate) >= 0.1
-      guard far, fix.time - asked.time >= 5 else { return }
+    guard rerouting == nil else { return }
+    let far = anchor.map { distanceKm($0.coordinate, fix.coordinate) >= 0.1 } ?? false
+    if let last = lastQuestion {
+      guard fix.time - last.time >= (last.failed ? 10 : 5), last.failed || far else { return }
+    } else {
+      guard far || RouteTracker.moves(fix) else { return }
     }
-    asked = fix
+    anchor = fix
+    lastQuestion = (fix.time, failed: true)
     notice = .newRoute
     rerouting = Task { [router] in
       let route = try? await router.route(
@@ -386,21 +408,22 @@ final class MapModel {
         trucksOnly: true)
       guard !Task.isCancelled, isDriving else { return }
       rerouting = nil
-      if let route { change(to: route, past: places) }
+      if let route { change(to: route, past: places, since: fix.time) }
     }
   }
 
-  private func change(to route: Route, past places: [Place]) {
+  private func change(to route: Route, past places: [Place], since: Double) {
     let last = tracker?.lastFix
     let path = DrivePath(route)
     leaveRerouting()
+    lastQuestion?.failed = false
     glide {
       drive = Drive(
         path: path, places: places, durationMin: route.durationMin, forTrucks: route.forTrucks)
       drivenKm = 0
       offRoad = nil
     }
-    tracker = RouteTracker(path, places: places.map(\.coordinate))
+    tracker = RouteTracker(path, places: places.map(\.coordinate), since: since)
     // Meanwhile the truck drove on.
     if let last { take(last) }
     if let tracker, offRoad == nil, !hasArrived { glide { drivenKm = tracker.km } }
@@ -421,8 +444,10 @@ final class MapModel {
     }
     slip.fade(for: seconds)
     let blind = tracker.lastFix.map { now - $0.time } ?? .infinity
-    if blind > RouteTracker.longestBlind { speedKmh = nil }
-    if notice != .newRoute { notice = blind > 5 ? .searchingGPS : nil }
+    // Standing still, the phone may have nothing new to tell for a while.
+    let stands = tracker.lastFix.map { !RouteTracker.moves($0) } ?? true
+    if blind > (stands ? 30 : RouteTracker.longestBlind) { speedKmh = nil }
+    if notice != .newRoute { notice = blind > (stands ? 30 : 5) ? .searchingGPS : nil }
     turnMap(for: seconds)
     follow()
   }
@@ -444,7 +469,9 @@ final class MapModel {
 
   /// The map turns after the truck: softly, and never so fast that you lose your way on it.
   private func turnMap(for seconds: Double) {
-    let turn = shortestTurn(from: mapHeading, to: truckHeading) * (1 - exp(-seconds / 0.35))
+    let left = shortestTurn(from: mapHeading, to: truckHeading)
+    guard abs(left) > 0.01 else { return }
+    let turn = left * (1 - exp(-seconds / 0.35))
     let most = 150 * seconds
     mapHeading = (mapHeading + min(max(turn, -most), most) + 360)
       .truncatingRemainder(dividingBy: 360)
@@ -457,7 +484,10 @@ final class MapModel {
   }
 
   private func follow() {
-    if let truckPosition { camera = .follow(truckPosition, heading: mapHeading) }
+    guard let truckPosition else { return }
+    let move = CameraMove.follow(truckPosition, heading: mapHeading)
+    // Standing still there is nothing to do for the map.
+    if move != camera { camera = move }
   }
 }
 

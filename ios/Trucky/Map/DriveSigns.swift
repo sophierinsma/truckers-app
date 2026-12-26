@@ -141,7 +141,7 @@ struct SpeedSigns: View {
       Text(verbatim: number)
         .font(.system(size: size, weight: .heavy))
         .monospacedDigit()
-      Text(verbatim: "km/h")
+      Text(t(.speedUnit))
         .font(.system(size: 10, weight: .semibold))
         .opacity(0.7)
     }

@@ -539,6 +539,7 @@ func whatLiesAheadIsUpAndTheTruckStaysOnItsPlace(heading: Double, covered: CGFlo
   view.layoutIfNeeded()
   #expect(view.showsCompass)
   #expect(view.rects.count == 1)
+  #expect(abs(shortestTurn(from: 0, to: view.camera.heading)) < 0.1)
 }
 
 // The edge is only there to be drawn in time: on the screen everything is where it would be on

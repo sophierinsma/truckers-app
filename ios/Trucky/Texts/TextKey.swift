@@ -133,6 +133,7 @@ enum TextKey: String, CaseIterable {
   case developer
   case simulateDrive
   case simulateDriveHint
+  case speedUnit
 }
 
 /// Where `t` finds the texts. The tests set another language here.

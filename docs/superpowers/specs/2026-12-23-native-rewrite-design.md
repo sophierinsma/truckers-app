@@ -325,8 +325,9 @@ this, so Sophie checks it as something new.
   past the stops that are left. It needs our server: a car route could lead a truck under a low
   bridge, so without a truck route the drive does not start.
 - **In a real drive** a position counts when it is within 50 meters sure. Three in a row beside the
-  route mean that the truck left it. A stop counts as visited within 150 meters, because parking is
-  often beside the road. In a tunnel the truck drives on for 3 seconds and then waits; the card at the
+  route mean that the truck left it. A stop counts as visited on the route itself, or when the truck
+  stands within 150 meters of it, because parking is often beside the road. Passing by at speed is no
+  visit, and a stop is never skipped: a new route goes past it again until the truck has been there. In a tunnel the truck drives on for 3 seconds and then waits; the card at the
   top says that it searches for GPS, or that a new route is being planned.
 - Real driving works while the app is open: it does not follow the phone in the background.
 - Without our server the simulation still drives a car route, without directions and limits.

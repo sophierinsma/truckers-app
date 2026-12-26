@@ -3041,7 +3041,36 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maximumsnelheid: {limit} km/h"
+            "value" : "Maximumsnelheid: {limit} km/u"
+          }
+        }
+      }
+    },
+    "speedUnit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km/h"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km/h"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km/h"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km/u"
           }
         }
       }
@@ -3795,7 +3824,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jouw snelheid: {speed} km/h"
+            "value" : "Jouw snelheid: {speed} km/u"
           }
         }
       }

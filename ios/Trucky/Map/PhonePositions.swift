@@ -43,7 +43,9 @@ struct PhonePositions: PositionSource {
 extension PositionListener: @preconcurrency CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard let last = locations.last else { return }
-    fixes.yield(Fix(last, now: CACurrentMediaTime()))
+    let now = CACurrentMediaTime()
+    let fix = Fix(last, now: now)
+    if fix.isFresh(at: now) { fixes.yield(fix) }
   }
 
   /// Not finding it for a while is no reason to stop: it goes on trying.
@@ -51,6 +53,9 @@ extension PositionListener: @preconcurrency CLLocationManagerDelegate {
 }
 
 extension Fix {
+  /// The phone begins with its last position, also when that is hours old.
+  func isFresh(at now: Double) -> Bool { now - time <= 10 }
+
   /// `now`: the time on the clock of the screen. A position can be older than the moment it comes.
   init(_ location: CLLocation, now: Double, date: Date = Date()) {
     self.init(

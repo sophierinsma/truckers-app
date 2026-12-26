@@ -25,50 +25,103 @@ struct RouteTracker {
   private static let beside = 40.0
   /// So many positions in a row beside the route mean that the truck left it.
   private static let misses = 3
-  /// This near to a stop, in a straight line, it counts as visited: parking is often beside the road.
-  static let stopReach = 150.0
+  /// Standing this near to a place, in a straight line, the truck has reached it: parking is often
+  /// beside the road.
+  private static let parkingReach = 150.0
+  /// But only when it is not further than this by road, in km.
+  private static let nearByRoad = 0.5
+  /// On the road itself a place is reached this far before it, in km.
+  private static let there = 0.05
   /// Without a position for so long the truck stands still on the map.
   static let longestBlind = 3.0
-  /// Faster than this the phone knows for sure that it moves, and which way.
+  /// From this speed the phone knows for sure that it moves, and which way. In km/h.
   static let moving = 10.0
 
   private let path: DrivePath
-  /// Where the stops and the end are, and how many of them the truck has visited.
+  /// The stops and the end, where they are along the route, and how many the truck has reached.
   private let places: [Coordinate]
+  private let placeKms: [Double]
   private(set) var visited = 0
   /// How far along the route the last position was.
   private(set) var km = 0.0
   private(set) var lastFix: Fix?
+  /// The last way it moved for sure: at a standstill the phone does not know it.
+  private(set) var course: Double?
   /// The last one on the route: from there the truck is drawn further.
   private var onRoad: Fix?
+  /// When the drive along this route began.
+  private var begin: Double?
   private var missed = 0
 
-
-  init(_ path: DrivePath, places: [Coordinate]) {
+  /// `since`: when the truck was at the start of the route, if that is a while ago.
+  init(_ path: DrivePath, places: [Coordinate], since: Double? = nil) {
     self.path = path
     self.places = places
+    begin = since
+    if path.stopKms.count == places.count {
+      placeKms = path.stopKms
+    } else {
+      // Without directions: where the route comes nearest, one after the other.
+      var from = 0.0
+      placeKms = places.indices.map { index in
+        guard index < places.count - 1 else { return path.totalKm }
+        from = path.nearest(to: places[index], from: from)?.km ?? from
+        return from
+      }
+    }
   }
 
   mutating func take(_ fix: Fix) -> Event {
     guard fix.accuracy >= 0, fix.accuracy <= Self.worstAccuracy else { return .unsure }
+    // The phone can give the same position twice, or an older one again.
+    if let lastFix, fix.time <= lastFix.time { return .unsure }
+    if Self.moves(fix), let way = fix.course { course = way }
+    let found = find(fix)
     lastFix = fix
-    visit(fix)
-    let moves = (fix.speedKmh ?? 0) >= Self.moving
-    let reach = Self.beside + fix.accuracy
-    guard let found = find(fix, heading: moves ? fix.course : nil, reach: reach) else {
-      // The end can lie away from the road: on a parking lot, or behind a gate.
-      if let end = places.last, visited >= places.count - 1, near(fix, end) { return .arrived }
+    if let found {
+      missed = 0
+      km = found
+      onRoad = fix
+    } else {
       missed += 1
-      return missed >= Self.misses ? .offRoute : .unsure
     }
-    missed = 0
-    km = found
-    onRoad = fix
-    // Past a stop is visited too, also without having been near it.
-    while visited < min(path.stopKms.count, places.count) - 1, km > path.stopKms[visited] + 0.05 {
+    while visited < places.count - 1, hasReached(visited, fix, onRoute: found != nil) {
       visited += 1
     }
-    return path.totalKm - km < 0.05 ? .arrived : .onRoute
+    if visited == places.count - 1, hasReached(visited, fix, onRoute: found != nil) {
+      return .arrived
+    }
+    if found != nil { return .onRoute }
+    return missed >= Self.misses ? .offRoute : .unsure
+  }
+
+  static func moves(_ fix: Fix) -> Bool { (fix.speedKmh ?? 0) >= moving }
+
+  private func hasReached(_ index: Int, _ fix: Fix, onRoute: Bool) -> Bool {
+    let left = placeKms[index] - km
+    if onRoute, left < Self.there { return true }
+    // Passing by is not a visit. And the end only counts when it is sure that the truck is
+    // parked beside the route: nothing follows it any more after that.
+    guard !Self.moves(fix), left < Self.nearByRoad else { return false }
+    guard index < places.count - 1 || missed >= Self.misses else { return false }
+    return distanceKm(fix.coordinate, places[index]) * 1000 <= Self.parkingReach
+  }
+
+  /// Where on the route the truck is. Only as far as it can have driven since it was on the route
+  /// last, because a route can cross itself or come back over the same road. And not past a stop
+  /// it still has to go to.
+  private mutating func find(_ fix: Fix) -> Double? {
+    let begin = begin ?? fix.time
+    self.begin = begin
+    let speed = max(fix.speedKmh ?? 100, lastFix?.speedKmh ?? 0) + 20
+    let driven = speed * max(0, fix.time - (onRoad?.time ?? begin)) / 3600
+    let far = km + (onRoad == nil ? 0.3 : 0.1) + driven
+    let next = visited < placeKms.count ? placeKms[visited] : path.totalKm
+    let found = path.nearest(
+      to: fix.coordinate, from: max(0, km - 0.1), to: max(km, min(far, next)), heading: course,
+      near: km)
+    guard let found, found.meters <= Self.beside + fix.accuracy else { return nil }
+    return found.km
   }
 
   /// How far along the route to draw the truck, a refresh of the screen after it was drawn at
@@ -81,26 +134,9 @@ struct RouteTracker {
     // Far off, as after a tunnel: there at once.
     guard abs(target - shown) < 0.15 else { return target }
     let ahead = shown + (age < Self.longestBlind ? speed * seconds : 0)
-    let next = ahead + (target - ahead) * (1 - exp(-seconds / 0.7))
     // Only a position near the end means that the truck is there.
-    return max(shown, min(next, path.totalKm - 0.01))
-  }
-
-  /// First close to where the truck was: two parts of a route can lie on the same road.
-  private func find(_ fix: Fix, heading: Double?, reach: Double) -> Double? {
-    let close = path.nearest(
-      to: fix.coordinate, from: max(0, km - 0.1), to: km + 1, heading: heading, near: km)
-    if let close, close.meters <= reach { return close.km }
-    let any = path.nearest(to: fix.coordinate, from: max(0, km - 0.1), heading: heading, near: km)
-    if let any, any.meters <= reach { return any.km }
-    return nil
-  }
-
-  private mutating func visit(_ fix: Fix) {
-    while visited < places.count - 1, near(fix, places[visited]) { visited += 1 }
-  }
-
-  private func near(_ fix: Fix, _ place: Coordinate) -> Bool {
-    distanceKm(fix.coordinate, place) * 1000 <= Self.stopReach
+    let next = min(ahead + (target - ahead) * (1 - exp(-seconds / 0.7)), path.totalKm - 0.01)
+    // Less than a millimeter: it stands, and nothing has to be drawn again.
+    return next - shown < 1e-6 ? shown : next
   }
 }
