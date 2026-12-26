@@ -415,7 +415,7 @@ func distancesAreWrittenAsToFixedDoes(km: Double, text: String) {
 private let home = Coordinate(latitude: 52.0894, longitude: 5.11)
 
 private func stops(_ http: some HTTP) -> TruckStops {
-  TruckStops(http: http, server: URL(string: "http://server.invalid"), pause: { _ in })
+  TruckStops(http: http, server: OwnServer(url: URL(string: "http://server.invalid")!), pause: { _ in })
 }
 
 private func answer(_ names: [String]) -> Data {

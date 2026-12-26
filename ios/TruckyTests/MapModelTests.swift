@@ -65,7 +65,7 @@ private struct HeldFinder: LocationFinder {
 
 @MainActor private func model(
   _ http: any HTTP = FakeHTTP { _ in carRoute }, finder: any LocationFinder = Finder(),
-  server: URL? = nil, geocoder: FakeGeocoder = FakeGeocoder()
+  server: OwnServer? = nil, geocoder: FakeGeocoder = FakeGeocoder()
 ) -> MapModel {
   MapModel(
     search: PlaceSearch(http: http, geocoder: geocoder),
@@ -509,7 +509,7 @@ func cancellingOneOfTwoCallsLeavesTheOther(cancelled: Int) async throws {
   // Two points, in the format with 6 decimals.
   let answer = json(
     #"{"routes":[{"distance":1,"duration":1,"geometry":"_p~iF~ps|U_ulLnnqC"}]}"#)
-  let map = model(FakeHTTP { _ in answer }, server: URL(string: "http://route.test"))
+  let map = model(FakeHTTP { _ in answer }, server: OwnServer(url: URL(string: "http://route.test")!))
   await map.findLocation()
   #expect(await map.startRoute())
   #expect(map.routeIsForTrucks)

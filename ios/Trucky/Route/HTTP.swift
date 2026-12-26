@@ -44,6 +44,22 @@ func withDeadline<T: Sendable>(
   }
 }
 
+/// Our own server for truck routes and truck stops.
+struct OwnServer: Equatable, Sendable {
+  var url: URL
+  /// Lets this app in on a server on the internet. No other service gets to see it.
+  var key: String?
+
+  func request(_ path: String, query: [URLQueryItem] = [], timeout: TimeInterval) -> URLRequest {
+    var address = url.appending(path: path)
+    // Without the check an empty list still adds a "?".
+    if !query.isEmpty { address.append(queryItems: query) }
+    var request = URLRequest(service: address, timeout: timeout)
+    if let key { request.setValue(key, forHTTPHeaderField: "X-Api-Key") }
+    return request
+  }
+}
+
 extension URLRequest {
   /// A request to one of the services. The map services ask apps to say who they are.
   init(service url: URL, timeout: TimeInterval) {

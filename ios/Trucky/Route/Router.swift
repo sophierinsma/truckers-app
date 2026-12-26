@@ -23,9 +23,9 @@ struct TruckProfile: Encodable, Sendable {
 /// Plans a truck route on our own server, or else a car route with OSRM.
 struct Router {
   private let http: any HTTP
-  private let server: URL?
+  private let server: OwnServer?
 
-  init(http: any HTTP, server: URL?) {
+  init(http: any HTTP, server: OwnServer?) {
     self.http = http
     self.server = server
   }
@@ -41,7 +41,7 @@ struct Router {
     return try await carRoute(points)
   }
 
-  private func truckRoute(_ server: URL, _ points: [Coordinate]) async throws -> Route {
+  private func truckRoute(_ server: OwnServer, _ points: [Coordinate]) async throws -> Route {
     struct Question: Encodable {
       struct Location: Encodable { var lat, lon: Double }
       var locations: [Location]
@@ -50,7 +50,7 @@ struct Router {
       var format = "osrm"
       var shape_format = "polyline6"
     }
-    var request = URLRequest(service: server.appending(path: "route"), timeout: 5)
+    var request = server.request("route", timeout: 5)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try JSONEncoder().encode(

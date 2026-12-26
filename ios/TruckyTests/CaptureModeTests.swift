@@ -115,7 +115,7 @@ func aSlowServiceAnswersLateAndStopsWhenCancelled(service: String) async throws 
   let services = try #require(
     Services.capture(CaptureMode(arguments: ["Trucky", "-fixtures", "/tmp/nowhere"])))
   #expect(try await services.geocoder.find("Domplein, Utrecht") == nil)
-  #expect(services.server?.absoluteString == "http://capture.invalid")
+  #expect(services.server?.url.absoluteString == "http://capture.invalid")
   await #expect(throws: (any Error).self) {
     try await services.http.data(for: URLRequest(url: URL(string: "https://example.com/")!))
   }

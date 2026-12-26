@@ -12,13 +12,13 @@ struct TruckStops {
   private static let maxResults = 15
 
   private let http: any HTTP
-  private let server: URL?
+  private let server: OwnServer?
   private let delay: Duration
   private let pause: @Sendable (Duration) async throws -> Void
 
   /// `pause` waits `delay` before the next Overpass server joins in; tests pass their own.
   init(
-    http: any HTTP, server: URL?, delay: Duration = .seconds(3),
+    http: any HTTP, server: OwnServer?, delay: Duration = .seconds(3),
     pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) {
     self.http = http
@@ -51,12 +51,14 @@ struct TruckStops {
     return Array(sorted.prefix(Self.maxResults))
   }
 
-  private func ask(_ server: URL, near point: Coordinate) async throws -> [Found] {
-    let url = server.appending(path: "truck-stops").appending(queryItems: [
-      URLQueryItem(name: "lat", value: plain(point.latitude)),
-      URLQueryItem(name: "lon", value: plain(point.longitude)),
-    ])
-    let data = try await http.data(for: URLRequest(service: url, timeout: 5))
+  private func ask(_ server: OwnServer, near point: Coordinate) async throws -> [Found] {
+    let request = server.request(
+      "truck-stops",
+      query: [
+        URLQueryItem(name: "lat", value: plain(point.latitude)),
+        URLQueryItem(name: "lon", value: plain(point.longitude)),
+      ], timeout: 5)
+    let data = try await http.data(for: request)
     return try JSONDecoder().decode(ServerAnswer.self, from: data).places.map {
       Found(id: $0.id, name: $0.name, latitude: $0.lat, longitude: $0.lon)
     }

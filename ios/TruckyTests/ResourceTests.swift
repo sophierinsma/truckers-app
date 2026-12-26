@@ -41,8 +41,11 @@ func anIconKeepsItsSize(textSize: DynamicTypeSize) {
 
 @Test func knowsTheRouteServer() throws {
   let server = try #require(Bundle.main.routingServer)
-  #expect(server.scheme == "http" || server.scheme == "https")
-  #expect(server.host()?.isEmpty == false)
+  #expect(server.url.scheme == "http" || server.url.scheme == "https")
+  #expect(server.url.host()?.isEmpty == false)
+  // Filled in from the build settings, also when it is empty.
+  let key = try #require(Bundle.main.object(forInfoDictionaryKey: "RoutingKey") as? String)
+  #expect(!key.contains("$") && server.key == (key.isEmpty ? nil : key))
 }
 
 @Test func allowsPlainHttpForLocalAddressesOnly() throws {

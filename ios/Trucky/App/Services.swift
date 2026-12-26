@@ -5,7 +5,7 @@ struct Services {
   var http: any HTTP
   var geocoder: any Geocoder
   /// Our own route server, if there is one.
-  var server: URL?
+  var server: OwnServer?
 
   static func locationFinder() -> any LocationFinder {
     #if DEBUG

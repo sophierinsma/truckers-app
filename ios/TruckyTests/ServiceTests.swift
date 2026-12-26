@@ -6,7 +6,7 @@ import Testing
 // The names and the query come from the original (src/route). No test uses the network.
 
 private let utrecht = Coordinate(latitude: 52.0894, longitude: 5.11)
-private let server = URL(string: "http://route.test:8003")!
+private let server = OwnServer(url: URL(string: "http://route.test:8003")!)
 private let userAgent = "TruckersApp/0.1 (prototype)"
 private let badAnswers = ["{}", "[]", "<!DOCTYPE html><html>Bad gateway</html>", ""]
 
@@ -91,7 +91,41 @@ private func stubRequest(_ status: Int) -> URLRequest {
   ("http://localhost:8003", "http://localhost:8003"),
   ("https://route.example", "https://route.example"),
 ] as [(String?, String?)]) func anEmptyServerSettingMeansNoServer(value: String?, url: String?) {
-  #expect(Bundle.routingServer(from: value)?.absoluteString == url)
+  #expect(Bundle.routingServer(from: value, key: nil)?.url.absoluteString == url)
+}
+
+@Test(arguments: [(nil, nil), ("", nil), ("abc", "abc")] as [(String?, String?)])
+func anEmptyKeySettingMeansNoKey(value: String?, key: String?) {
+  #expect(Bundle.routingServer(from: "https://route.example", key: value)?.key == key)
+}
+
+// The key opens our own server. The other services have no business with it.
+@Test func theKeyGoesToOurOwnServerOnly() async throws {
+  let ours = OwnServer(url: URL(string: "https://route.test")!, key: "s3cret")
+  // Our server is down, so all the others are asked too.
+  let http = FakeHTTP { _ in throw HTTPStatusError(status: 503) }
+  _ = try? await Router(http: http, server: ours).route(through: [utrecht, utrecht])
+  _ = try? await TruckStops(http: http, server: ours).near(utrecht)
+  _ = try? await PlaceSearch(http: http, geocoder: FakeGeocoder()).find("Domplein", near: utrecht)
+
+  let requests = await http.requests
+  #expect(
+    requests.map { $0.url!.host()! } == [
+      "route.test", "router.project-osrm.org", "route.test", "overpass-api.de",
+      "overpass.private.coffee", "photon.komoot.io",
+    ])
+  for request in requests {
+    let isOurs = request.url!.host() == "route.test"
+    #expect(request.value(forHTTPHeaderField: "X-Api-Key") == (isOurs ? "s3cret" : nil))
+    #expect(request.value(forHTTPHeaderField: "User-Agent") == userAgent)
+    #expect(!"\(request.url!)".contains("s3cret"))
+  }
+}
+
+@Test func withoutAKeyNoneIsSent() async {
+  let http = FakeHTTP { _ in throw Down() }
+  _ = try? await Router(http: http, server: server).route(through: [utrecht, utrecht])
+  #expect(await http.requests.first?.value(forHTTPHeaderField: "X-Api-Key") == nil)
 }
 
 @Test func theFixturesAreNotInTheApp() {
@@ -405,7 +439,7 @@ func whenEveryOverpassServerAnswersBadlyItThrows(answer: String) async {
 private typealias Timers = Held<Duration, Void>
 
 private func stagger(
-  _ http: HeldHTTP, _ timers: Timers, server: URL? = nil
+  _ http: HeldHTTP, _ timers: Timers, server: OwnServer? = nil
 ) -> Task<[Place], any Error> {
   Task {
     try await TruckStops(http: http, server: server) { try await timers.hold($0) }.near(utrecht)

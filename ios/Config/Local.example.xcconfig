@@ -8,6 +8,7 @@ DEVELOPMENT_TEAM =
 // the Mac on the same Wi-Fi, for example 192.168.1.20:8003. The app may use plain http
 // for local addresses only (NSAllowsLocalNetworking: IP addresses, .local names and
 // names without a dot). The phone asks once if the app may use the local network.
-// A server on the internet needs https.
+// A server on the internet needs https, and its key (API_KEY on the server).
 ROUTING_SCHEME = http
 ROUTING_HOST = localhost:8003
+ROUTING_KEY =

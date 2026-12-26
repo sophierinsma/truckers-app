@@ -26,14 +26,16 @@ struct TruckyApp: App {
 }
 
 extension Bundle {
-  /// The route server, from the build setting in Config/Trucky.xcconfig. Nil without one.
-  var routingServer: URL? {
-    Self.routingServer(from: object(forInfoDictionaryKey: "RoutingServer") as? String)
+  /// The route server, from the build settings in Config/Trucky.xcconfig. Nil without one.
+  var routingServer: OwnServer? {
+    Self.routingServer(
+      from: object(forInfoDictionaryKey: "RoutingServer") as? String,
+      key: object(forInfoDictionaryKey: "RoutingKey") as? String)
   }
 
   /// An empty setting leaves only the scheme ("http://"), which is no server.
-  static func routingServer(from value: String?) -> URL? {
+  static func routingServer(from value: String?, key: String?) -> OwnServer? {
     guard let value, let url = URL(string: value), url.host()?.isEmpty == false else { return nil }
-    return url
+    return OwnServer(url: url, key: key?.isEmpty == false ? key : nil)
   }
 }
