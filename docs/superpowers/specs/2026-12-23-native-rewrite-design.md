@@ -42,7 +42,7 @@ Android gets its own design document once iOS is finished.
 - New features. Season, cabin, XP, levels and friends stay previews with example data.
 - The Rust server, accounts and syncing.
 - A trailer. `trailerPaint` is stored today but nothing uses it, so it is dropped.
-- Real turn-by-turn navigation. Driving stays a simulation along the route.
+- Spoken directions, warning sounds, and driving on while the app is in the background.
 - Moving saved data over from the Expo app. You choose your truck and profile again.
 - App Store and Play Store release.
 - Making the new truck models, or choosing between several trucks in the garage.
@@ -53,7 +53,8 @@ Android gets its own design document once iOS is finished.
   other than the new truck.
 - The truck looks worse than in the current app.
 - The app collects outside libraries until it has the overhead we wanted to get rid of.
-- Anything other than the map, the route and the small drive bar is reachable while driving.
+- Anything other than the map, the route with its directions and speed, and the small drive bar is
+  reachable while driving.
 - User-facing text that exists in only one language.
 
 ## Approaches considered
@@ -257,7 +258,8 @@ does not answer or does not know the area, the OSRM demo server gives a car rout
 
 **Driving.**
 - The truck moves along the route at 80 km/h, 30 times faster than real time.
-- The map follows it. Only the map, the route and the drive bar are visible.
+- The map follows it. Only the map, the route with its directions and speed, and the drive bar are
+  visible. See "Directions, speed and real driving".
 - The drive bar shows the time and distance left, then "arrived".
 
 **Garage.** Everything in `GarageScreen`: 20 paints in two rows, four liveries with five
@@ -300,6 +302,36 @@ Faults of the original that are not copied, decided by Chris on 2026-12-26:
 - **`maps.mail.ru` is not asked for truck stops.** That server is in Russia, and would get to see where
   the driver is.
 
+### Directions, speed and real driving
+
+Asked for by Chris on 2026-12-26, the same as in Chris's driver app. The original has none of
+this, so Sophie checks it as something new.
+
+- **Directions** at the top while driving: an arrow, the distance and the street or signpost of the
+  next turn. At a stop or the end: its name. They come from our own server in the app's language.
+- **Speed limit** as a round sign on the left, and your own speed below it, red when it is over the
+  limit. The server gives the limit for cars. The sign shows the lowest of that and what a truck of
+  40 tonnes may drive in that country, on a motorway or elsewhere. Where two sources differ, the
+  lowest counts. Unknown country: 80. Unknown limit of a road: no sign.
+- **The map turns** with the road, so ahead is up. It stays flat (the driver app tilts it), and the truck
+  stands below the middle so more of the road ahead is in view.
+- **The small truck** is seen from behind while driving, and points where it drives. Before a drive
+  it looks as before.
+- **The simulation** drives as fast as the limit allows, at most 80. Around turns it runs 5 times
+  faster than real life instead of 30: in a town the turns would otherwise pass in under a second.
+- **Settings get a "Developer" card** with the switch "Simulate driving", on by default. Off: the
+  drive follows the phone's own position. It leaves the route? Then a new one is planned from there
+  past the stops that are left. It needs our server: a car route could lead a truck under a low
+  bridge, so without a truck route the drive does not start.
+- Without our server the simulation still drives a car route, without directions and limits.
+
+Approaches for the directions: read them from the answer of our server (chosen: they are in it
+already, in four languages), or take Ferrostar, the library of the driver app. That one also draws its own map
+and would replace Apple's map and most of what is built.
+
+Sources for the truck limits: DHL Freight "Truck speed limits in Europe" (2024) and the list of legal
+limits of OpenStreetMap (`westnordost/osm-legal-default-speeds`).
+
 ### Texts
 
 The texts in four languages move from `translations.ts` to one Xcode String Catalog, using a
@@ -329,8 +361,8 @@ OpenRouteService key is not needed any more.
 - **Area:** the server knows the Netherlands and Belgium. Everywhere else the app falls back to a
   car route and the public truck stop servers. Close to the border, truck stops on the other side
   are missing. Germany needs about 25 GB of disk space and 12 GB of memory.
-- **Before real driving:** the silent fallback to a car route has to go. A car route can lead a
-  truck under a low bridge. For the simulated drive it is fine.
+- **Real driving** has no silent fallback to a car route. A car route can lead a truck under a low
+  bridge. For the simulated drive it is fine.
 
 **Running it online:** since 2026-12-26, with https and a key against use by strangers. The app sends
 the key only to this server. The server writes down no positions, also when something goes wrong. How it
