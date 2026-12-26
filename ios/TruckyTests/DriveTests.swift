@@ -170,13 +170,14 @@ private struct Picture {
 
   @MainActor init(
     remainingKm: Double = 5.8, remainingMin: Double = 14, arrived: Bool = false,
-    width: CGFloat = 393, bottomInset: CGFloat = 34
+    width: CGFloat = 393, bottomInset: CGFloat = 34, textSize: DynamicTypeSize = .large
   ) throws {
     let renderer = ImageRenderer(
       content: DriveBar(
         remainingKm: remainingKm, remainingMin: remainingMin, arrived: arrived, onStop: {}
       )
       .environment(\.bottomSafeArea, bottomInset)
+      .dynamicTypeSize(textSize)
       .frame(width: width))
     renderer.scale = 3
     let image = try #require(renderer.cgImage)
@@ -253,23 +254,57 @@ private func near(_ found: [Int], _ expected: [Int]) -> Bool {
   #expect(near(done, [863, 63, 1104, 207]), "\(done)")
 }
 
+/// The empty pixels between the text and the button.
+@MainActor private func gap(
+  arrived: Bool, width: CGFloat, textSize: DynamicTypeSize = .large
+) throws -> Int {
+  let bar = try Picture(
+    remainingKm: 1083.4, remainingMin: 752, arrived: arrived, width: width, textSize: textSize)
+  // From where the flag has ended.
+  let button = bar.ink(300..<Int(width * 3) - 30) { r, g, b in
+    arrived ? r > 200 && b < 120 : r > 200 && g < 140 && b < 170
+  }
+  let text = bar.ink(180..<button[0]) { r, g, b in
+    arrived ? r > 190 && g > 190 && b > 190 : r > 110 && b > 130
+  }
+  try #require(text[2] > 0 && button[2] > button[0] + 100)
+  return button[0] - text[2]
+}
+
 // In the original "Du bist angekommen!" and the numbers of a long route run on under the button.
+// The narrow bars stand for a longer text.
 @MainActor @Test(arguments: [330, 350, 393] as [CGFloat])
 func theTextStaysClearOfTheButton(width: CGFloat) throws {
-  // The narrow bars stand for a longer text in another language.
-  let arrival = try Picture(arrived: true, width: width)
-  let done = arrival.ink(Int(width * 1.5)..<Int(width * 3) - 30) { r, _, b in r > 200 && b < 120 }
-  let text = arrival.ink(180..<done[0]) { r, g, b in r > 190 && g > 190 && b > 190 }
-  #expect(done[0] - text[2] >= 36, "\(text) \(done)")
-  // One line, and as high in the bar as the button.
-  #expect(text[3] - text[1] <= 56 && arrival.height == 312, "\(text)")
+  #expect(try gap(arrived: true, width: width) >= 36)
+  #expect(try gap(arrived: false, width: width) >= 36)
+  // On one line.
+  #expect(try Picture(arrived: true, width: width).height == 312)
+}
 
-  let drive = try Picture(remainingKm: 1083.4, remainingMin: 752, width: width)
-  let stop = drive.ink(Int(width * 1.5)..<Int(width * 3) - 30) { r, g, b in
-    r > 200 && g < 140 && b < 170
+// Languages and text sizes of the phone. The very largest, for people with poor sight, make the
+// button as wide as the bar.
+@MainActor @Test(arguments: ["en", "nl", "de", "fr"], [DynamicTypeSize.large, .xxLarge, .xxxLarge])
+func theTextStaysClearInEachLanguage(language: String, textSize: DynamicTypeSize) throws {
+  let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+  try Texts.$bundle.withValue(try #require(Bundle(path: path))) {
+    for arrived in [true, false] {
+      let gap = try gap(arrived: arrived, width: 375, textSize: textSize)
+      #expect(gap >= 36, "\(arrived)")
+    }
   }
-  let distance = drive.ink(180..<stop[0]) { r, _, b in r > 110 && b > 130 }
-  #expect(stop[0] - distance[2] >= 36, "\(distance) \(stop)")
+}
+
+// A digit is not as wide as another, and the text must not change its size all the time.
+@MainActor @Test func theNumbersKeepTheirSizeWhileTheyCountDown() throws {
+  for width in stride(from: 340.0, through: 400, by: 6) {
+    let heights = try [(1111.1, 671), (1088.8, 688), (1040.4, 640)].map { km, minutes in
+      let ink = try Picture(remainingKm: km, remainingMin: Double(minutes), width: width)
+        .ink(60..<300) { r, g, _ in g > 190 && r < 120 }
+      return ink[3] - ink[1]
+    }
+    // A round digit is a pixel higher than a straight one, on both sides.
+    #expect(heights.max()! - heights.min()! <= 2, "\(width): \(heights)")
+  }
 }
 
 @MainActor @Test(arguments: [(34, 104), (20, 90), (16, 86), (0, 86)] as [(CGFloat, Int)])

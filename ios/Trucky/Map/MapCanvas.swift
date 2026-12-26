@@ -340,14 +340,18 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
       }
       glide = (glideFromHere(), nil, 0, clock)
     }
-    if glide == nil { setRegionAtOnce(Self.region(around: truck, span: 0.012)) }
+    if glide == nil { goToTruck(truck) }
+  }
+
+  private func goToTruck(_ truck: Coordinate) {
+    asUncovered { setRegion(Self.region(around: truck, span: 0.012), animated: false) }
   }
 
   /// The truck stays in the middle of the whole map, as in the original, and not of what is
   /// left above the drive bar. An animated move cannot do this: it goes by the last margins.
-  private func setRegionAtOnce(_ region: MKCoordinateRegion) {
+  private func asUncovered(_ move: () -> Void) {
     if covered > 0 { layoutMargins.bottom -= covered }
-    setRegion(region, animated: false)
+    move()
     if covered > 0 { layoutMargins.bottom += covered }
   }
 
@@ -369,7 +373,7 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
     glide?.seconds = now - began
     if now - began >= Glide.seconds {
       endGlide()
-      setRegionAtOnce(Self.region(around: followed, span: 0.012))
+      goToTruck(followed)
       return false
     }
     showGlide()
@@ -378,19 +382,19 @@ class TruckMapView: MKMapView, MKMapViewDelegate {
 
   private func showGlide() {
     guard let followed, let glide else { return }
-    // MapKit puts a region between the margins, not the edges.
-    var margins = layoutMargins
-    margins.bottom -= covered
-    let room = bounds.inset(by: margins)
-    let step = glide.way.step(
-      to: Self.region(around: followed, span: 0.012), after: glide.seconds,
-      width: room.width, middle: room.midY)
-    setRegionAtOnce(step.region)
-    // A region always comes with the north at the top.
-    if step.heading != 0 || step.pitch != 0, let camera = camera.copy() as? MKMapCamera {
-      camera.heading = step.heading
-      camera.pitch = step.pitch
-      setCamera(camera, animated: false)
+    asUncovered {
+      // MapKit puts a region between the margins, not the edges.
+      let room = bounds.inset(by: layoutMargins)
+      let step = glide.way.step(
+        to: Self.region(around: followed, span: 0.012), after: glide.seconds,
+        width: room.width, middle: room.midY)
+      setRegion(step.region, animated: false)
+      // A region always comes with the north at the top.
+      if step.heading != 0 || step.pitch != 0, let camera = camera.copy() as? MKMapCamera {
+        camera.heading = step.heading
+        camera.pitch = step.pitch
+        setCamera(camera, animated: false)
+      }
     }
   }
 

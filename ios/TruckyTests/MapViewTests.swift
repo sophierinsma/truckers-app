@@ -516,9 +516,10 @@ func theEdgeOfTheMapChangesNothingOnTheScreen(move: CameraMove) throws {
 
 // Apple wants its logo in sight. In the original it lies under the card and the drive bar.
 @MainActor @Test(arguments: [
-  .follow(home), .fit([home, Coordinate(latitude: 52.3, longitude: 5.3)]),
-] as [CameraMove])
-func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove) throws {
+  (.follow(home), 0), (.follow(home), 40),
+  (.fit([home, Coordinate(latitude: 52.3, longitude: 5.3)]), 0),
+] as [(CameraMove, Double)])
+func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove, turned: Double) throws {
   let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
   let window = UIWindow(windowScene: scene)
   let host = UIViewController()
@@ -541,6 +542,17 @@ func theLogoStandsAboveWhatLiesOverTheMap(move: CameraMove) throws {
       .map { view.convert(view.map.convert($0.location, toPointTo: view.map), from: view.map) }
   }
   for view in [free, partly] {
+    if turned != 0 {
+      // By the driver, before the start.
+      let camera = try #require(view.map.camera.copy() as? MKMapCamera)
+      camera.centerCoordinateDistance = 40_000
+      camera.centerCoordinate = home.location
+      (camera.heading, camera.pitch) = (turned, 20)
+      let margins = view.map.layoutMargins
+      view.map.layoutMargins = free.map.layoutMargins
+      view.map.setCamera(camera, animated: false)
+      view.map.layoutMargins = margins
+    }
     UIView.performWithoutAnimation {
       if case .follow = move { show(content(route: route), on: view.map) }
       view.map.move(move, number: 1)

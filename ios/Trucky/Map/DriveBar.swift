@@ -28,14 +28,15 @@ struct DriveBar: View {
   let onStop: () -> Void
 
   @Environment(\.bottomSafeArea) private var bottomSafeArea
-  @Environment(\.displayScale) private var displayScale
 
   var body: some View {
     let shape = UnevenRoundedRectangle(
       topLeadingRadius: Self.radius, topTrailingRadius: Self.radius, style: .circular)
     HStack(spacing: 0) {
-      info
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+      DriveText(
+        numbers: arrived ? nil : [formatMinutes(remainingMin), distanceText(remainingKm)]
+      )
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       button
         .fixedSize(horizontal: true, vertical: false)
     }
@@ -46,30 +47,47 @@ struct DriveBar: View {
     .overlay(shape.strokeBorder(Theme.colors.border, lineWidth: 1))
   }
 
-  /// A long text is smaller, so that it does not run on under the button: "Du bist
-  /// angekommen!", or the numbers of a long route.
-  private var info: some View {
-    ViewThatFits(in: .horizontal) {
-      info(1)
-      info(0.95)
-      info(0.9)
-      info(0.85)
-      info(0.8)
-      info(0.75)
-      info(0.7)
+  @ViewBuilder private var button: some View {
+    if arrived {
+      GradientButton(label: t(.done), gradient: Theme.gradients.amber, action: onStop)
+    } else {
+      GradientButton(label: t(.stopRoute), outlineColor: Theme.colors.error, action: onStop)
     }
   }
+}
 
-  private func info(_ size: CGFloat) -> some View {
+/// What the bar says: the time and the distance left, or that you have arrived. A long text is
+/// smaller, so that it does not run on under the button: "Du bist angekommen!", or the numbers
+/// of a long route. On its own, so that it is measured only when it says something else and not
+/// at every refresh of the screen.
+private struct DriveText: View {
+  /// Icons do not grow with the text size.
+  private static let iconAscender = UIFont(name: "MaterialDesignIcons", size: 28)?.ascender ?? 0
+  private static let sizes = stride(from: 1, through: 0.4, by: -0.05).map { CGFloat($0) }
+
+  /// Nil on arrival.
+  let numbers: [String]?
+
+  @Environment(\.displayScale) private var displayScale
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      ForEach(Self.sizes, id: \.self) { size in
+        // Measured with the widest digit: a 1 is narrower, and the text would change its size
+        // again and again.
+        row(numbers?.map { $0.replacing(/[0-9]/, with: "0") }, size)
+          .hidden()
+          .overlay(alignment: .leading) { row(numbers, size).fixedSize() }
+      }
+    }
+    // Room between the text and the button.
+    .padding(.trailing, 12)
+  }
+
+  private func row(_ numbers: [String]?, _ size: CGFloat) -> some View {
     BaselineRow(spacing: 12, scale: displayScale) {
-      if arrived {
-        Icon(.flagCheckered, size: 28, color: Theme.colors.amber)
-          .layoutValue(key: Ascender.self, value: Self.iconAscender)
-        Text(t(.arrived))
-          .textStyle(size: 22 * size, weight: .heavy, italic: true, color: Theme.colors.text)
-          .modifier(TextAscender(size: 22 * size))
-      } else {
-        Text(verbatim: formatMinutes(remainingMin))
+      if let numbers {
+        Text(verbatim: numbers[0])
           .textStyle(size: 30 * size, weight: .heavy, color: Theme.colors.cyan)
           // The soft text shadow of the original, with its radius of 10, is as wide as
           // a shadow of 5 here.
@@ -77,23 +95,16 @@ struct DriveBar: View {
           // The original lines its texts up without the 6 points of padding it gives
           // this one for the glow, so it stands that much lower.
           .modifier(TextAscender(size: 30 * size, lower: 6))
-        Text(verbatim: distanceText(remainingKm))
+        Text(verbatim: numbers[1])
           .textStyle(size: 18 * size, color: Theme.colors.textMuted)
           .modifier(TextAscender(size: 18 * size))
+      } else {
+        Icon(.flagCheckered, size: 28, color: Theme.colors.amber)
+          .layoutValue(key: Ascender.self, value: Self.iconAscender)
+        Text(t(.arrived))
+          .textStyle(size: 22 * size, weight: .heavy, italic: true, color: Theme.colors.text)
+          .modifier(TextAscender(size: 22 * size))
       }
-    }
-    // Room between the text and the button.
-    .padding(.trailing, 12)
-  }
-
-  /// Icons do not grow with the text size.
-  private static let iconAscender = UIFont(name: "MaterialDesignIcons", size: 28)?.ascender ?? 0
-
-  @ViewBuilder private var button: some View {
-    if arrived {
-      GradientButton(label: t(.done), gradient: Theme.gradients.amber, action: onStop)
-    } else {
-      GradientButton(label: t(.stopRoute), outlineColor: Theme.colors.error, action: onStop)
     }
   }
 }

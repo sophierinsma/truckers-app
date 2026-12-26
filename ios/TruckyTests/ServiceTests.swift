@@ -250,6 +250,14 @@ func withoutInternetTheSearchSaysSo(photon: any Error, apple: any Error) async {
   #expect(try await PlaceSearch(http: empty, geocoder: busy).find("Q", near: nil) == nil)
   let refusing = FakeHTTP { _ in throw HTTPStatusError(status: 503) }
   #expect(try await PlaceSearch(http: refusing, geocoder: busy).find("Q", near: nil) == nil)
+  // An answer nobody can read is an answer too.
+  for answer in ["<html>", #"{"features":[{"geometry":{"coordinates":[5.1]},"properties":{}}]}"#] {
+    let garbled = FakeHTTP { request in
+      if request.url!.absoluteString.contains("q=kade5") { return json(answer) }
+      throw URLError(.networkConnectionLost)
+    }
+    #expect(try await PlaceSearch(http: garbled, geocoder: busy).find("kade5", near: nil) == nil)
+  }
   // The connection came back during the search.
   let later = FakeHTTP { request in
     if request.url!.absoluteString.contains("q=kade5") { throw URLError(.networkConnectionLost) }

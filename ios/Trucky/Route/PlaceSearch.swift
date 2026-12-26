@@ -43,7 +43,7 @@ struct PlaceSearch {
       } catch let error as CLError {
         // Without internet Apple says "network", but also when it is asked too often.
         if error.code == .geocodeFoundNoResult { answered = true }
-      } catch is HTTPStatusError {
+      } catch is HTTPStatusError, is DecodingError, is BadAnswer {
         answered = true
       } catch {}
     }
