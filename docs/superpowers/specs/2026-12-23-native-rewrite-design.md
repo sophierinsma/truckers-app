@@ -379,9 +379,13 @@ OpenRouteService key is not needed any more.
   vehicles. For trucks they have to count. Nothing changes for the driver app.
 - **Truck stops** come from the same map data, because this is what was slow: of the three public
   servers one was broken, one refused, and one sometimes gave no answer for 25 seconds.
-- **Area:** the server knows the Netherlands and Belgium. Everywhere else the app falls back to a
-  car route and the public truck stop servers. Close to the border, truck stops on the other side
-  are missing. Germany needs about 25 GB of disk space and 12 GB of memory.
+- **Area:** all of Europe, since 2026-12-27. Everywhere else, and when the server does not answer, the
+  app falls back to a car route and the public truck stop servers. Current closures are known for the
+  Netherlands only.
+- **Known limits of this map:** it has no country for the Netherlands, Norway, Slovakia, Spain and the
+  United Kingdom, so the speed sign uses 80 there. That is right for the first three. In Spain it is 10
+  too low on motorways and 10 too high on other roads; in the United Kingdom up to 16 too high on other
+  roads. And a place on a street that is closed to trucks, as in some old towns, gets no truck route.
 - **Real driving** has no silent fallback to a car route. A car route can lead a truck under a low
   bridge. For the simulated drive it is fine.
 
@@ -389,13 +393,10 @@ OpenRouteService key is not needed any more.
 the key only to this server. The server writes down no positions, also when something goes wrong. How it
 is set up is in `online/README.md` of its own repository.
 
-The plan for it: on a DigitalOcean droplet in Amsterdam, chosen by Chris. Proposed size: 4 GB
-of memory and 80 GB of disk ($24 a month). It only needs the finished map file: tested with the
-present map and 1 GB of memory at most, it used 0.5 GB. That file is about 0.66 times the size of
-the downloaded maps: 1.4 GB now, about 24 GB for all of Europe (estimate). A large server, rented
-for a few hours, prepares all countries together and the list of truck stops. A block storage disk
-in the same region carries the result to the droplet. Its own web address and https, and a key
-against use by strangers.
+It is a DigitalOcean droplet in Amsterdam, chosen by Chris: 4 GB of memory and 80 GB of disk, $24 a
+month. It only holds the finished map, 35 GB for all of Europe with 6455 truck stops. That map was made in
+15 hours on a second, temporary droplet with 8 GB of memory and 160 GB of disk. The map does not renew
+itself: for newer roads it has to be made again.
 
 The address and the key of the server are build settings (`ios/Config/Local.example.xcconfig`). A phone can only reach a server on this Mac over the
 same Wi-Fi, so for use elsewhere it has to run somewhere on the internet, with https.
