@@ -65,4 +65,14 @@ extension View {
       }
     }
   }
+
+  /// Around a `ScrollView`: when there is something new to tell, the end of what has this id comes
+  /// into view.
+  func scrolls(to id: some Hashable, for news: [some Equatable]) -> some View {
+    ScrollViewReader { scroll in
+      onChange(of: news) { _, news in
+        if !news.isEmpty { withAnimation { scroll.scrollTo(id, anchor: .bottom) } }
+      }
+    }
+  }
 }

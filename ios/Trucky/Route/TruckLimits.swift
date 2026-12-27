@@ -17,9 +17,19 @@ enum TruckLimits {
   ]
   private static let unknown = (motorway: 80.0, other: 80.0)
 
+  /// Our map has no country for the Netherlands, Norway, Slovakia, Spain and the United Kingdom. The
+  /// unknown limit is right for the first three; the others are far enough from them to tell.
+  private static func country(at place: Coordinate) -> String? {
+    if place.latitude < 43.9, place.longitude < 4.4 { return "ES" }
+    if place.latitude > 49.8, place.longitude < 1.8 { return "GB" }
+    return nil
+  }
+
   /// What a truck may drive where the sign says this. `sign` is infinite where cars have no limit.
-  static func limit(sign: Double, country: String?, motorway: Bool) -> Double {
-    let truck = country.flatMap { countries[$0] } ?? unknown
+  static func limit(
+    sign: Double, country: String?, motorway: Bool, at place: Coordinate? = nil
+  ) -> Double {
+    let truck = (country ?? place.flatMap(Self.country)).flatMap { countries[$0] } ?? unknown
     return min(sign, motorway ? truck.motorway : truck.other)
   }
 }

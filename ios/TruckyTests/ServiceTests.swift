@@ -575,7 +575,7 @@ private struct Points: Decodable {
   #expect(await http.urls == ["http://route.test:8003/route"])
   let request = try #require(await http.requests.first)
   #expect(request.httpMethod == "POST")
-  #expect(request.timeoutInterval == 5)
+  #expect(request.timeoutInterval == 20)
   #expect(request.value(forHTTPHeaderField: "User-Agent") == userAgent)
   #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
   let sent = try #require(

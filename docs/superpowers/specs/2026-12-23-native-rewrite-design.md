@@ -316,6 +316,29 @@ Asked for by Chris on 2026-12-26. The original has none of this either.
 - What you type goes to Apple while you type, with the area to look in.
 - The places know nothing of trucks; the route does.
 
+### A truck never has to back out
+
+Asked for by Chris on 2026-12-27: "no route ever puts a truck in a position that they need to back out".
+Valhalla lets every vehicle turn round on the road at a stop; measured, that happened at two of three
+addresses. The server now plans truck routes like this (`traffic/forwards.py`):
+
+- **After a stop the truck drives on,** round the block if need be.
+- **Before a dead end the route stops,** just before the last junction from which the truck can still
+  leave forwards. About one in four addresses is in one; measured, that is 20 to 890 meters before the
+  address, mostly around 180.
+- **A street closed to trucks:** the route stops at the nearest street within 200 meters that is open to
+  them, instead of giving no route.
+- **The driver decides, before the drive starts** (Chris's choice). After "Start route" a card names the
+  places the route does not come to, and how far before them it stops. "Start route" again agrees.
+  "Drive to the address anyway" is for a driver who knows that there is room to turn, as in the yard of a
+  warehouse; the app keeps that for as long as the place is in the plan.
+- **When it finds no safe place** it says that a truck may have to turn or back out there.
+- **What the map does not know** the server does not know either: turning circles, yards, and streets
+  that are too narrow. A truck that is in a dead end already gets a route out of it. And the car route of
+  a simulated drive, when our server does not answer, does not look at any of this.
+- The app waits 20 seconds for the server: right through Europe these checks take 5 to 6 seconds, a normal
+  route takes half a second to a second.
+
 ### Directions, speed and real driving
 
 Asked for by Chris on 2026-12-26, the same as in Chris's driver app. The original has none of
@@ -326,7 +349,7 @@ this, so Sophie checks it as something new.
 - **Speed limit** as a round sign on the left, and your own speed below it, red when it is over the
   limit. The server gives the limit for cars. The sign shows the lowest of that and what a truck of
   40 tonnes may drive in that country, on a motorway or elsewhere. Where two sources differ, the
-  lowest counts. Unknown country: 80. Unknown limit of a road: no sign.
+  lowest counts. Unknown country: 80, but see "Routing server". Unknown limit of a road: no sign.
 - **The map turns** with the road, so ahead is up. It stays flat (the driver app tilts it), and the truck
   stands below the middle so more of the road ahead is in view.
 - **The small truck** is seen from behind while driving, and points where it drives. Before a drive
@@ -382,10 +405,9 @@ OpenRouteService key is not needed any more.
 - **Area:** all of Europe, since 2026-12-27. Everywhere else, and when the server does not answer, the
   app falls back to a car route and the public truck stop servers. Current closures are known for the
   Netherlands only.
-- **Known limits of this map:** it has no country for the Netherlands, Norway, Slovakia, Spain and the
-  United Kingdom, so the speed sign uses 80 there. That is right for the first three. In Spain it is 10
-  too low on motorways and 10 too high on other roads; in the United Kingdom up to 16 too high on other
-  roads. And a place on a street that is closed to trucks, as in some old towns, gets no truck route.
+- **Known limit of this map:** it has no country for the Netherlands, Norway, Slovakia, Spain and the
+  United Kingdom. The speed sign uses 80 there, which is right for the first three; Spain and the United
+  Kingdom the app tells by the position.
 - **Real driving** has no silent fallback to a car route. A car route can lead a truck under a low
   bridge. For the simulated drive it is fine.
 

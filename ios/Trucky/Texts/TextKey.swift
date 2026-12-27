@@ -77,6 +77,10 @@ enum TextKey: String, CaseIterable {
   case stopsCount
   case startRoute
   case routeError
+  case deadEnd
+  case deadEndTurn
+  case closedToTrucks
+  case driveIntoDeadEnd
   case stopRoute
   case arrived
   case done

@@ -15,6 +15,29 @@ struct Route: Equatable, Sendable {
   var limits: [Double?] = []
   /// Where each planned place after the start is.
   var legEnds: [Int] = []
+  var shortStops: [ShortStop] = []
+
+  /// Where the truck goes for each of these places: the place, or where the route ends before it.
+  func goals(_ places: [Coordinate]) -> [Coordinate] {
+    guard legEnds.count == places.count else { return places }
+    var goals = places
+    for stop in shortStops where places.indices.contains(stop.place) {
+      goals[stop.place] = path[legEnds[stop.place]]
+    }
+    return goals
+  }
+}
+
+/// A planned place the truck does not come to, because it could not leave it without turning round
+/// on the road, or because the street is closed to trucks.
+struct ShortStop: Equatable, Sendable {
+  enum Reason: String, Sendable { case deadEnd = "dead_end", closed }
+
+  /// Which of the planned places after the start.
+  var place: Int
+  /// How far before it the route stops. 0: it does go there, for want of a safe place before it.
+  var km: Double
+  var reason: Reason
 }
 
 /// The truck our server plans for, as Valhalla names it: meters, tonnes and km/h.
@@ -48,17 +71,18 @@ struct Router {
 
   /// A route past all points, in order. `heading`: which way the truck drives already, in degrees
   /// from the north, so that the route does not begin with turning around. `trucksOnly`: fails
-  /// when there is no route for trucks, instead of giving one for cars.
+  /// when there is no route for trucks, instead of giving one for cars. `intoDeadEnds`: the places
+  /// after the start where the driver has room to turn.
   func route(
-    through points: [Coordinate], heading: Double? = nil, trucksOnly: Bool = false
+    through points: [Coordinate], heading: Double? = nil, trucksOnly: Bool = false,
+    intoDeadEnds: Set<Int> = []
   ) async throws -> Route {
     guard !trucksOnly else {
       guard let server else { throw NoTruckRoute() }
-      // A long route takes longer, and there is nothing else to fall back on.
-      return try await truckRoute(server, points, heading: heading, timeout: 20)
+      return try await truckRoute(server, points, heading: heading, intoDeadEnds)
     }
     if let server {
-      let truck = try? await truckRoute(server, points, heading: heading, timeout: 5)
+      let truck = try? await truckRoute(server, points, heading: heading, intoDeadEnds)
       // A cancelled route must not go on to OSRM.
       try Task.checkCancellation()
       if let truck { return truck }
@@ -67,12 +91,13 @@ struct Router {
   }
 
   private func truckRoute(
-    _ server: OwnServer, _ points: [Coordinate], heading: Double?, timeout: Double
+    _ server: OwnServer, _ points: [Coordinate], heading: Double?, _ intoDeadEnds: Set<Int>
   ) async throws -> Route {
     struct Question: Encodable {
       struct Location: Encodable {
         var lat, lon: Double
         var heading, heading_tolerance: Int?
+        var into_dead_end: Bool?
       }
       /// Only what the app uses of what the server knows about each piece of the road.
       struct Filters: Encodable {
@@ -88,13 +113,17 @@ struct Router {
       var language: String
       var filters = Filters()
     }
-    var request = server.request("route", timeout: timeout)
+    // Right through Europe takes the server several seconds.
+    var request = server.request("route", timeout: 20)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     var locations = points.map { Question.Location(lat: $0.latitude, lon: $0.longitude) }
     if let heading, !locations.isEmpty {
       locations[0].heading = (Int(heading.rounded()) % 360 + 360) % 360
       locations[0].heading_tolerance = 60
+    }
+    for place in intoDeadEnds where locations.indices.contains(place + 1) {
+      locations[place + 1].into_dead_end = true
     }
     request.httpBody = try JSONEncoder().encode(Question(locations: locations, language: language))
 
@@ -137,6 +166,7 @@ private struct RouteAnswer<Geometry: Decodable>: Decodable {
   }
 
   var routes: [Line]
+  var short_stops: ShortStops?
 
   func route(forTrucks: Bool, path: (Geometry) throws -> [Coordinate]) throws -> Route {
     guard let first = routes.first else { throw BadAnswer() }
@@ -145,8 +175,31 @@ private struct RouteAnswer<Geometry: Decodable>: Decodable {
     var route = Route(
       path: points, distanceKm: first.distance / 1000, durationMin: first.duration / 60,
       forTrucks: forTrucks)
-    if forTrucks { first.legs?.fill(&route) }
+    if forTrucks {
+      first.legs?.fill(&route)
+      route.shortStops = (short_stops?.stops ?? []).filter { route.legEnds.indices.contains($0.place) }
+    }
     return route
+  }
+}
+
+/// The places the route of our server does not reach; none if that part is not as expected.
+private struct ShortStops: Decodable {
+  private struct Stop: Decodable {
+    var location: Int
+    var metres: Double
+    var why: String
+  }
+
+  var stops: [ShortStop]
+
+  init(from decoder: any Decoder) throws {
+    let given = (try? decoder.singleValueContainer().decode([Stop].self)) ?? []
+    stops = given.compactMap { stop in
+      ShortStop.Reason(rawValue: stop.why).map {
+        ShortStop(place: stop.location - 1, km: stop.metres / 1000, reason: $0)
+      }
+    }
   }
 }
 
@@ -199,14 +252,14 @@ private struct Directions: Decodable {
     var start = 0
     for (leg, count) in zip(legs, pieces) {
       let end = start + count
-      route.limits += limits(leg)
+      route.limits += limits(leg, along: route.path[start...end])
       route.maneuvers += maneuvers(leg, from: start, to: end)
       route.legEnds.append(end)
       start = end
     }
   }
 
-  private func limits(_ leg: Leg) -> [Double?] {
+  private func limits(_ leg: Leg, along path: ArraySlice<Coordinate>) -> [Double?] {
     var crossings = leg.steps.flatMap(\.intersections)[...]
     var road: Leg.Step.Crossing?
     return leg.annotation.maxspeed.enumerated().map { piece, limit in
@@ -218,7 +271,7 @@ private struct Directions: Decodable {
       let country = road?.admin_index.flatMap { admins.indices.contains($0) ? admins[$0] : nil }
       return TruckLimits.limit(
         sign: sign, country: country?.iso_3166_1,
-        motorway: road?.classes?.contains("motorway") ?? false)
+        motorway: road?.classes?.contains("motorway") ?? false, at: path[path.startIndex + piece])
     }
   }
 

@@ -23,8 +23,20 @@ final class MapModel {
 
   private(set) var status = Status.loading
   private(set) var myLocation: Coordinate?
-  private(set) var stops: [Place] = [] { didSet { fit() } }
-  private(set) var destination: Place? { didSet { if destination != oldValue { fit() } } }
+  private(set) var stops: [Place] = [] {
+    didSet {
+      waiting = nil
+      fit()
+    }
+  }
+  private(set) var destination: Place? {
+    didSet {
+      waiting = nil
+      if destination != oldValue { fit() }
+    }
+  }
+  /// A route that does not come to every place: the driver has to agree with it first.
+  private var waiting: (drive: Drive, real: Bool)?
   private(set) var drivenKm = 0.0
   /// Which way is up on the map while driving, in degrees from the north. It turns after the truck
   /// a little softer than the road does.
@@ -254,36 +266,80 @@ final class MapModel {
 
   // MARK: - Driving
 
-  /// Calculates the route over the roads and starts driving. False when that failed.
+  /// A place the route stops before.
+  struct ShortPlace: Identifiable, Equatable {
+    let place: Place
+    let km: Double
+    let reason: ShortStop.Reason
+    var id: String { place.id }
+  }
+
+  /// What the driver has to know before the drive starts.
+  var shortPlaces: [ShortPlace] {
+    guard let drive = waiting?.drive else { return [] }
+    return drive.path.route.shortStops.filter { drive.places.indices.contains($0.place) }
+      .map { ShortPlace(place: drive.places[$0.place], km: $0.km, reason: $0.reason) }
+  }
+
+  /// The driver has room to turn at the end of this dead end: then the route goes there. Starts the
+  /// drive if that was the last question. False when there is no such route.
+  func driveIntoDeadEnd(_ id: String) async -> Bool {
+    if let index = stops.firstIndex(where: { $0.id == id }) {
+      stops[index].intoDeadEnd = true
+    } else if destination?.id == id {
+      destination?.intoDeadEnd = true
+    }
+    return await startRoute()
+  }
+
+  /// Calculates the route over the roads and starts driving. False when that failed. A route that
+  /// does not come to every place waits in `shortPlaces` first: starting again agrees with it.
   func startRoute() async -> Bool {
     guard myLocation != nil else { return false }
     let places = plannedPlaces
     let real = settings?.simulates == false
+    if let waiting, waiting.real == real {
+      begin(waiting.drive, real: real)
+      return true
+    }
     return await routing.result(for: .route) { [self] in
       // Since the app started you may have driven a long way.
       if real, let now = await freshPosition() { myLocation = now }
       return try? await router.route(
-        through: (myLocation.map { [$0] } ?? []) + places.map(\.coordinate), trucksOnly: real)
+        through: (myLocation.map { [$0] } ?? []) + places.map(\.coordinate), trucksOnly: real,
+        intoDeadEnds: Self.deadEnds(places))
     } use: { route in
       guard let route else { return false }
-      drivenKm = 0
-      slip = Slip()
-      offRoad = nil
-      anchor = nil
-      lastQuestion = nil
-      #if DEBUG
-        if let km = captureDrivenKm { drivenKm = km }
-      #endif
-      let path = DrivePath(route)
-      drive = Drive(
-        path: path, places: places, durationMin: route.durationMin, forTrucks: route.forTrucks)
-      simulation = real ? nil : Simulation(path)
-      tracker = real ? RouteTracker(path, places: places.map(\.coordinate)) : nil
-      speedKmh = simulation?.speed
-      mapHeading = truckHeading
-      follow()
+      let drive = Drive(route, places: places)
+      if route.shortStops.isEmpty {
+        begin(drive, real: real)
+      } else if places == plannedPlaces {
+        waiting = (drive, real)
+      }
       return true
     }
+  }
+
+  private static func deadEnds(_ places: [Place]) -> Set<Int> {
+    Set(places.indices.filter { places[$0].intoDeadEnd })
+  }
+
+  private func begin(_ new: Drive, real: Bool) {
+    waiting = nil
+    drivenKm = 0
+    slip = Slip()
+    offRoad = nil
+    anchor = nil
+    lastQuestion = nil
+    #if DEBUG
+      if let km = captureDrivenKm { drivenKm = km }
+    #endif
+    drive = new
+    simulation = real ? nil : Simulation(new.path)
+    tracker = real ? RouteTracker(new.path, places: new.goals) : nil
+    speedKmh = simulation?.speed
+    mapHeading = truckHeading
+    follow()
   }
 
   func stopRoute() {
@@ -413,7 +469,7 @@ final class MapModel {
     rerouting = Task { [router] in
       let route = try? await router.route(
         through: [fix.coordinate] + places.map(\.coordinate), heading: fix.course,
-        trucksOnly: true)
+        trucksOnly: true, intoDeadEnds: Self.deadEnds(places))
       guard !Task.isCancelled, isDriving else { return }
       rerouting = nil
       if let route { change(to: route, past: places, since: fix.time) }
@@ -422,16 +478,15 @@ final class MapModel {
 
   private func change(to route: Route, past places: [Place], since: Double) {
     let last = tracker?.lastFix
-    let path = DrivePath(route)
+    let new = Drive(route, places: places)
     leaveRerouting()
     lastQuestion?.failed = false
     glide {
-      drive = Drive(
-        path: path, places: places, durationMin: route.durationMin, forTrucks: route.forTrucks)
+      drive = new
       drivenKm = 0
       offRoad = nil
     }
-    tracker = RouteTracker(path, places: places.map(\.coordinate), since: since)
+    tracker = RouteTracker(new.path, places: new.goals, since: since)
     // Meanwhile the truck drove on.
     if let last { take(last) }
     if let tracker, offRoad == nil, !hasArrived { glide { drivenKm = tracker.km } }
@@ -505,6 +560,16 @@ private struct Drive {
   let places: [Place]
   let durationMin: Double
   let forTrucks: Bool
+
+  init(_ route: Route, places: [Place]) {
+    path = DrivePath(route)
+    self.places = places
+    durationMin = route.durationMin
+    forTrucks = route.forTrucks
+  }
+
+  /// Where the truck goes for each of the places.
+  var goals: [Coordinate] { path.route.goals(places.map(\.coordinate)) }
 }
 
 private struct Slip {

@@ -25,6 +25,7 @@ struct RouteOverview: View {
   let openBreakSpots: () -> Void
 
   private static let field = "address"
+  private static let startArea = "start"
 
   @State private var entry = AddressEntry()
   @FocusState private var typing: Bool
@@ -42,6 +43,7 @@ struct RouteOverview: View {
       }
       .scrollDismissesKeyboard(.immediately)
       .showsSuggestions(of: entry, at: Self.field)
+      .scrolls(to: Self.startArea, for: model.shortPlaces)
       .padding(.horizontal, -12)
       .scrolls()
     }
@@ -93,7 +95,7 @@ struct RouteOverview: View {
 
     // Once there is somewhere to go.
     if !model.stops.isEmpty || model.destination != nil {
-      StartArea(model: model)
+      StartArea(model: model).id(Self.startArea)
     }
   }
 
@@ -139,12 +141,72 @@ struct RouteOverview: View {
   }
 }
 
+/// What the driver has to know before starting: which places the route does not come to.
+private struct ShortPlaces: View {
+  let places: [MapModel.ShortPlace]
+  let busy: Bool
+  let driveInto: (MapModel.ShortPlace) -> Void
+
+  private static let shape = RoundedRectangle(cornerRadius: 18, style: .circular)
+
+  var body: some View {
+    VStack(spacing: 0) {
+      ForEach(places) { place in
+        if place != places.first {
+          Theme.colors.border.frame(height: 1).padding(.leading, 45)
+        }
+        row(place)
+      }
+    }
+    .background(Theme.colors.input, in: Self.shape)
+    .overlay(Self.shape.strokeBorder(Theme.colors.amber, lineWidth: 1))
+    .padding(.bottom, 12)
+  }
+
+  private func row(_ place: MapModel.ShortPlace) -> some View {
+    HStack(alignment: .top, spacing: 8) {
+      Icon(.roadVariant, size: 22, color: Theme.colors.amber)
+      VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(verbatim: place.place.name)
+            .textStyle(size: 16, color: Theme.colors.text)
+            .lineLimit(1)
+          Text(text(place)).textStyle(size: 14, color: Theme.colors.textMuted)
+        }
+        .accessibilityElement(children: .combine)
+        if place.reason == .deadEnd, place.km > 0 {
+          Button { driveInto(place) } label: {
+            LinkText(key: .driveIntoDeadEnd).padding(.vertical, 8).contentShape(Rectangle())
+          }
+          .buttonStyle(StillButtonStyle())
+          .disabled(busy)
+        }
+      }
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    }
+    .padding(.horizontal, 15)
+    .padding(.vertical, 10)
+  }
+
+  private func text(_ place: MapModel.ShortPlace) -> String {
+    guard place.km > 0 else { return t(.deadEndTurn) }
+    // The number and its unit stay on one line.
+    let distance = turnDistanceText(place.km).replacingOccurrences(of: " ", with: "\u{a0}")
+    return t(place.reason == .closed ? .closedToTrucks : .deadEnd, ["distance": distance])
+  }
+}
+
 private struct StartArea: View {
   let model: MapModel
   @State private var route = StartRoute()
 
   var body: some View {
     VStack(spacing: 0) {
+      if !model.shortPlaces.isEmpty {
+        ShortPlaces(places: model.shortPlaces, busy: route.busy) { place in
+          Task { await route.start { await model.driveIntoDeadEnd(place.id) } }
+        }
+      }
       GradientButton(
         label: t(.startRoute), icon: .navigationVariant, gradient: Theme.gradients.cyan,
         busy: route.busy

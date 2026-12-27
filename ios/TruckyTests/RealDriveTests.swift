@@ -485,8 +485,72 @@ private func encoded(_ points: [(Double, Double)]) -> String {
 }
 
 private struct Asked: Decodable {
-  struct Location: Decodable { var lat, lon: Double }
+  struct Location: Decodable {
+    var lat, lon: Double
+    var into_dead_end: Bool?
+  }
   var locations: [Location]
+}
+
+/// As `straight`, but every place is in a dead end: the route stops half a kilometer south of it,
+/// unless the driver may go in.
+@Sendable private func beforeDeadEnds(_ request: URLRequest) throws -> Data {
+  let places = try JSONDecoder().decode(Asked.self, from: request.httpBody ?? Data()).locations
+  let short = places.indices.dropFirst().filter { places[$0].into_dead_end != true }
+  let ends = places.indices.map { index in
+    (places[index].lat - (short.contains(index) ? 0.5 / 111.195 : 0), places[index].lon)
+  }
+  let legs = places.dropFirst().map { _ in
+    #"{"annotation":{"maxspeed":[{"speed":80}]},"steps":[]}"#
+  }
+  let stops = short.map { #"{"location":\#($0),"metres":500,"why":"dead_end"}"# }
+  return json(
+    """
+    {"routes":[{"distance":1,"duration":600,"geometry":"\(encoded(ends))",
+    "legs":[\(legs.joined(separator: ","))]}],"short_stops":[\(stops.joined(separator: ","))]}
+    """)
+}
+
+// On the route of the start, and on a new one on the way.
+@MainActor @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+func parkedAtTheSafePlaceBeforeADeadEndTheStopIsReached(rerouted: Bool) async throws {
+  let phone = FakePhone()
+  let http = FakeHTTP(beforeDeadEnds)
+  let map = await realDrive(phone, http: http)
+  phone.first = [fix(0)]
+  #expect(await map.startRoute())
+  #expect(await map.driveIntoDeadEnd("end"))
+  #expect(map.shortPlaces.map(\.place.name) == ["Stop 2.0"])
+  #expect(await map.startRoute())
+  try #require(map.isDriving)
+  let run = Task { await map.runPhone() }
+  for _ in 0..<20 { await Task.yield() }
+  var time = await go(map, phone, to: rerouted ? 1.2 : 1.44, at: 1)
+
+  /// Three positions off the road, and the places of the question that follows.
+  func leave(_ north: Double, _ east: Double) async throws -> [Asked.Location] {
+    let asked = await http.requests.count
+    for _ in 1...3 {
+      time += 1
+      await give(map, phone, fix(north, east, course: 90, time: time))
+    }
+    await wait { await http.requests.count > asked }
+    await wait { map.notice == nil }
+    let question = try #require(await http.requests.last?.httpBody)
+    return try JSONDecoder().decode(Asked.self, from: question).locations
+  }
+  if rerouted {
+    #expect(try await leave(1.2, 0.3).map(\.into_dead_end) == [nil, nil, true])
+  }
+  // Parked beside the road, half a kilometer from the address. So close to where it was last that it
+  // asks no new route.
+  for _ in 1...10 {
+    time += 1
+    await give(map, phone, fix(1.48, 0.08, speed: 0, course: nil, time: time))
+  }
+  // The stop has been: only the end is left.
+  #expect(try await leave(1.5, 0.6).map(\.into_dead_end) == [nil, true])
+  run.cancel()
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func parkedBesideTheRoadItAsksNothing() async throws {

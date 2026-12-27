@@ -13,6 +13,8 @@ struct Place: Identifiable, Equatable, Sendable {
   var name: String
   var coordinate: Coordinate
   var kind: Kind
+  /// The driver knows that there is room to turn at the end of this dead end.
+  var intoDeadEnd = false
 }
 
 /// The number each customer stop gets in the route (1, 2, 3…), in the order of `stops`.

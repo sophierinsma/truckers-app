@@ -929,6 +929,35 @@
         }
       }
     },
+    "closedToTrucks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Straße ist für Lkw gesperrt: Die Route endet {distance} entfernt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This street is closed to trucks: the route stops {distance} away."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette rue est interdite aux camions : l'itinéraire s'arrête à {distance}."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze straat is dicht voor vrachtwagens: de route stopt {distance} ervandaan."
+          }
+        }
+      }
+    },
     "colorNumber" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1045,6 +1074,64 @@
         }
       }
     },
+    "deadEnd" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sackgasse für Lkw: Die Route endet {distance} davor."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dead end for trucks: the route stops {distance} before it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impasse pour les camions : l'itinéraire s'arrête {distance} avant."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doodlopend voor vrachtwagens: de route stopt {distance} ervoor."
+          }
+        }
+      }
+    },
+    "deadEndTurn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sackgasse: Ein Lkw muss hier vielleicht wenden oder rückwärts zurück."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dead end: a truck may have to turn around or back out here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impasse : un camion devra peut-être y faire demi-tour ou reculer."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doodlopend: een vrachtwagen moet hier misschien keren of achteruit terug."
+          }
+        }
+      }
+    },
     "defaultName" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1128,6 +1215,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Klaar"
+          }
+        }
+      }
+    },
+    "driveIntoDeadEnd" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem bis zur Adresse fahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drive to the address anyway"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller quand même à l'adresse"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toch naar het adres rijden"
           }
         }
       }
