@@ -19,11 +19,16 @@ with multiple stops, XP for driving well (never for speed), and a customizable 3
 
 ## Git
 
-- Commit as Sophie. Set this in the repo itself (the global setting gets reset):
-  ```
-  git config user.name "Sophie"
-  git config user.email "336831206+sophierinsma@users.noreply.github.com"
-  ```
+- Commit as the person you are working for, so git shows who made what.
+  Set this in the repo itself (the global setting gets reset):
+  - Sophie:
+    ```
+    git config user.name "Sophie"
+    git config user.email "336831206+sophierinsma@users.noreply.github.com"
+    ```
+  - Chris: his own name and email. Ask him for them if they aren't set yet, and never
+    commit his work as Sophie.
+  - Not sure who you are working for? Ask before the first commit.
 - End every commit message with the `Co-Authored-By: Claude` line.
 - Do not add a `Claude-Session` link to commits or pull requests.
 - There are two branches: `main` and `dev`, and during the native rewrite `native-rewrite`.
